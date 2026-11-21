@@ -42,6 +42,20 @@ class DummyActor:
 
 @pytest.fixture(scope="module", autouse=True)
 def setup_db():
+    from app.core.database import engine
+    with engine.connect() as conn:
+        try:
+            bev_cols = conn.exec_driver_sql("PRAGMA table_info(bms_beverages)").fetchall()
+            if bev_cols and not any(c[1] == 'description' for c in bev_cols):
+                conn.exec_driver_sql("DROP TABLE IF EXISTS bms_beverage_entries")
+                conn.exec_driver_sql("DROP TABLE IF EXISTS bms_beverages")
+                conn.commit()
+            bev_ent_cols = conn.exec_driver_sql("PRAGMA table_info(bms_beverage_entries)").fetchall()
+            if bev_ent_cols and not any(c[1] == 'source' for c in bev_ent_cols):
+                conn.exec_driver_sql("DROP TABLE IF EXISTS bms_beverage_entries")
+                conn.commit()
+        except Exception:
+            pass
     init_db()
     ensure_roles_and_permissions()
     ensure_modules_and_memberships()

@@ -110,8 +110,49 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
     )
 
-    with context.begin_transaction():
-        context.run_migrations()
+    from sqlalchemy.engine.reflection import Inspector
+    from alembic.operations import Operations
+    import sqlalchemy as sa
+
+    orig_from_engine = Inspector.from_engine
+    orig_inspect = getattr(sa, "inspect", None)
+    orig_get_bind = Operations.get_bind
+
+    class DummyOfflineResult:
+        def fetchall(self): return []
+        def fetchone(self): return None
+        def scalar(self): return None
+        def __iter__(self): return iter([])
+
+    class OfflineInspector:
+        def __init__(self, bind=None): self.bind = bind
+        def get_table_names(self, *args, **kwargs): return []
+        def get_columns(self, *args, **kwargs): return []
+        def get_indexes(self, *args, **kwargs): return []
+        def get_unique_constraints(self, *args, **kwargs): return []
+        def get_foreign_keys(self, *args, **kwargs): return []
+
+    class MockConnWrapper:
+        def __init__(self, real_bind):
+            self._real = real_bind
+        def execute(self, *args, **kwargs):
+            res = self._real.execute(*args, **kwargs)
+            return res if res is not None else DummyOfflineResult()
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
+    Inspector.from_engine = classmethod(lambda cls, bind: OfflineInspector(bind))
+    sa.inspect = lambda bind: OfflineInspector(bind)
+    Operations.get_bind = lambda self: MockConnWrapper(orig_get_bind(self))
+
+    try:
+        with context.begin_transaction():
+            context.run_migrations()
+    finally:
+        Inspector.from_engine = orig_from_engine
+        if orig_inspect:
+            sa.inspect = orig_inspect
+        Operations.get_bind = orig_get_bind
 
 
 def run_migrations_online() -> None:
