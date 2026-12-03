@@ -13,7 +13,9 @@ from sqlalchemy import (
     ForeignKey,
     JSON,
     UniqueConstraint,
+    CheckConstraint,
     Index,
+    text,
 )
 from sqlalchemy.orm import relationship
 
@@ -63,15 +65,38 @@ class CrmCompanySettings(Base):
 
 class ProformaInvoice(Base):
     __tablename__ = "crm_proforma_invoices"
+    __table_args__ = (
+        CheckConstraint("lifecycle_origin IN ('LEGACY', 'ACTIVATION')", name="ck_crm_pi_lifecycle_origin"),
+        CheckConstraint("lifecycle_origin <> 'ACTIVATION' OR quotation_id IS NOT NULL", name="ck_crm_pi_activation_has_quote"),
+        Index(
+            "uq_crm_pi_quotation_id_activation",
+            "quotation_id",
+            unique=True,
+            postgresql_where=text("lifecycle_origin = 'ACTIVATION'"),
+            sqlite_where=text("lifecycle_origin = 'ACTIVATION'"),
+        ),
+        Index(
+            "uq_crm_pi_one_active_per_opp",
+            "opportunity_id",
+            unique=True,
+            postgresql_where=text("is_active = true"),
+            sqlite_where=text("is_active = 1"),
+        ),
+    )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     pi_number = Column(String(50), unique=True, index=True, nullable=False)  # REVY/PI/2026-27/0001
-    opportunity_id = Column(String(36), ForeignKey("crm_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
-    quotation_id = Column(String(36), ForeignKey("crm_opportunity_quotations.id", ondelete="CASCADE"), nullable=False, index=True)
-    account_id = Column(String(36), ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    opportunity_id = Column(String(36), ForeignKey("crm_opportunities.id", ondelete="RESTRICT"), nullable=False, index=True)
+    quotation_id = Column(String(36), ForeignKey("crm_opportunity_quotations.id", ondelete="RESTRICT"), nullable=True, index=True)
+    account_id = Column(String(36), ForeignKey("accounts.id", ondelete="RESTRICT"), nullable=False, index=True)
     current_revision_number = Column(Integer, nullable=False, default=1)
     financial_year = Column(String(20), nullable=False, index=True)
     status = Column(String(50), nullable=False, default="Issued", index=True)
+    is_active = Column(Boolean, nullable=False, default=False, index=True)
+    lifecycle_origin = Column(String(30), nullable=False, default="ACTIVATION", index=True)
+    issued_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+    deactivated_at = Column(DateTime, nullable=True)
+    deactivated_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     created_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
@@ -81,6 +106,7 @@ class ProformaInvoice(Base):
     quotation = relationship("OpportunityQuotation", backref="proforma_invoices")
     account = relationship("Account", backref="proforma_invoices")
     created_by = relationship("User", foreign_keys=[created_by_id])
+    deactivated_by = relationship("User", foreign_keys=[deactivated_by_id])
     revisions = relationship("ProformaInvoiceRevision", back_populates="proforma_invoice", cascade="all, delete-orphan", order_by="desc(ProformaInvoiceRevision.revision_number)")
 
     @property
@@ -130,9 +156,14 @@ class ProformaInvoiceRevision(Base):
     status = Column(String(50), nullable=False, default="Issued")
 
     reference_note = Column(Text, nullable=True)
+    reference_name = Column(String(255), nullable=True)
+    kind_attention_title = Column(String(10), nullable=True)
+    kind_attention_name = Column(String(255), nullable=True)
+    address_snapshot = Column(JSON, nullable=True)
     currency = Column(String(10), nullable=False, default="INR")
 
     subtotal = Column(Numeric(18, 4), nullable=False, default=0.0)
+    discount_amount = Column(Numeric(18, 4), nullable=False, default=0.0)
     tax_type = Column(String(50), nullable=False, default="INTRA_STATE")  # INTRA_STATE, INTER_STATE, EXEMPT
     tax_configuration_id = Column(String(36), ForeignKey("crm_tax_configurations.id", ondelete="SET NULL"), nullable=True)
     cgst_rate = Column(Numeric(6, 4), nullable=False, default=0.0)
@@ -148,6 +179,7 @@ class ProformaInvoiceRevision(Base):
     company_snapshot = Column(JSON, nullable=False)
     customer_snapshot = Column(JSON, nullable=False)
     terms_snapshot = Column(JSON, nullable=False)
+    financial_snapshot = Column(JSON, nullable=True)
     notes = Column(Text, nullable=True)
 
     created_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

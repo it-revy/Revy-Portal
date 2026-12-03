@@ -23,6 +23,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import crmService from '../services/crmService';
+import { invoiceService } from '../services/invoiceService';
 import { PageHeader, Button, SearchInput, FilterBar, Pagination } from '../components/ui';
 
 const DOMAIN_REGEX = /^(?:https?:\/\/)?(?:www\.)?([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}(?::\d+)?(?:\/[^\s]*)?$/i;
@@ -47,6 +48,9 @@ export default function CrmAccountsPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Form states for Create/Edit Modal
+  const [accountModalTab, setAccountModalTab] = useState('general');
+  const [originalParentId, setOriginalParentId] = useState('');
+  const [reconcilingAddress, setReconcilingAddress] = useState(false);
   const [modalFormData, setModalFormData] = useState({
     name: '',
     siteName: '',
@@ -57,14 +61,32 @@ export default function CrmAccountsPage() {
     address: '',
     location: '',
     businessArea: '',
+    officePlotNumber: '',
+    streetAddress: '',
     country: '',
     state: '',
     city: '',
+    pinCode: '',
+    billingOfficePlotNumber: '',
+    billingStreetAddress: '',
+    billingCity: '',
+    billingState: '',
+    billingPinCode: '',
+    billingCountry: '',
+    shippingOfficePlotNumber: '',
+    shippingStreetAddress: '',
+    shippingCity: '',
+    shippingState: '',
+    shippingPinCode: '',
+    shippingCountry: '',
+    addressReconciliationStatus: 'NOT_REVIEWED',
+    addressReconciliationNotes: '',
     billingAddress: '',
     shippingAddress: '',
     gstNumber: '',
     panNumber: '',
     parentAccountId: '',
+    addressSync: false,
     isActive: true,
     confirmDuplicate: false
   });
@@ -153,6 +175,8 @@ export default function CrmAccountsPage() {
 
   const openCreateModal = () => {
     setAccountToEdit(null);
+    setAccountModalTab('general');
+    setOriginalParentId('');
     setModalFormData({
       name: '',
       siteName: '',
@@ -163,14 +187,32 @@ export default function CrmAccountsPage() {
       address: '',
       location: '',
       businessArea: '',
+      officePlotNumber: '',
+      streetAddress: '',
       country: '',
       state: '',
       city: '',
+      pinCode: '',
+      billingOfficePlotNumber: '',
+      billingStreetAddress: '',
+      billingCity: '',
+      billingState: '',
+      billingPinCode: '',
+      billingCountry: '',
+      shippingOfficePlotNumber: '',
+      shippingStreetAddress: '',
+      shippingCity: '',
+      shippingState: '',
+      shippingPinCode: '',
+      shippingCountry: '',
+      addressReconciliationStatus: 'NOT_REVIEWED',
+      addressReconciliationNotes: '',
       billingAddress: '',
       shippingAddress: '',
       gstNumber: '',
       panNumber: '',
       parentAccountId: '',
+      addressSync: false,
       isActive: true,
       confirmDuplicate: false
     });
@@ -182,6 +224,8 @@ export default function CrmAccountsPage() {
 
   const openEditModal = (acc) => {
     setAccountToEdit(acc);
+    setAccountModalTab('general');
+    setOriginalParentId(acc.parentAccountId || '');
     setModalFormData({
       name: acc.name || '',
       siteName: acc.siteName || '',
@@ -192,14 +236,32 @@ export default function CrmAccountsPage() {
       address: acc.address || '',
       location: acc.location || '',
       businessArea: acc.businessArea || '',
-      country: acc.country || '',
-      state: acc.state || '',
-      city: acc.city || '',
+      officePlotNumber: acc.officePlotNumber || acc.officeAddress?.officePlotNumber || '',
+      streetAddress: acc.streetAddress || acc.officeAddress?.streetAddress || '',
+      country: acc.country || acc.officeAddress?.country || '',
+      state: acc.state || acc.officeAddress?.state || '',
+      city: acc.city || acc.officeAddress?.city || '',
+      pinCode: acc.pinCode || acc.officeAddress?.pinCode || '',
+      billingOfficePlotNumber: acc.billingOfficePlotNumber || acc.billingAddressStructured?.officePlotNumber || '',
+      billingStreetAddress: acc.billingStreetAddress || acc.billingAddressStructured?.streetAddress || '',
+      billingCity: acc.billingCity || acc.billingAddressStructured?.city || '',
+      billingState: acc.billingState || acc.billingAddressStructured?.state || '',
+      billingPinCode: acc.billingPinCode || acc.billingAddressStructured?.pinCode || '',
+      billingCountry: acc.billingCountry || acc.billingAddressStructured?.country || '',
+      shippingOfficePlotNumber: acc.shippingOfficePlotNumber || acc.shippingAddressStructured?.officePlotNumber || '',
+      shippingStreetAddress: acc.shippingStreetAddress || acc.shippingAddressStructured?.streetAddress || '',
+      shippingCity: acc.shippingCity || acc.shippingAddressStructured?.city || '',
+      shippingState: acc.shippingState || acc.shippingAddressStructured?.state || '',
+      shippingPinCode: acc.shippingPinCode || acc.shippingAddressStructured?.pinCode || '',
+      shippingCountry: acc.shippingCountry || acc.shippingAddressStructured?.country || '',
+      addressReconciliationStatus: acc.addressReconciliationStatus || 'NOT_REVIEWED',
+      addressReconciliationNotes: acc.addressReconciliationNotes || '',
       billingAddress: acc.billingAddress || '',
       shippingAddress: acc.shippingAddress || '',
       gstNumber: acc.gstNumber || '',
       panNumber: acc.panNumber || '',
       parentAccountId: acc.parentAccountId || '',
+      addressSync: false,
       isActive: acc.isActive !== false,
       confirmDuplicate: false
     });
@@ -265,14 +327,30 @@ export default function CrmAccountsPage() {
       address: modalFormData.address.trim() || undefined,
       location: modalFormData.location.trim() || undefined,
       businessArea: modalFormData.businessArea || undefined,
+      officePlotNumber: modalFormData.officePlotNumber.trim() || undefined,
+      streetAddress: modalFormData.streetAddress.trim() || undefined,
       country: modalFormData.country.trim() || undefined,
       state: modalFormData.state.trim() || undefined,
       city: modalFormData.city.trim() || undefined,
+      pinCode: modalFormData.pinCode.trim() || undefined,
+      billingOfficePlotNumber: modalFormData.billingOfficePlotNumber.trim() || undefined,
+      billingStreetAddress: modalFormData.billingStreetAddress.trim() || undefined,
+      billingCity: modalFormData.billingCity.trim() || undefined,
+      billingState: modalFormData.billingState.trim() || undefined,
+      billingPinCode: modalFormData.billingPinCode.trim() || undefined,
+      billingCountry: modalFormData.billingCountry.trim() || undefined,
+      shippingOfficePlotNumber: modalFormData.shippingOfficePlotNumber.trim() || undefined,
+      shippingStreetAddress: modalFormData.shippingStreetAddress.trim() || undefined,
+      shippingCity: modalFormData.shippingCity.trim() || undefined,
+      shippingState: modalFormData.shippingState.trim() || undefined,
+      shippingPinCode: modalFormData.shippingPinCode.trim() || undefined,
+      shippingCountry: modalFormData.shippingCountry.trim() || undefined,
       billingAddress: modalFormData.billingAddress.trim() || undefined,
       shippingAddress: modalFormData.shippingAddress.trim() || undefined,
       gstNumber: modalFormData.gstNumber.trim() || undefined,
       panNumber: modalFormData.panNumber.trim() || undefined,
       parentAccountId: modalFormData.parentAccountId || undefined,
+      addressSync: Boolean(modalFormData.addressSync),
       isActive: modalFormData.isActive,
       confirmDuplicate: Boolean(modalFormData.confirmDuplicate)
     };
@@ -299,10 +377,66 @@ export default function CrmAccountsPage() {
           'An account with this name already exists. If this is a legitimate distinct account, check the confirmation below to proceed.'
         );
       } else {
-        setFormError(err.response?.data?.message || 'Failed to save account. Please check inputs.');
+        const detail = err.response?.data?.detail;
+        setFormError(
+          (typeof detail === 'object' ? detail.message : detail) ||
+          err.response?.data?.message ||
+          'Failed to save account. Please check inputs.'
+        );
       }
     } finally {
       setFormSubmitting(false);
+    }
+  };
+
+  const handleMarkAddressVerified = async () => {
+    if (!accountToEdit) return;
+    setReconcilingAddress(true);
+    setFormError(null);
+    try {
+      const res = await invoiceService.reconcileAccountAddress(accountToEdit.id, {
+        officeAddress: {
+          officePlotNumber: modalFormData.officePlotNumber.trim() || null,
+          streetAddress: modalFormData.streetAddress.trim() || null,
+          city: modalFormData.city.trim() || null,
+          state: modalFormData.state.trim() || null,
+          pinCode: modalFormData.pinCode.trim() || null,
+          country: modalFormData.country.trim() || null,
+        },
+        billingAddressStructured: {
+          officePlotNumber: modalFormData.billingOfficePlotNumber.trim() || null,
+          streetAddress: modalFormData.billingStreetAddress.trim() || null,
+          city: modalFormData.billingCity.trim() || null,
+          state: modalFormData.billingState.trim() || null,
+          pinCode: modalFormData.billingPinCode.trim() || null,
+          country: modalFormData.billingCountry.trim() || null,
+        },
+        shippingAddressStructured: {
+          officePlotNumber: modalFormData.shippingOfficePlotNumber.trim() || null,
+          streetAddress: modalFormData.shippingStreetAddress.trim() || null,
+          city: modalFormData.shippingCity.trim() || null,
+          state: modalFormData.shippingState.trim() || null,
+          pinCode: modalFormData.shippingPinCode.trim() || null,
+          country: modalFormData.shippingCountry.trim() || null,
+        },
+        notes: modalFormData.addressReconciliationNotes.trim() || 'Reconciled in CRM Accounts Directory',
+        status: 'VERIFIED',
+      });
+      const updated = res.data?.account;
+      setModalFormData((prev) => ({
+        ...prev,
+        addressReconciliationStatus: updated?.addressReconciliationStatus || 'VERIFIED',
+      }));
+      fetchAccounts();
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      setFormError(
+        (typeof detail === 'object' ? detail.message : detail) ||
+        err.response?.data?.message ||
+        'Failed to mark addresses as verified.'
+      );
+    } finally {
+      setReconcilingAddress(false);
     }
   };
 
@@ -590,6 +724,41 @@ export default function CrmAccountsPage() {
             </div>
 
             <form onSubmit={handleSaveAccount} noValidate style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', padding: '0.75rem 1.5rem 0', borderBottom: '1px solid #e2e8f0', background: '#f8fafc' }}>
+                <button
+                  type="button"
+                  onClick={() => setAccountModalTab('general')}
+                  style={{
+                    padding: '0.55rem 1rem',
+                    border: 'none',
+                    borderBottom: accountModalTab === 'general' ? '2px solid #2563eb' : '2px solid transparent',
+                    background: 'transparent',
+                    color: accountModalTab === 'general' ? '#1d4ed8' : '#64748b',
+                    fontWeight: 600,
+                    fontSize: '0.88rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  General & Hierarchy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountModalTab('addresses')}
+                  style={{
+                    padding: '0.55rem 1rem',
+                    border: 'none',
+                    borderBottom: accountModalTab === 'addresses' ? '2px solid #2563eb' : '2px solid transparent',
+                    background: 'transparent',
+                    color: accountModalTab === 'addresses' ? '#1d4ed8' : '#64748b',
+                    fontWeight: 600,
+                    fontSize: '0.88rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Structured Addresses
+                </button>
+              </div>
+
               <div className="modal-body" style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {formError && (
                   <div style={{
@@ -607,6 +776,9 @@ export default function CrmAccountsPage() {
                     <span>{formError}</span>
                   </div>
                 )}
+
+                {accountModalTab === 'general' && (
+                  <>
 
                 <div className="form-group">
                   <label className="form-label" style={{ fontWeight: 600 }}>
@@ -798,7 +970,13 @@ export default function CrmAccountsPage() {
                     <select
                       className="form-control"
                       value={modalFormData.parentAccountId}
-                      onChange={e => setModalFormData({ ...modalFormData, parentAccountId: e.target.value })}
+                      onChange={e =>
+                        setModalFormData({
+                          ...modalFormData,
+                          parentAccountId: e.target.value,
+                          addressSync: false
+                        })
+                      }
                     >
                       <option value="">No Parent Account</option>
                       {accounts
@@ -812,38 +990,33 @@ export default function CrmAccountsPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>City</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Pune"
-                      value={modalFormData.city}
-                      onChange={e => setModalFormData({ ...modalFormData, city: e.target.value })}
-                    />
+                {accountToEdit && modalFormData.parentAccountId && modalFormData.parentAccountId !== originalParentId && (
+                  <div
+                    style={{
+                      padding: '0.85rem 1rem',
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      borderRadius: '8px',
+                      fontSize: '0.84rem',
+                      color: '#1e3a8a'
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>
+                      Parent Account Changed (P3-DEC-04)
+                    </div>
+                    <p style={{ margin: '0 0 0.5rem', fontSize: '0.8rem', color: '#1e40af' }}>
+                      By default, existing child addresses are preserved when switching Parent Accounts.
+                    </p>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(modalFormData.addressSync)}
+                        onChange={e => setModalFormData({ ...modalFormData, addressSync: e.target.checked })}
+                      />
+                      <span>Sync Office, Billing, and Shipping addresses from the new Parent Account</span>
+                    </label>
                   </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>State</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Maharashtra"
-                      value={modalFormData.state}
-                      onChange={e => setModalFormData({ ...modalFormData, state: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Country</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. India"
-                      value={modalFormData.country}
-                      onChange={e => setModalFormData({ ...modalFormData, country: e.target.value })}
-                    />
-                  </div>
-                </div>
+                )}
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                   <div className="form-group">
@@ -870,40 +1043,6 @@ export default function CrmAccountsPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Billing Address</label>
-                    <textarea
-                      className="form-control"
-                      rows={2}
-                      placeholder="Official billing address..."
-                      value={modalFormData.billingAddress}
-                      onChange={e => setModalFormData({ ...modalFormData, billingAddress: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Shipping Address</label>
-                    <textarea
-                      className="form-control"
-                      rows={2}
-                      placeholder="Plant or delivery shipping address..."
-                      value={modalFormData.shippingAddress}
-                      onChange={e => setModalFormData({ ...modalFormData, shippingAddress: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>Street Address</label>
-                  <textarea
-                    className="form-control"
-                    rows={2}
-                    placeholder="Postal address, industrial estate, plot number..."
-                    value={modalFormData.address}
-                    onChange={e => setModalFormData({ ...modalFormData, address: e.target.value })}
-                  />
-                </div>
-
                 {accountToEdit && (
                   <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                     <input
@@ -917,6 +1056,107 @@ export default function CrmAccountsPage() {
                       Account is Active
                     </label>
                   </div>
+                )}
+                  </>
+                )}
+
+                {accountModalTab === 'addresses' && (
+                  <>
+                    {/* Reconciliation Status Bar */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div>
+                        <span style={{ fontSize: '0.78rem', color: '#64748b', marginRight: '0.5rem' }}>Reconciliation Status:</span>
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            background: modalFormData.addressReconciliationStatus === 'VERIFIED' ? '#dcfce7' : modalFormData.addressReconciliationStatus === 'PARTIALLY_RECONCILED' ? '#fef3c7' : '#e2e8f0',
+                            color: modalFormData.addressReconciliationStatus === 'VERIFIED' ? '#166534' : modalFormData.addressReconciliationStatus === 'PARTIALLY_RECONCILED' ? '#92400e' : '#334155'
+                          }}
+                        >
+                          {modalFormData.addressReconciliationStatus || 'NOT_REVIEWED'}
+                        </span>
+                      </div>
+                      {accountToEdit && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAddressVerified}
+                          disabled={reconcilingAddress}
+                          className="crm-btn crm-btn-secondary crm-btn-sm"
+                        >
+                          <CheckCircle2 size={14} />
+                          {reconcilingAddress ? 'Verifying...' : 'Mark Verified'}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Office Address */}
+                    <div style={{ padding: '0.85rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.65rem' }}>Office Address</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="Plot / Office No." value={modalFormData.officePlotNumber} onChange={e => setModalFormData({ ...modalFormData, officePlotNumber: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Street / Area" value={modalFormData.streetAddress} onChange={e => setModalFormData({ ...modalFormData, streetAddress: e.target.value })} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="City" value={modalFormData.city} onChange={e => setModalFormData({ ...modalFormData, city: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="State" value={modalFormData.state} onChange={e => setModalFormData({ ...modalFormData, state: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="PIN Code" value={modalFormData.pinCode} onChange={e => setModalFormData({ ...modalFormData, pinCode: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Country" value={modalFormData.country} onChange={e => setModalFormData({ ...modalFormData, country: e.target.value })} />
+                      </div>
+                    </div>
+
+                    {/* Billing Address */}
+                    <div style={{ padding: '0.85rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.65rem' }}>Billing Address</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="Plot / Office No." value={modalFormData.billingOfficePlotNumber} onChange={e => setModalFormData({ ...modalFormData, billingOfficePlotNumber: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Street / Area" value={modalFormData.billingStreetAddress} onChange={e => setModalFormData({ ...modalFormData, billingStreetAddress: e.target.value })} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="City" value={modalFormData.billingCity} onChange={e => setModalFormData({ ...modalFormData, billingCity: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="State" value={modalFormData.billingState} onChange={e => setModalFormData({ ...modalFormData, billingState: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="PIN Code" value={modalFormData.billingPinCode} onChange={e => setModalFormData({ ...modalFormData, billingPinCode: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Country" value={modalFormData.billingCountry} onChange={e => setModalFormData({ ...modalFormData, billingCountry: e.target.value })} />
+                      </div>
+                    </div>
+
+                    {/* Shipping Address */}
+                    <div style={{ padding: '0.85rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.65rem' }}>Shipping Address</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="Plot / Office No." value={modalFormData.shippingOfficePlotNumber} onChange={e => setModalFormData({ ...modalFormData, shippingOfficePlotNumber: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Street / Area" value={modalFormData.shippingStreetAddress} onChange={e => setModalFormData({ ...modalFormData, shippingStreetAddress: e.target.value })} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="City" value={modalFormData.shippingCity} onChange={e => setModalFormData({ ...modalFormData, shippingCity: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="State" value={modalFormData.shippingState} onChange={e => setModalFormData({ ...modalFormData, shippingState: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="PIN Code" value={modalFormData.shippingPinCode} onChange={e => setModalFormData({ ...modalFormData, shippingPinCode: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Country" value={modalFormData.shippingCountry} onChange={e => setModalFormData({ ...modalFormData, shippingCountry: e.target.value })} />
+                      </div>
+                    </div>
+
+                    {/* Preserved Legacy Addresses */}
+                    <div style={{ padding: '0.85rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#475569', marginBottom: '0.5rem' }}>
+                        Legacy Address Values (Preserved read-only for existing accounts per P3-DEC-05)
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <textarea className="form-control" rows={2} readOnly={Boolean(accountToEdit)} placeholder="Legacy Street Address" value={modalFormData.address} onChange={e => setModalFormData({ ...modalFormData, address: e.target.value })} />
+                        <textarea className="form-control" rows={2} readOnly={Boolean(accountToEdit)} placeholder="Legacy Billing Address" value={modalFormData.billingAddress} onChange={e => setModalFormData({ ...modalFormData, billingAddress: e.target.value })} />
+                        <textarea className="form-control" rows={2} readOnly={Boolean(accountToEdit)} placeholder="Legacy Shipping Address" value={modalFormData.shippingAddress} onChange={e => setModalFormData({ ...modalFormData, shippingAddress: e.target.value })} />
+                      </div>
+                      <input
+                        type="text"
+                        className="form-control"
+                        style={{ marginTop: '0.6rem' }}
+                        placeholder="Reconciliation notes..."
+                        value={modalFormData.addressReconciliationNotes}
+                        onChange={e => setModalFormData({ ...modalFormData, addressReconciliationNotes: e.target.value })}
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -1064,9 +1304,40 @@ export default function CrmAccountsPage() {
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600 }}>Location / Address</div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 500, marginTop: '2px' }}>
-                    {[selectedAccountDetail.location, selectedAccountDetail.address].filter(Boolean).join(' • ') || '—'}
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600 }}>Address Reconciliation</div>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 600, marginTop: '2px', color: selectedAccountDetail.addressReconciliationStatus === 'VERIFIED' ? '#15803d' : '#b45309' }}>
+                    {selectedAccountDetail.addressReconciliationStatus || 'NOT_REVIEWED'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Structured Office / Billing / Shipping Addresses */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem' }}>
+                <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#475569' }}>Office Address</div>
+                  <div style={{ fontSize: '0.82rem', color: '#0f172a', marginTop: '4px' }}>
+                    {selectedAccountDetail.officeAddress?.formatted ||
+                      [selectedAccountDetail.officePlotNumber, selectedAccountDetail.streetAddress, selectedAccountDetail.city, selectedAccountDetail.state, selectedAccountDetail.pinCode, selectedAccountDetail.country].filter(Boolean).join(', ') ||
+                      selectedAccountDetail.address ||
+                      '—'}
+                  </div>
+                </div>
+                <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#475569' }}>Billing Address</div>
+                  <div style={{ fontSize: '0.82rem', color: '#0f172a', marginTop: '4px' }}>
+                    {selectedAccountDetail.billingAddressStructured?.formatted ||
+                      [selectedAccountDetail.billingOfficePlotNumber, selectedAccountDetail.billingStreetAddress, selectedAccountDetail.billingCity, selectedAccountDetail.billingState, selectedAccountDetail.billingPinCode, selectedAccountDetail.billingCountry].filter(Boolean).join(', ') ||
+                      selectedAccountDetail.billingAddress ||
+                      '—'}
+                  </div>
+                </div>
+                <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#475569' }}>Shipping Address</div>
+                  <div style={{ fontSize: '0.82rem', color: '#0f172a', marginTop: '4px' }}>
+                    {selectedAccountDetail.shippingAddressStructured?.formatted ||
+                      [selectedAccountDetail.shippingOfficePlotNumber, selectedAccountDetail.shippingStreetAddress, selectedAccountDetail.shippingCity, selectedAccountDetail.shippingState, selectedAccountDetail.shippingPinCode, selectedAccountDetail.shippingCountry].filter(Boolean).join(', ') ||
+                      selectedAccountDetail.shippingAddress ||
+                      '—'}
                   </div>
                 </div>
               </div>

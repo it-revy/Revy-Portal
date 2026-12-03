@@ -1,6 +1,7 @@
 import os
 import logging
-from sqlalchemy import create_engine, event
+from urllib.parse import urlparse
+from sqlalchemy import create_engine, event, pool
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from app.core.config import settings
 
@@ -8,15 +9,29 @@ logger = logging.getLogger("revy.breakfast.db")
 
 Base = declarative_base()
 
+
+def _redact_db_url(url: str) -> str:
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or "local"
+        db = parsed.path.lstrip("/") or ""
+        return f"{parsed.scheme}://{host}/{db}"
+    except Exception:
+        return "<redacted>"
+
+
 def get_engine():
     # CRITICAL P0 SAFETY GUARD: Test mode isolation to protect live databases
     if os.getenv("TESTING") == "1":
         backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         test_db_path = os.path.join(backend_dir, "test_isolated_suite.db").replace("\\", "/")
         test_url = os.getenv("TEST_DATABASE_URL", f"sqlite:///{test_db_path}")
-        logger.info(f"Connected to Isolated Test Database: {test_url}")
-        test_engine = create_engine(test_url, connect_args={"check_same_thread": False})
-        return test_engine
+        if test_url.startswith("postgres://"):
+            test_url = test_url.replace("postgres://", "postgresql://", 1)
+        logger.info(f"Connected to Isolated Test Database: {_redact_db_url(test_url)}")
+        if test_url.startswith("postgresql"):
+            return create_engine(test_url, poolclass=pool.NullPool, connect_args={})
+        return create_engine(test_url, connect_args={"check_same_thread": False})
 
     db_url = settings.DATABASE_URL
     if db_url.startswith("postgres://"):
@@ -55,7 +70,59 @@ def get_db():
         db.close()
 
 def init_db():
-    """Create all tables in database if not created (useful for tests/quickstart)"""
+    """Create all tables in local SQLite test/dev database (never runs on PostgreSQL runtime)."""
+    if engine.dialect.name == "postgresql":
+        raise RuntimeError(
+            "DDL PROHIBITED AT RUNTIME: init_db() / Base.metadata.create_all() "
+            "cannot run against PostgreSQL. Run Alembic release migrations instead."
+        )
     import app.models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+
+
+def verify_alembic_schema(target_engine=None, script_location: str = None):
+    """
+    Read-only startup check verifying that live alembic_version revisions match
+    all expected Alembic graph heads (supports single-head and multi-head graphs).
+    Never executes DDL or migrations.
+    """
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import text
+
+    eng = target_engine or engine
+    backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    migrations_dir = script_location or os.path.join(backend_dir, "migrations")
+    alembic_ini = os.path.join(backend_dir, "alembic.ini")
+
+    cfg = Config(alembic_ini) if os.path.exists(alembic_ini) else Config()
+    cfg.set_main_option("script_location", migrations_dir)
+    script_dir = ScriptDirectory.from_config(cfg)
+    expected_heads = set(script_dir.get_heads())
+    if not expected_heads:
+        raise RuntimeError("Alembic revision graph has no heads.")
+
+    try:
+        with eng.connect() as conn:
+            rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+    except Exception as exc:
+        raise RuntimeError(
+            f"Schema migration required: unable to read alembic_version ({type(exc).__name__})."
+        ) from exc
+
+    live_revisions = {str(r[0]).strip() for r in rows if r and r[0]}
+    if not live_revisions:
+        raise RuntimeError(
+            "Schema migration required: alembic_version table is empty. Run Alembic migrations before starting FastAPI."
+        )
+
+    missing = expected_heads - live_revisions
+    extra = live_revisions - expected_heads
+    if missing or extra:
+        raise RuntimeError(
+            f"Schema migration required: database revisions {sorted(live_revisions)} do not match "
+            f"expected Alembic head(s) {sorted(expected_heads)}."
+        )
+
+    return sorted(live_revisions)
 

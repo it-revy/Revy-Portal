@@ -85,10 +85,13 @@ class CatalogueService:
             self.audit_service.log(
                 action=action,
                 request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
+                application="CRM",
+                actor_user_id=str(actor.id) if actor and actor.id else None,
+                performed_by_employee_id=str(actor.id) if actor and actor.id else None,
+                performed_by_name=(actor.name or actor.username) if actor else None,
+                role_used=actor.active_role if actor else None,
                 target_info={
+                    "recordId": entity_id,
                     "entity": entity_name,
                     "entity_id": entity_id,
                     **(target_info or {})

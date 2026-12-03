@@ -124,6 +124,14 @@ class CrmRoleListResponse(BaseModel):
 # 2. ACCOUNT SCHEMAS
 # =========================================================================
 
+class StructuredAddressInput(BaseModel):
+    officePlotNumber: Optional[str] = Field(None, max_length=100)
+    streetAddress: Optional[str] = Field(None, max_length=255)
+    city: Optional[str] = Field(None, max_length=100)
+    state: Optional[str] = Field(None, max_length=100)
+    pinCode: Optional[str] = Field(None, max_length=20)
+    country: Optional[str] = Field(None, max_length=100)
+
 
 class AccountCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
@@ -135,14 +143,34 @@ class AccountCreate(BaseModel):
     address: Optional[str] = None
     location: Optional[str] = Field(None, max_length=255)
     businessArea: Optional[str] = Field(None, description="Biogas or WWT")
+    officePlotNumber: Optional[str] = Field(None, max_length=100)
+    streetAddress: Optional[str] = Field(None, max_length=255)
     country: Optional[str] = Field(None, max_length=100)
     state: Optional[str] = Field(None, max_length=100)
     city: Optional[str] = Field(None, max_length=100)
+    pinCode: Optional[str] = Field(None, max_length=20)
+    billingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    billingStreetAddress: Optional[str] = Field(None, max_length=255)
+    billingCity: Optional[str] = Field(None, max_length=100)
+    billingState: Optional[str] = Field(None, max_length=100)
+    billingPinCode: Optional[str] = Field(None, max_length=20)
+    billingCountry: Optional[str] = Field(None, max_length=100)
+    shippingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    shippingStreetAddress: Optional[str] = Field(None, max_length=255)
+    shippingCity: Optional[str] = Field(None, max_length=100)
+    shippingState: Optional[str] = Field(None, max_length=100)
+    shippingPinCode: Optional[str] = Field(None, max_length=20)
+    shippingCountry: Optional[str] = Field(None, max_length=100)
+    officeAddress: Optional[StructuredAddressInput] = None
+    billingAddressStructured: Optional[StructuredAddressInput] = None
+    shippingAddressStructured: Optional[StructuredAddressInput] = None
     billingAddress: Optional[str] = None
     shippingAddress: Optional[str] = None
     gstNumber: Optional[str] = Field(None, max_length=30)
     panNumber: Optional[str] = Field(None, max_length=20)
     parentAccountId: Optional[str] = None
+    addressSync: bool = False
+    reconciliationConfirmed: Optional[bool] = None
     confirmDuplicate: bool = False
 
     @field_validator("businessArea")
@@ -189,14 +217,34 @@ class AccountUpdate(BaseModel):
     address: Optional[str] = None
     location: Optional[str] = Field(None, max_length=255)
     businessArea: Optional[str] = Field(None, description="Biogas or WWT")
+    officePlotNumber: Optional[str] = Field(None, max_length=100)
+    streetAddress: Optional[str] = Field(None, max_length=255)
     country: Optional[str] = Field(None, max_length=100)
     state: Optional[str] = Field(None, max_length=100)
     city: Optional[str] = Field(None, max_length=100)
+    pinCode: Optional[str] = Field(None, max_length=20)
+    billingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    billingStreetAddress: Optional[str] = Field(None, max_length=255)
+    billingCity: Optional[str] = Field(None, max_length=100)
+    billingState: Optional[str] = Field(None, max_length=100)
+    billingPinCode: Optional[str] = Field(None, max_length=20)
+    billingCountry: Optional[str] = Field(None, max_length=100)
+    shippingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    shippingStreetAddress: Optional[str] = Field(None, max_length=255)
+    shippingCity: Optional[str] = Field(None, max_length=100)
+    shippingState: Optional[str] = Field(None, max_length=100)
+    shippingPinCode: Optional[str] = Field(None, max_length=20)
+    shippingCountry: Optional[str] = Field(None, max_length=100)
+    officeAddress: Optional[StructuredAddressInput] = None
+    billingAddressStructured: Optional[StructuredAddressInput] = None
+    shippingAddressStructured: Optional[StructuredAddressInput] = None
     billingAddress: Optional[str] = None
     shippingAddress: Optional[str] = None
     gstNumber: Optional[str] = Field(None, max_length=30)
     panNumber: Optional[str] = Field(None, max_length=20)
     parentAccountId: Optional[str] = None
+    addressSync: bool = False
+    reconciliationConfirmed: Optional[bool] = None
     isActive: Optional[bool] = None
     confirmDuplicate: bool = False
 
@@ -248,9 +296,31 @@ class AccountItem(BaseModel):
     address: Optional[str] = None
     location: Optional[str] = None
     businessArea: Optional[str] = None
+    officePlotNumber: Optional[str] = None
+    streetAddress: Optional[str] = None
     country: Optional[str] = None
     state: Optional[str] = None
     city: Optional[str] = None
+    pinCode: Optional[str] = None
+    billingOfficePlotNumber: Optional[str] = None
+    billingStreetAddress: Optional[str] = None
+    billingCity: Optional[str] = None
+    billingState: Optional[str] = None
+    billingPinCode: Optional[str] = None
+    billingCountry: Optional[str] = None
+    shippingOfficePlotNumber: Optional[str] = None
+    shippingStreetAddress: Optional[str] = None
+    shippingCity: Optional[str] = None
+    shippingState: Optional[str] = None
+    shippingPinCode: Optional[str] = None
+    shippingCountry: Optional[str] = None
+    officeAddress: Optional[Dict[str, Any]] = None
+    billingAddressStructured: Optional[Dict[str, Any]] = None
+    shippingAddressStructured: Optional[Dict[str, Any]] = None
+    addressReconciliationStatus: Optional[str] = None
+    addressReconciliationNotes: Optional[str] = None
+    addressReconciledAt: Optional[str] = None
+    addressReconciledById: Optional[str] = None
     billingAddress: Optional[str] = None
     shippingAddress: Optional[str] = None
     gstNumber: Optional[str] = None
@@ -306,6 +376,14 @@ class AccountMatchResponse(BaseModel):
     success: bool = True
     count: int
     matches: List[AccountMatchItem]
+
+
+class AccountReconcileAddressRequest(BaseModel):
+    officeAddress: Optional[StructuredAddressInput] = None
+    billingAddressStructured: Optional[StructuredAddressInput] = None
+    shippingAddressStructured: Optional[StructuredAddressInput] = None
+    notes: Optional[str] = None
+    status: str = "VERIFIED"
 
 
 # =========================================================================
@@ -1871,4 +1949,90 @@ class SalesFunnelMetrics(BaseModel):
     quotationToPiRate: float = 33.3
     overallLeadToPiRate: float = 10.0
     opportunityCountByStage: Dict[str, int] = {}
+
+
+# =========================================================================
+# PHASE 3 COMMERCIAL WORKSPACE, QUOTATION & PI LIFECYCLE SCHEMAS
+# =========================================================================
+
+ALLOWED_KIND_ATTENTION_TITLES = ("Dr.", "Mr.", "Mrs.", "Miss.")
+
+
+class CommercialQuotationItemInput(BaseModel):
+    itemType: str = Field("SERVICE")
+    serviceId: str = Field(..., min_length=1)
+    quantity: float = Field(..., gt=0)
+    unitPrice: Optional[float] = Field(None, ge=0)
+    discountAmount: float = Field(0.0, ge=0)
+    notes: Optional[str] = None
+    srNo: Optional[int] = Field(None, ge=1)
+
+
+class CommercialQuotationDraftRequest(BaseModel):
+    referenceName: Optional[str] = Field(None, max_length=255)
+    title: Optional[str] = Field(None, max_length=255)
+    selectedAddressType: str = Field("BILLING")
+    kindAttentionTitle: Optional[str] = Field(None, max_length=10)
+    kindAttentionName: Optional[str] = Field(None, max_length=255)
+    currency: str = Field("INR", max_length=10)
+    quotationDate: Optional[py_date] = None
+    validUntilDate: Optional[py_date] = None
+    termsAndConditions: Optional[str] = None
+    notes: Optional[str] = None
+    items: List[CommercialQuotationItemInput] = []
+
+    @field_validator("selectedAddressType")
+    @classmethod
+    def validate_address_type(cls, v: str) -> str:
+        clean = (v or "BILLING").strip().upper()
+        if clean not in ("BILLING", "SHIPPING"):
+            raise ValueError("selectedAddressType must be 'BILLING' or 'SHIPPING'.")
+        return clean
+
+    @field_validator("kindAttentionTitle")
+    @classmethod
+    def validate_ka_title(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        clean = v.strip()
+        if clean not in ALLOWED_KIND_ATTENTION_TITLES:
+            raise ValueError(f"kindAttentionTitle must be one of {ALLOWED_KIND_ATTENTION_TITLES}.")
+        return clean
+
+    @field_validator("quotationDate", "validUntilDate", mode="before")
+    @classmethod
+    def validate_dates(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
+
+class QuotationActivateRequest(BaseModel):
+    idempotencyKey: str = Field(..., min_length=1, max_length=100)
+    taxType: str = Field("INTRA_STATE")
+    taxConfigurationId: Optional[str] = None
+    confirmStateMismatch: bool = False
+    piDate: Optional[py_date] = None
+    terms: Optional[List[str]] = None
+    notes: Optional[str] = None
+
+    @field_validator("taxType")
+    @classmethod
+    def validate_tax_type(cls, v: str) -> str:
+        clean = (v or "INTRA_STATE").strip().upper()
+        if clean not in ("INTRA_STATE", "INTER_STATE", "EXEMPT"):
+            raise ValueError("taxType must be INTRA_STATE, INTER_STATE, or EXEMPT.")
+        return clean
+
+    @field_validator("piDate", mode="before")
+    @classmethod
+    def validate_pi_date(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
+
+class QuotationDeactivateRequest(BaseModel):
+    reason: Optional[str] = None
+
+
+class PiReconcileDeactivateRequest(BaseModel):
+    reason: str = Field(..., min_length=1)
+
 

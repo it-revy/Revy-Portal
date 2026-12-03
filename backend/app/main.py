@@ -1,3 +1,4 @@
+import os
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
@@ -8,7 +9,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.core.database import engine, init_db
+from app.core.database import engine, init_db, verify_alembic_schema
 from app.core.exceptions import AppException
 import app.models  # Ensure Employee, User, and all core models are registered in SQLAlchemy registry
 
@@ -36,7 +37,11 @@ logger = setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing REVY Enterprise application...")
-    init_db()
+    if engine.dialect.name == "postgresql" and os.getenv("TESTING") != "1":
+        revs = verify_alembic_schema(engine)
+        logger.info(f"Verified PostgreSQL Alembic schema revision(s): {revs}")
+    elif engine.dialect.name == "sqlite":
+        init_db()
     ensure_roles_and_permissions()
     ensure_modules_and_memberships()
     yield

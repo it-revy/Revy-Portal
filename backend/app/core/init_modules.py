@@ -16,10 +16,9 @@ def ensure_modules_and_memberships():
     3. Seeds module-scoped roles with the standard naming convention (Module Prefix + Role Name).
     4. Maps module permissions directly to module roles.
     5. Migrates existing users and legacy global BMS roles into module-specific roles.
+    Performs ONLY idempotent DML (never Base.metadata.create_all() at runtime).
     Optimized with batch fetching for lightning-fast execution.
     """
-    Base.metadata.create_all(bind=engine)
-
     db = SessionLocal()
     try:
         # 1. Batch load existing modules
@@ -240,7 +239,7 @@ def ensure_modules_and_memberships():
                 if c in all_perms
             ]
 
-        # CRM Module Roles Permissions
+        # CRM Module Roles Permissions (P3-DEC-06 & P3-DEC-07)
         crm_admin_role = roles_by_module_and_code.get(("CRM", "CRM_ADMIN"))
         if crm_admin_role:
             crm_admin_role.permissions = [p for p in all_perms.values() if p.module == "CRM"]
@@ -248,7 +247,8 @@ def ensure_modules_and_memberships():
         crm_sales_mgr_role = roles_by_module_and_code.get(("CRM", "CRM_SALES_MANAGER"))
         if crm_sales_mgr_role:
             crm_sales_mgr_role.permissions = [
-                p for p in all_perms.values() if p.module == "CRM" and p.code not in ("crm.user.manage", "crm.catalogue.manage")
+                p for p in all_perms.values()
+                if p.module == "CRM" and p.code not in ("crm.user.manage", "crm.catalogue.manage", "crm.audit.view")
             ]
 
         crm_sales_exec_role = roles_by_module_and_code.get(("CRM", "CRM_SALES_EXECUTIVE"))
@@ -258,8 +258,9 @@ def ensure_modules_and_memberships():
                     "crm.dashboard.view", "crm.lead.view", "crm.lead.create", "crm.lead.edit",
                     "crm.lead.status.update", "crm.account.view", "crm.account.create", "crm.account.edit",
                     "crm.contact.view", "crm.contact.create", "crm.contact.edit", "crm.communication.view",
-                    "crm.communication.create",
-                    "crm.catalogue.view"
+                    "crm.communication.create", "crm.catalogue.view",
+                    "crm.opportunity.view", "crm.opportunity.edit",
+                    "crm.quotation.view", "crm.quotation.write", "crm.quotation.activate", "crm.pi.view",
                 ] if c in all_perms
             ]
 
@@ -269,15 +270,19 @@ def ensure_modules_and_memberships():
                 all_perms[c] for c in [
                     "crm.dashboard.view", "crm.lead.view", "crm.lead.create", "crm.lead.edit",
                     "crm.account.view", "crm.account.edit", "crm.contact.view", "crm.contact.edit",
-                    "crm.communication.view", "crm.communication.create", "crm.catalogue.view"
+                    "crm.communication.view", "crm.communication.create", "crm.catalogue.view",
+                    "crm.opportunity.view", "crm.opportunity.edit",
+                    "crm.quotation.view", "crm.quotation.write", "crm.quotation.activate", "crm.pi.view",
                 ] if c in all_perms
             ]
 
         crm_fin_mgr_role = roles_by_module_and_code.get(("CRM", "CRM_FINANCE_MANAGER"))
         if crm_fin_mgr_role:
             crm_fin_mgr_role.permissions = [
-                all_perms[c] for c in ["crm.dashboard.view", "crm.lead.view", "crm.account.view", "crm.contact.view"]
-                if c in all_perms
+                all_perms[c] for c in [
+                    "crm.dashboard.view", "crm.lead.view", "crm.account.view", "crm.contact.view",
+                    "crm.opportunity.view", "crm.quotation.view", "crm.pi.view",
+                ] if c in all_perms
             ]
 
         # 4. Migrate users & memberships

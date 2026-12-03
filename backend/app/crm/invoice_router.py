@@ -1,11 +1,15 @@
 import os
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, File
 from fastapi.responses import HTMLResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import Optional, List, Any
 
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import CurrentUser, get_current_user, require_permission
+from app.core.exceptions import AppException
+from app.audit.service import AuditService
+from app.crm.commercial_service import CommercialLifecycleService
+from app.crm.schema import PiReconcileDeactivateRequest
 from app.users.model import User
 from app.crm.invoice_service import ProformaInvoiceService
 from app.crm.invoice_schema import (
@@ -19,7 +23,7 @@ from app.crm.invoice_schema import (
     ProformaInvoiceRevisionResponse,
     CollateralListResponse
 )
-from app.crm.permissions import require_crm_read, require_crm_write
+from app.crm.permissions import require_crm_admin_only, require_crm_pi_view, require_crm_read, require_crm_write
 
 router = APIRouter(prefix="/crm", tags=["CRM Collateral & Proforma Invoices"])
 
@@ -42,7 +46,7 @@ def update_company_settings(
     payload: CompanySettingsUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_permission("crm.catalogue.manage"))
 ):
     service = ProformaInvoiceService(db)
     try:
@@ -59,7 +63,7 @@ async def upload_company_signature(
     request: Request,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_permission("crm.catalogue.manage"))
 ):
     service = ProformaInvoiceService(db)
     try:
@@ -84,7 +88,7 @@ async def upload_company_signature(
 def delete_company_signature(
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_permission("crm.catalogue.manage"))
 ):
     service = ProformaInvoiceService(db)
     try:
@@ -137,12 +141,12 @@ def get_company_signature_image(
 # =============================================================================
 @router.get("/collateral", response_model=CollateralListResponse)
 def get_collateral(
-    view: str = Query("all", regex="^(all|quotations|invoices)$"),
+    view: str = Query("all", pattern="^(all|quotations|invoices)$"),
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_read)
+    current_user: CurrentUser = Depends(require_crm_read)
 ):
     service = ProformaInvoiceService(db)
     result = service.get_collateral_summary(view_type=view, search=search, page=page, page_size=page_size)
@@ -187,88 +191,95 @@ def preview_proforma_invoice_tab(
         raise HTTPException(status_code=400, detail=str(e))
 
 
+def _block_direct_pi_mutation(
+    db: Session,
+    actor: CurrentUser,
+    request: Request,
+    action: str,
+    pi_id: Optional[str] = None,
+    detail: str = "Direct Proforma Invoice creation, editing, or standalone revision is disabled. Activate a quotation version instead.",
+):
+    try:
+        AuditService(db).log(
+            action=action,
+            request=request,
+            application="CRM",
+            entity_type="PROFORMA_INVOICE",
+            actor_user_id=str(actor.id) if getattr(actor, "id", None) else None,
+            performed_by_employee_id=getattr(actor, "employee_id", None) or (str(actor.id) if getattr(actor, "id", None) else None),
+            performed_by_name=getattr(actor, "name", None) or getattr(actor, "username", None),
+            role_used=getattr(actor, "active_role", None),
+            target_info={"recordId": pi_id, "details": detail},
+            commit=True,
+        )
+    except Exception:
+        pass
+    raise AppException(status_code=403, message=detail, error_code="DIRECT_PI_MUTATION_DISABLED")
+
+
 # =============================================================================
-# 4. CREATE / REVISE / DIRECT EDIT PROFORMA INVOICES
+# 4. DISABLED DIRECT PI MUTATION ROUTES & ADMIN RECONCILIATION (P3-DEC-02, P3-DEC-06)
 # =============================================================================
 @router.post("/proforma-invoices")
 def create_proforma_invoice(
-    payload: ProformaInvoiceCreate,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(get_current_user)
 ):
-    service = ProformaInvoiceService(db)
-    try:
-        pi = service.create_proforma_invoice(current_user, payload, request)
-        return {
-            "success": True,
-            "message": f"Proforma Invoice {pi.pi_number} created successfully.",
-            "proformaInvoiceId": pi.id,
-            "piNumber": pi.pi_number
-        }
-    except PermissionError as pe:
-        raise HTTPException(status_code=403, detail=str(pe))
-    except ValueError as ve:
-        raise HTTPException(status_code=400, detail=str(ve))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    _block_direct_pi_mutation(db, current_user, request, "CRM_PI_DIRECT_EDIT_BLOCKED")
 
 
 @router.post("/proforma-invoices/{pi_id}/revisions")
 def create_proforma_invoice_revision(
     pi_id: str,
-    payload: ProformaInvoiceRevisionCreate,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(get_current_user)
 ):
-    service = ProformaInvoiceService(db)
-    try:
-        rev = service.create_invoice_revision(current_user, pi_id, payload, request)
-        return {
-            "success": True,
-            "message": f"Revision {rev.revision_number} for {rev.pi_number} created successfully.",
-            "revisionNumber": rev.revision_number,
-            "proformaInvoiceId": pi_id
-        }
-    except PermissionError as pe:
-        raise HTTPException(status_code=403, detail=str(pe))
-    except ValueError as ve:
-        raise HTTPException(status_code=400, detail=str(ve))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    _block_direct_pi_mutation(
+        db,
+        current_user,
+        request,
+        "CRM_PI_DIRECT_REVISION_BLOCKED",
+        pi_id=pi_id,
+        detail="Standalone PI revision creation is disabled (P3-DEC-02). Create and activate a new quotation version instead.",
+    )
 
 
 @router.put("/proforma-invoices/{pi_id}")
+@router.patch("/proforma-invoices/{pi_id}")
+@router.delete("/proforma-invoices/{pi_id}")
 def update_proforma_invoice(
     pi_id: str,
-    payload: ProformaInvoiceUpdate,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(get_current_user)
 ):
-    service = ProformaInvoiceService(db)
-    try:
-        pi = service.update_proforma_invoice(current_user, pi_id, payload, request)
-        return {
-            "success": True,
-            "message": f"Proforma Invoice {pi.pi_number} updated successfully.",
-            "proformaInvoiceId": pi.id,
-            "piNumber": pi.pi_number
-        }
-    except PermissionError as pe:
-        raise HTTPException(status_code=403, detail=str(pe))
-    except ValueError as ve:
-        raise HTTPException(status_code=400, detail=str(ve))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    _block_direct_pi_mutation(db, current_user, request, "CRM_PI_DIRECT_EDIT_BLOCKED", pi_id=pi_id)
+
+
+@router.post("/proforma-invoices/{pi_id}/reconcile-deactivate")
+def reconcile_deactivate_proforma_invoice(
+    pi_id: str,
+    payload: PiReconcileDeactivateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(require_crm_admin_only)
+):
+    """CRM_ADMIN-only reconciliation deactivation for orphaned/legacy active PIs."""
+    return CommercialLifecycleService(db).reconcile_deactivate_pi(
+        actor=current_user,
+        pi_id=pi_id,
+        reason=payload.reason,
+        request=request,
+    )
 
 
 @router.get("/proforma-invoices/{pi_id}")
 def get_proforma_invoice(
     pi_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_read)
+    current_user: CurrentUser = Depends(require_crm_pi_view)
 ):
     service = ProformaInvoiceService(db)
     pi = service.get_proforma_invoice(pi_id)
@@ -286,8 +297,14 @@ def get_proforma_invoice(
             "financialYear": r.financial_year,
             "status": r.status,
             "referenceNote": r.reference_note,
+            "referenceName": getattr(r, "reference_name", None) or r.reference_note,
+            "kindAttentionTitle": getattr(r, "kind_attention_title", None),
+            "kindAttentionName": getattr(r, "kind_attention_name", None),
+            "addressSnapshot": getattr(r, "address_snapshot", None),
+            "financialSnapshot": getattr(r, "financial_snapshot", None),
             "currency": r.currency,
             "subtotal": float(r.subtotal),
+            "discountAmount": float(getattr(r, "discount_amount", None) or 0),
             "taxType": r.tax_type,
             "cgstRate": float(r.cgst_rate),
             "cgstAmount": float(r.cgst_amount),
@@ -323,7 +340,7 @@ def get_proforma_invoice(
         })
 
     current_rev = revisions_data[0] if revisions_data else None
-
+    cust_snap = current_rev.get("customerSnapshot") if current_rev else {}
     return {
         "success": True,
         "proformaInvoice": {
@@ -334,11 +351,16 @@ def get_proforma_invoice(
             "opportunityName": pi.opportunity.name if pi.opportunity else "",
             "quotationId": pi.quotation_id,
             "quotationNumber": pi.quotation.quotation_number if pi.quotation else "",
+            "quotationVersion": pi.quotation.version if pi.quotation else None,
             "accountId": pi.account_id,
-            "accountName": pi.account.name if pi.account else "",
+            "accountName": (current_rev.get("addressSnapshot") or {}).get("company_name") or (cust_snap or {}).get("name") or (pi.account.name if pi.account else ""),
             "currentRevisionNumber": pi.current_revision_number,
             "financialYear": pi.financial_year,
             "status": pi.status,
+            "isActive": bool(pi.is_active),
+            "lifecycleOrigin": pi.lifecycle_origin,
+            "issuedAt": pi.issued_at,
+            "deactivatedAt": pi.deactivated_at,
             "createdAt": pi.created_at,
             "updatedAt": pi.updated_at,
             "currentRevision": current_rev,
@@ -351,9 +373,9 @@ def get_proforma_invoice(
 def get_opportunity_proforma_invoices(
     opp_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_read)
+    current_user: CurrentUser = Depends(require_crm_pi_view)
 ):
-    """Returns all proforma invoices linked to a given opportunity."""
+    """Returns all proforma invoices (active and inactive historically Issued) linked to an opportunity."""
     from app.crm.invoice_model import ProformaInvoice
     from app.crm.model import Opportunity
     from sqlalchemy import or_
@@ -364,7 +386,10 @@ def get_opportunity_proforma_invoices(
     if not opp:
         raise HTTPException(status_code=404, detail=f"Opportunity '{opp_id}' not found.")
 
-    pis = db.query(ProformaInvoice).filter(
+    pis = db.query(ProformaInvoice).options(
+        joinedload(ProformaInvoice.quotation),
+        joinedload(ProformaInvoice.revisions),
+    ).filter(
         ProformaInvoice.opportunity_id == opp.id
     ).order_by(ProformaInvoice.created_at.desc()).all()
 
@@ -374,9 +399,16 @@ def get_opportunity_proforma_invoices(
         results.append({
             "id": pi.id,
             "piNumber": pi.pi_number,
+            "quotationId": pi.quotation_id,
+            "quotationNumber": pi.quotation.quotation_number if pi.quotation else None,
+            "quotationVersion": pi.quotation.version if pi.quotation else None,
+            "lifecycleOrigin": pi.lifecycle_origin,
+            "issuedAt": pi.issued_at.isoformat() if pi.issued_at else None,
+            "isActive": bool(pi.is_active),
             "currentRevisionNumber": pi.current_revision_number,
             "status": pi.status,
             "financialYear": pi.financial_year,
+            "referenceName": (getattr(latest_rev, "reference_name", None) or latest_rev.reference_note) if latest_rev else None,
             "createdAt": pi.created_at.isoformat() if pi.created_at else None,
             "updatedAt": pi.updated_at.isoformat() if pi.updated_at else None,
             "grandTotal": float(latest_rev.grand_total) if latest_rev and latest_rev.grand_total is not None else 0.0,
@@ -395,7 +427,7 @@ def get_proforma_invoice_html(
     pi_id: str,
     revision: Optional[int] = Query(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_crm_read)
+    current_user: CurrentUser = Depends(require_crm_pi_view)
 ):
     service = ProformaInvoiceService(db)
     try:

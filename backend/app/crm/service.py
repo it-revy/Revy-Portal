@@ -7,11 +7,12 @@ from datetime import datetime, timezone, timedelta, date
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import Request
 from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy import func, or_, and_
+from sqlalchemy import func, or_, and_, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.core.dependencies import CurrentUser
 from app.core.exceptions import (
+    AppException,
     PermissionDeniedError,
     ValidationError,
     NotFoundError,
@@ -723,6 +724,252 @@ class CrmService:
     # 2. ACCOUNT MANAGEMENT SERVICES
     # =========================================================================
 
+    @staticmethod
+    def _clean_str(val: Optional[str]) -> Optional[str]:
+        if val is None:
+            return None
+        s = val.strip()
+        return s if s else None
+
+    @staticmethod
+    def _compose_address_text(plot: Optional[str], street: Optional[str], city: Optional[str], state: Optional[str], pin_code: Optional[str], country: Optional[str]) -> Optional[str]:
+        parts = [p for p in [plot, street, city, state, pin_code, country] if p and str(p).strip()]
+        return ", ".join(parts) if parts else None
+
+    @staticmethod
+    def _format_structured_group(acc: Account, prefix: str) -> Dict[str, Optional[str]]:
+        if prefix == "office":
+            return {
+                "officePlotNumber": acc.office_plot_number,
+                "streetAddress": acc.street_address,
+                "city": acc.city,
+                "state": acc.state,
+                "pinCode": acc.pin_code,
+                "country": acc.country,
+            }
+        return {
+            "officePlotNumber": getattr(acc, f"{prefix}_office_plot_number"),
+            "streetAddress": getattr(acc, f"{prefix}_street_address"),
+            "city": getattr(acc, f"{prefix}_city"),
+            "state": getattr(acc, f"{prefix}_state"),
+            "pinCode": getattr(acc, f"{prefix}_pin_code"),
+            "country": getattr(acc, f"{prefix}_country"),
+        }
+
+    def _format_account(
+        self,
+        a: Account,
+        contact_count: int = 0,
+        lead_count: int = 0,
+        opportunity_count: int = 0,
+        include_relations: bool = False,
+        contacts_list: Optional[List[Dict[str, Any]]] = None,
+        leads_list: Optional[List[Dict[str, Any]]] = None,
+        opportunities_list: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": a.id,
+            "accountId": a.account_id,
+            "name": a.name,
+            "siteName": a.site_name,
+            "industry": a.industry,
+            "website": a.website,
+            "phone": a.phone,
+            "email": a.email,
+            "address": a.address,
+            "businessArea": a.business_area,
+            "officePlotNumber": a.office_plot_number,
+            "streetAddress": a.street_address,
+            "country": a.country,
+            "state": a.state,
+            "city": a.city,
+            "pinCode": a.pin_code,
+            "billingOfficePlotNumber": a.billing_office_plot_number,
+            "billingStreetAddress": a.billing_street_address,
+            "billingCity": a.billing_city,
+            "billingState": a.billing_state,
+            "billingPinCode": a.billing_pin_code,
+            "billingCountry": a.billing_country,
+            "shippingOfficePlotNumber": a.shipping_office_plot_number,
+            "shippingStreetAddress": a.shipping_street_address,
+            "shippingCity": a.shipping_city,
+            "shippingState": a.shipping_state,
+            "shippingPinCode": a.shipping_pin_code,
+            "shippingCountry": a.shipping_country,
+            "officeAddress": self._format_structured_group(a, "office"),
+            "billingAddressStructured": self._format_structured_group(a, "billing"),
+            "shippingAddressStructured": self._format_structured_group(a, "shipping"),
+            "addressReconciliationStatus": a.address_reconciliation_status or "NOT_REVIEWED",
+            "addressReconciliationNotes": a.address_reconciliation_notes,
+            "addressReconciledAt": a.address_reconciled_at.isoformat() if a.address_reconciled_at else None,
+            "addressReconciledById": a.address_reconciled_by_id,
+            "billingAddress": a.billing_address,
+            "shippingAddress": a.shipping_address,
+            "gstNumber": a.gst_number,
+            "panNumber": a.pan_number,
+            "parentAccountId": a.parent_account_id,
+            "createdById": a.created_by_id,
+            "updatedById": a.updated_by_id,
+            "isActive": a.is_active,
+            "contactCount": contact_count,
+            "leadCount": lead_count,
+            "opportunityCount": opportunity_count,
+            "createdAt": a.created_at.isoformat() if a.created_at else None,
+            "updatedAt": a.updated_at.isoformat() if a.updated_at else None,
+        }
+        if include_relations:
+            payload["parentAccount"] = (
+                {
+                    "id": a.parent_account.id,
+                    "accountId": a.parent_account.account_id,
+                    "name": a.parent_account.name,
+                }
+                if getattr(a, "parent_account", None)
+                else None
+            )
+            payload["subAccounts"] = [
+                {"id": sa.id, "accountId": sa.account_id, "name": sa.name}
+                for sa in getattr(a, "sub_accounts", [])
+            ]
+            payload["contacts"] = contacts_list or []
+            payload["leads"] = leads_list or []
+            payload["opportunities"] = opportunities_list or []
+        return payload
+
+    def _apply_structured_address_inputs(self, acc: Account, payload: Any) -> bool:
+        """Apply direct and nested structured address fields onto an Account. Returns True if any structured field changed."""
+        changed = False
+        direct_attrs = (
+            ("officePlotNumber", "office_plot_number"),
+            ("streetAddress", "street_address"),
+            ("city", "city"),
+            ("state", "state"),
+            ("pinCode", "pin_code"),
+            ("country", "country"),
+            ("billingOfficePlotNumber", "billing_office_plot_number"),
+            ("billingStreetAddress", "billing_street_address"),
+            ("billingCity", "billing_city"),
+            ("billingState", "billing_state"),
+            ("billingPinCode", "billing_pin_code"),
+            ("billingCountry", "billing_country"),
+            ("shippingOfficePlotNumber", "shipping_office_plot_number"),
+            ("shippingStreetAddress", "shipping_street_address"),
+            ("shippingCity", "shipping_city"),
+            ("shippingState", "shipping_state"),
+            ("shippingPinCode", "shipping_pin_code"),
+            ("shippingCountry", "shipping_country"),
+        )
+        for schema_field, model_field in direct_attrs:
+            val = getattr(payload, schema_field, None)
+            if val is not None:
+                cleaned = self._clean_str(val)
+                if getattr(acc, model_field) != cleaned:
+                    setattr(acc, model_field, cleaned)
+                    changed = True
+
+        nested_groups = (
+            ("officeAddress", ("office_plot_number", "street_address", "city", "state", "pin_code", "country")),
+            ("billingAddressStructured", ("billing_office_plot_number", "billing_street_address", "billing_city", "billing_state", "billing_pin_code", "billing_country")),
+            ("shippingAddressStructured", ("shipping_office_plot_number", "shipping_street_address", "shipping_city", "shipping_state", "shipping_pin_code", "shipping_country")),
+        )
+        sub_keys = ("officePlotNumber", "streetAddress", "city", "state", "pinCode", "country")
+        for group_name, model_fields in nested_groups:
+            group_obj = getattr(payload, group_name, None)
+            if group_obj is not None:
+                for sub_key, model_field in zip(sub_keys, model_fields):
+                    val = getattr(group_obj, sub_key, None) if not isinstance(group_obj, dict) else group_obj.get(sub_key)
+                    if val is not None:
+                        cleaned = self._clean_str(val)
+                        if getattr(acc, model_field) != cleaned:
+                            setattr(acc, model_field, cleaned)
+                            changed = True
+        return changed
+
+    @staticmethod
+    def _copy_parent_addresses(child: Account, parent: Account, *, only_missing: bool) -> bool:
+        """
+        DEC-04 / P3-DEC-04:
+        - Initial parent assignment: only_missing=True copies Office, Billing, Shipping structured
+          fields into missing/blank child fields only.
+        - Explicit addressSync=True: only_missing=False overwrites child structured address groups
+          from Parent.
+        """
+        copied = False
+        address_fields = (
+            "office_plot_number", "street_address", "city", "state", "pin_code", "country",
+            "billing_office_plot_number", "billing_street_address", "billing_city", "billing_state", "billing_pin_code", "billing_country",
+            "shipping_office_plot_number", "shipping_street_address", "shipping_city", "shipping_state", "shipping_pin_code", "shipping_country",
+        )
+        for field in address_fields:
+            p_val = getattr(parent, field, None)
+            if not p_val or not str(p_val).strip():
+                continue
+            c_val = getattr(child, field, None)
+            if only_missing:
+                if not c_val or not str(c_val).strip():
+                    setattr(child, field, p_val)
+                    copied = True
+            else:
+                if c_val != p_val:
+                    setattr(child, field, p_val)
+                    copied = True
+        return copied
+
+    def _validate_parent_hierarchy_locked(self, acc_id: str, parent_acc_id: str) -> Account:
+        """
+        Concurrent hierarchy cycle guard (Correction 7):
+        Acquires PostgreSQL advisory lock + sorted FOR UPDATE row locks and checks ancestor chain (max_depth=20).
+        """
+        if acc_id == parent_acc_id:
+            raise AppException(
+                status_code=422,
+                message="An account cannot be its own parent.",
+                error_code="ACCOUNT_HIERARCHY_CYCLE",
+            )
+
+        is_pg = self.db.bind is not None and self.db.bind.dialect.name == "postgresql"
+        if is_pg:
+            self.db.execute(text("SELECT pg_advisory_xact_lock(hashtext('crm_account_hierarchy'))"))
+            for lock_id in sorted({acc_id, parent_acc_id}):
+                self.db.query(Account.id).filter(Account.id == lock_id).with_for_update().first()
+
+        parent_acc = self.db.query(Account).filter(Account.id == parent_acc_id, Account.is_active == True).first()
+        if not parent_acc:
+            raise NotFoundError(f"Parent account '{parent_acc_id}' not found.")
+
+        curr_ancestor_id = parent_acc.parent_account_id
+        visited = {acc_id, parent_acc.id}
+        depth = 0
+        while curr_ancestor_id and depth < 20:
+            if curr_ancestor_id == acc_id:
+                raise AppException(
+                    status_code=422,
+                    message="Circular parent-account relationship detected.",
+                    error_code="ACCOUNT_HIERARCHY_CYCLE",
+                )
+            if curr_ancestor_id in visited:
+                raise AppException(
+                    status_code=422,
+                    message="Circular parent-account hierarchy detected in ancestor chain.",
+                    error_code="ACCOUNT_HIERARCHY_CYCLE",
+                )
+            visited.add(curr_ancestor_id)
+            q = self.db.query(Account.parent_account_id).filter(Account.id == curr_ancestor_id)
+            if is_pg:
+                q = q.with_for_update()
+            anc_row = q.first()
+            curr_ancestor_id = anc_row[0] if anc_row else None
+            depth += 1
+
+        if curr_ancestor_id is not None:
+            raise AppException(
+                status_code=422,
+                message="Account hierarchy depth limit (20) exceeded.",
+                error_code="ACCOUNT_HIERARCHY_CYCLE",
+            )
+
+        return parent_acc
+
     def list_accounts(
         self,
         search: Optional[str] = None,
@@ -751,49 +998,27 @@ class CrmService:
             .filter(Contact.account_id.in_(acc_ids), Contact.is_active == True)
             .group_by(Contact.account_id)
             .all()
-        )
+        ) if acc_ids else {}
         lead_counts = dict(
             self.db.query(Lead.account_id, func.count(Lead.id))
             .filter(Lead.account_id.in_(acc_ids))
             .group_by(Lead.account_id)
             .all()
-        )
+        ) if acc_ids else {}
         opp_counts = dict(
             self.db.query(Opportunity.account_id, func.count(Opportunity.id))
             .filter(Opportunity.account_id.in_(acc_ids))
             .group_by(Opportunity.account_id)
             .all()
-        )
+        ) if acc_ids else {}
 
         formatted = [
-            {
-                "id": a.id,
-                "accountId": a.account_id,
-                "name": a.name,
-                "siteName": a.site_name,
-                "industry": a.industry,
-                "website": a.website,
-                "phone": a.phone,
-                "email": a.email,
-                "address": a.address,
-                "businessArea": a.business_area,
-                "country": a.country,
-                "state": a.state,
-                "city": a.city,
-                "billingAddress": a.billing_address,
-                "shippingAddress": a.shipping_address,
-                "gstNumber": a.gst_number,
-                "panNumber": a.pan_number,
-                "parentAccountId": a.parent_account_id,
-                "createdById": a.created_by_id,
-                "updatedById": a.updated_by_id,
-                "isActive": a.is_active,
-                "contactCount": contact_counts.get(a.id, 0),
-                "leadCount": lead_counts.get(a.id, 0),
-                "opportunityCount": opp_counts.get(a.id, 0),
-                "createdAt": a.created_at.isoformat() if a.created_at else None,
-                "updatedAt": a.updated_at.isoformat() if a.updated_at else None
-            }
+            self._format_account(
+                a,
+                contact_count=contact_counts.get(a.id, 0),
+                lead_count=lead_counts.get(a.id, 0),
+                opportunity_count=opp_counts.get(a.id, 0),
+            )
             for a in accounts
         ]
         return formatted, total
@@ -854,46 +1079,16 @@ class CrmService:
         ]
 
         return {
-            "account": {
-                "id": acc.id,
-                "accountId": acc.account_id,
-                "name": acc.name,
-                "siteName": acc.site_name,
-                "industry": acc.industry,
-                "website": acc.website,
-                "phone": acc.phone,
-                "email": acc.email,
-                "address": acc.address,
-                "businessArea": acc.business_area,
-                "country": acc.country,
-                "state": acc.state,
-                "city": acc.city,
-                "billingAddress": acc.billing_address,
-                "shippingAddress": acc.shipping_address,
-                "gstNumber": acc.gst_number,
-                "panNumber": acc.pan_number,
-                "parentAccountId": acc.parent_account_id,
-                "parentAccount": {
-                    "id": acc.parent_account.id,
-                    "accountId": acc.parent_account.account_id,
-                    "name": acc.parent_account.name
-                } if getattr(acc, "parent_account", None) else None,
-                "subAccounts": [
-                    {"id": sa.id, "accountId": sa.account_id, "name": sa.name}
-                    for sa in getattr(acc, "sub_accounts", [])
-                ],
-                "createdById": acc.created_by_id,
-                "updatedById": acc.updated_by_id,
-                "isActive": acc.is_active,
-                "contactCount": len(contacts),
-                "leadCount": len(leads),
-                "opportunityCount": len(opportunities),
-                "contacts": contacts_list,
-                "leads": leads_list,
-                "opportunities": opportunities_list,
-                "createdAt": acc.created_at.isoformat() if acc.created_at else None,
-                "updatedAt": acc.updated_at.isoformat() if acc.updated_at else None
-            },
+            "account": self._format_account(
+                acc,
+                contact_count=len(contacts),
+                lead_count=len(leads),
+                opportunity_count=len(opportunities),
+                include_relations=True,
+                contacts_list=contacts_list,
+                leads_list=leads_list,
+                opportunities_list=opportunities_list,
+            ),
             "contacts": contacts_list,
             "leads": leads_list,
             "opportunities": opportunities_list
@@ -1083,10 +1278,30 @@ class CrmService:
             gst_number=payload.gstNumber.strip() if payload.gstNumber else None,
             pan_number=payload.panNumber.strip() if payload.panNumber else None,
             parent_account_id=parent_acc.id if parent_acc else None,
+            address_reconciliation_status="VERIFIED" if payload.reconciliationConfirmed else "NOT_REVIEWED",
+            address_reconciled_at=datetime.now(timezone.utc) if payload.reconciliationConfirmed else None,
+            address_reconciled_by_id=str(actor.id) if (payload.reconciliationConfirmed and actor.id) else None,
             created_by_id=str(actor.id) if actor.id else None,
             updated_by_id=str(actor.id) if actor.id else None,
             is_active=True
         )
+        self._apply_structured_address_inputs(account, payload)
+        if parent_acc:
+            # P3-DEC-04: Initial parent selection copies missing Office, Billing, Shipping fields only
+            self._copy_parent_addresses(account, parent_acc, only_missing=True)
+
+        if not account.address:
+            account.address = self._compose_address_text(
+                account.office_plot_number, account.street_address, account.city, account.state, account.pin_code, account.country
+            )
+        if not account.billing_address:
+            account.billing_address = self._compose_address_text(
+                account.billing_office_plot_number, account.billing_street_address, account.billing_city, account.billing_state, account.billing_pin_code, account.billing_country
+            )
+        if not account.shipping_address:
+            account.shipping_address = self._compose_address_text(
+                account.shipping_office_plot_number, account.shipping_street_address, account.shipping_city, account.shipping_state, account.shipping_pin_code, account.shipping_country
+            )
 
         try:
             self.db.add(account)
@@ -1106,6 +1321,8 @@ class CrmService:
             self.audit_service.log(
                 action="CRM_ACCOUNT_CREATED",
                 request=request,
+                application="CRM",
+                actor_user_id=str(actor.id) if actor.id else None,
                 performed_by_employee_id=str(actor.id) if actor.id else None,
                 performed_by_name=actor.name or actor.username,
                 role_used=actor.active_role,
@@ -1119,34 +1336,7 @@ class CrmService:
         except Exception as audit_err:
             logger.warning(f"Audit log failed for account {account.account_id}: {audit_err}")
 
-        return {
-            "id": account.id,
-            "accountId": account.account_id,
-            "name": account.name,
-            "siteName": account.site_name,
-            "industry": account.industry,
-            "website": account.website,
-            "phone": account.phone,
-            "email": account.email,
-            "address": account.address,
-            "businessArea": account.business_area,
-            "country": account.country,
-            "state": account.state,
-            "city": account.city,
-            "billingAddress": account.billing_address,
-            "shippingAddress": account.shipping_address,
-            "gstNumber": account.gst_number,
-            "panNumber": account.pan_number,
-            "parentAccountId": account.parent_account_id,
-            "createdById": account.created_by_id,
-            "updatedById": account.updated_by_id,
-            "isActive": account.is_active,
-            "contactCount": 0,
-            "leadCount": 0,
-            "opportunityCount": 0,
-            "createdAt": account.created_at.isoformat() if account.created_at else None,
-            "updatedAt": account.updated_at.isoformat() if account.updated_at else None
-        }
+        return self._format_account(account)
 
     def update_account(
         self,
@@ -1216,34 +1406,52 @@ class CrmService:
             acc.gst_number = payload.gstNumber.strip() if payload.gstNumber else None
         if payload.panNumber is not None:
             acc.pan_number = payload.panNumber.strip() if payload.panNumber else None
+        old_parent_id = acc.parent_account_id
+        parent_changed = False
+        address_synced_from_parent = False
+        address_changed = self._apply_structured_address_inputs(acc, payload)
+
         if payload.parentAccountId is not None:
             if payload.parentAccountId == "":
+                if acc.parent_account_id is not None:
+                    parent_changed = True
                 acc.parent_account_id = None
             else:
                 if payload.parentAccountId == acc.id or payload.parentAccountId == acc.account_id:
-                    raise ValidationError("An account cannot be its own parent.")
-                parent_acc = self.db.query(Account).filter(
+                    raise AppException(
+                        status_code=422,
+                        message="An account cannot be its own parent.",
+                        error_code="ACCOUNT_HIERARCHY_CYCLE",
+                    )
+                candidate_parent = self.db.query(Account).filter(
                     or_(Account.id == payload.parentAccountId, Account.account_id == payload.parentAccountId),
                     Account.is_active == True
                 ).first()
-                if not parent_acc:
+                if not candidate_parent:
                     raise NotFoundError(f"Parent account '{payload.parentAccountId}' not found.")
-                if parent_acc.id == acc.id:
-                    raise ValidationError("An account cannot be its own parent.")
 
-                # Circular parent-account check
-                curr_ancestor_id = parent_acc.parent_account_id
-                visited = {acc.id, parent_acc.id}
-                while curr_ancestor_id:
-                    if curr_ancestor_id == acc.id:
-                        raise ValidationError("Circular parent-account relationship detected.")
-                    if curr_ancestor_id in visited:
-                        break
-                    visited.add(curr_ancestor_id)
-                    anc_row = self.db.query(Account.parent_account_id).filter(Account.id == curr_ancestor_id).first()
-                    curr_ancestor_id = anc_row[0] if anc_row else None
-
+                parent_acc = self._validate_parent_hierarchy_locked(acc.id, candidate_parent.id)
+                if old_parent_id != parent_acc.id:
+                    parent_changed = True
                 acc.parent_account_id = parent_acc.id
+
+                # P3-DEC-04 / DEC-04:
+                # 1. Initial parent selection (old_parent_id is None): copy missing Office/Billing/Shipping fields only.
+                # 2. Subsequent parent change with addressSync=False: preserve child addresses.
+                # 3. Explicit addressSync=True: copy Parent structured addresses onto child.
+                if payload.addressSync:
+                    address_synced_from_parent = self._copy_parent_addresses(acc, parent_acc, only_missing=False)
+                elif old_parent_id is None:
+                    address_synced_from_parent = self._copy_parent_addresses(acc, parent_acc, only_missing=True)
+        elif payload.addressSync and acc.parent_account_id:
+            parent_acc = self.db.query(Account).filter(Account.id == acc.parent_account_id).first()
+            if parent_acc:
+                address_synced_from_parent = self._copy_parent_addresses(acc, parent_acc, only_missing=False)
+
+        if payload.reconciliationConfirmed:
+            acc.address_reconciliation_status = "VERIFIED"
+            acc.address_reconciled_at = datetime.now(timezone.utc)
+            acc.address_reconciled_by_id = str(actor.id) if actor.id else None
 
         acc.updated_by_id = str(actor.id) if actor.id else None
 
@@ -1270,6 +1478,7 @@ class CrmService:
             "phone": acc.phone,
             "email": acc.email,
             "address": acc.address,
+            "parentAccountId": acc.parent_account_id,
             "isActive": acc.is_active
         }
 
@@ -1277,6 +1486,8 @@ class CrmService:
             self.audit_service.log(
                 action="CRM_ACCOUNT_UPDATED",
                 request=request,
+                application="CRM",
+                actor_user_id=str(actor.id) if actor.id else None,
                 performed_by_employee_id=str(actor.id) if actor.id else None,
                 performed_by_name=actor.name or actor.username,
                 role_used=actor.active_role,
@@ -1289,9 +1500,91 @@ class CrmService:
                 before_state=before_state,
                 after_state=after_state
             )
+            if parent_changed:
+                self.audit_service.log(
+                    action="CRM_ACCOUNT_PARENT_CHANGED",
+                    request=request,
+                    application="CRM",
+                    entity_type="ACCOUNT",
+                    actor_user_id=str(actor.id) if actor.id else None,
+                    performed_by_employee_id=str(actor.id) if actor.id else None,
+                    performed_by_name=actor.name or actor.username,
+                    role_used=actor.active_role,
+                    target_info={
+                        "recordId": acc.id,
+                        "details": f"Changed Parent Account for '{acc.name}' ({old_parent_id} -> {acc.parent_account_id}); addressSync={bool(payload.addressSync)}."
+                    },
+                )
+            if address_changed or address_synced_from_parent:
+                self.audit_service.log(
+                    action="CRM_ACCOUNT_ADDRESS_UPDATED",
+                    request=request,
+                    application="CRM",
+                    entity_type="ACCOUNT",
+                    actor_user_id=str(actor.id) if actor.id else None,
+                    performed_by_employee_id=str(actor.id) if actor.id else None,
+                    performed_by_name=actor.name or actor.username,
+                    role_used=actor.active_role,
+                    target_info={
+                        "recordId": acc.id,
+                        "details": f"Updated structured addresses for '{acc.name}' (syncedFromParent={address_synced_from_parent})."
+                    },
+                )
         except Exception as audit_err:
             logger.warning(f"Audit log failed for account update {acc.account_id}: {audit_err}")
 
+        return self.get_account(acc.id)["account"]
+
+    def list_reconciliation_queue(self, limit: int = 50, offset: int = 0) -> Tuple[List[Dict[str, Any]], int]:
+        query = self.db.query(Account).filter(
+            Account.address_reconciliation_status.in_(["NOT_REVIEWED", "PARTIALLY_RECONCILED"])
+        )
+        total = query.count()
+        rows = query.order_by(Account.updated_at.desc()).offset(offset).limit(limit).all()
+        return [self._format_account(a) for a in rows], total
+
+    def reconcile_account_address(
+        self,
+        actor: CurrentUser,
+        account_id: str,
+        payload: Any,
+        request: Optional[Request] = None,
+    ) -> Dict[str, Any]:
+        acc = self.db.query(Account).filter(
+            or_(Account.id == account_id, Account.account_id == account_id)
+        ).first()
+        if not acc:
+            raise NotFoundError(f"Account '{account_id}' not found.")
+
+        target_status = (getattr(payload, "status", "VERIFIED") or "VERIFIED").strip().upper()
+        if target_status not in ("NOT_REVIEWED", "PARTIALLY_RECONCILED", "VERIFIED"):
+            raise ValidationError("Invalid reconciliation status.")
+
+        self._apply_structured_address_inputs(acc, payload)
+        acc.address_reconciliation_status = target_status
+        if getattr(payload, "notes", None) is not None:
+            acc.address_reconciliation_notes = self._clean_str(payload.notes)
+        acc.address_reconciled_at = datetime.now(timezone.utc)
+        acc.address_reconciled_by_id = str(actor.id) if actor.id else None
+        acc.updated_by_id = str(actor.id) if actor.id else None
+        self.db.commit()
+        self.db.refresh(acc)
+
+        self.audit_service.log(
+            action="CRM_ACCOUNT_ADDRESS_RECONCILED",
+            request=request,
+            application="CRM",
+            entity_type="ACCOUNT",
+            actor_user_id=str(actor.id) if actor.id else None,
+            performed_by_employee_id=str(actor.id) if actor.id else None,
+            performed_by_name=actor.name or actor.username,
+            role_used=actor.active_role,
+            reason=acc.address_reconciliation_notes,
+            target_info={
+                "recordId": acc.id,
+                "details": f"Reconciled structured addresses for '{acc.name}' to {target_status}."
+            },
+        )
         return self.get_account(acc.id)["account"]
 
     # =========================================================================

@@ -33,9 +33,11 @@ import CategoriesPage from './pages/crm/catalogue/CategoriesPage';
 import MastersPage from './pages/crm/catalogue/MastersPage';
 
 // CRM Collateral & Proforma Invoicing Pages
-import CollateralPage from './pages/crm/collateral/CollateralPage';
+import CommercialWorkspacePage from './pages/crm/commercial/CommercialWorkspacePage';
+import QuotationFormPage from './pages/crm/commercial/QuotationFormPage';
 import InvoiceDetailPage from './pages/crm/collateral/InvoiceDetailPage';
 import CompanyInvoiceConfigPage from './pages/crm/settings/CompanyInvoiceConfigPage';
+import CrmAuditLogsPage from './pages/crm/CrmAuditLogsPage';
 
 function AppRoutes() {
   const { user, hasPermission, hasRole, hasModuleAccess, loading } = useAuth();
@@ -230,12 +232,44 @@ function AppRoutes() {
         }
       />
 
-      {/* CRM Collateral & Proforma Invoicing Routes */}
+      {/* CRM Commercial Workspace, Quotations, Proforma Invoicing & Audit Routes */}
+      <Route
+        path="/crm/commercial"
+        element={
+          <CrmLayout>
+            <CommercialWorkspacePage />
+          </CrmLayout>
+        }
+      />
+      <Route
+        path="/crm/opportunities/:oppId/quotations"
+        element={
+          <CrmLayout>
+            <QuotationFormPage />
+          </CrmLayout>
+        }
+      />
+      <Route
+        path="/crm/quotations/:quotationId"
+        element={
+          <CrmLayout>
+            <QuotationFormPage />
+          </CrmLayout>
+        }
+      />
+      <Route
+        path="/crm/audit-logs"
+        element={
+          <CrmLayout>
+            <CrmAuditLogsPage />
+          </CrmLayout>
+        }
+      />
       <Route
         path="/crm/collateral"
         element={
           <CrmLayout>
-            <CollateralPage />
+            <CommercialWorkspacePage defaultTab="quotations" />
           </CrmLayout>
         }
       />
@@ -243,7 +277,7 @@ function AppRoutes() {
         path="/crm/collateral/quotations"
         element={
           <CrmLayout>
-            <CollateralPage />
+            <CommercialWorkspacePage defaultTab="quotations" />
           </CrmLayout>
         }
       />
@@ -251,7 +285,7 @@ function AppRoutes() {
         path="/crm/collateral/invoices"
         element={
           <CrmLayout>
-            <CollateralPage />
+            <CommercialWorkspacePage defaultTab="invoices" />
           </CrmLayout>
         }
       />

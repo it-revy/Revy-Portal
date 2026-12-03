@@ -322,12 +322,11 @@ td.c-sr { text-align: center; font-weight: 600; }
         {% for line in customer.address_lines %}<div>{{ line }}</div>{% endfor %}
         {% if customer.gstin %}<div><strong>GSTIN:</strong> {{ customer.gstin }}</div>{% endif %}
         {% if reference_text %}<div><strong>Reference:</strong> {{ reference_text }}</div>{% endif %}
-        {% if opportunity_number %}<div><strong>Opportunity:</strong> {{ opportunity_number }}</div>{% endif %}
-        {% if customer.contact_person %}<div class="bold" style="margin-top: 1mm;">Kind Attn : {{ customer.contact_person }}</div>{% endif %}
+        {% if kind_attention_display %}<div class="bold" style="margin-top: 1mm;">Kind Attn : {{ kind_attention_display }}</div>{% elif customer.contact_person %}<div class="bold" style="margin-top: 1mm;">Kind Attn : {{ customer.contact_person }}</div>{% endif %}
       </td>
       <td class="client-right">
         <table class="meta">
-          <tr><td class="mk">INVOICE NO</td><td class="mv">{{ pi_number }}</td></tr>
+          <tr><td class="mk">PI NUMBER</td><td class="mv">{{ pi_number }}</td></tr>
           <tr><td class="mk">DATE</td><td class="mv">{{ pi_date }}</td></tr>
           {% if customer.customer_id %}<tr><td class="mk">CUSTOMER ID</td><td class="mv">{{ customer.customer_id }}</td></tr>{% endif %}
           {% if financial_year %}<tr><td class="mk">F.Y.</td><td class="mv">{{ financial_year }}</td></tr>{% endif %}

@@ -1,5 +1,8 @@
 from typing import Optional, Dict, Any, List
-from fastapi import APIRouter, Depends, Query, Request, status
+import csv
+import io
+from datetime import datetime
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -9,7 +12,17 @@ from app.core.dependencies import (
     require_any_permission,
     CurrentUser
 )
+from app.crm.permissions import (
+    require_crm_audit_viewer,
+    require_crm_quotation_view,
+    require_crm_quotation_write,
+    require_crm_quotation_activate,
+    require_crm_pi_view,
+    require_crm_admin_only,
+)
+from app.audit.service import AuditService
 from app.crm.service import CrmService
+from app.crm.commercial_service import CommercialLifecycleService
 from app.crm.schema import (
     CrmUserListResponse,
     CrmUserAccessRequest,
@@ -22,6 +35,7 @@ from app.crm.schema import (
     AccountListResponse,
     AccountDetailResponse,
     AccountMatchResponse,
+    AccountReconcileAddressRequest,
     ContactCreate,
     ContactUpdate,
     ContactListResponse,
@@ -77,7 +91,10 @@ from app.crm.schema import (
     PaymentTrackingRequest,
     OpportunityDormantRequest,
     OpportunityReactivateRequest,
-    OpportunityStageHistoryListResponse
+    OpportunityStageHistoryListResponse,
+    CommercialQuotationDraftRequest,
+    QuotationActivateRequest,
+    QuotationDeactivateRequest,
 )
 from app.crm.nurturing_service import LeadNurturingService
 
@@ -312,6 +329,21 @@ def get_account_matches(
     return {"success": True, "count": len(matches), "matches": matches}
 
 
+@router.get("/accounts/reconciliation-queue", response_model=AccountListResponse)
+def get_account_reconciliation_queue(
+    limit: int = Query(50, ge=1, le=250),
+    offset: int = Query(0, ge=0),
+    current_user: CurrentUser = Depends(require_permission("crm.account.edit")),
+    db: Session = Depends(get_db)
+):
+    """
+    List Accounts flagged NOT_REVIEWED or PARTIALLY_RECONCILED for structured address reconciliation.
+    """
+    service = CrmService(db)
+    accounts, total = service.list_reconciliation_queue(limit=limit, offset=offset)
+    return {"success": True, "count": len(accounts), "total": total, "accounts": accounts}
+
+
 @router.get("/accounts/{account_id}", response_model=AccountDetailResponse)
 def get_account(
     account_id: str,
@@ -360,6 +392,23 @@ def update_account(
     service = CrmService(db)
     account = service.update_account(actor=current_user, account_id=account_id, payload=payload, request=request)
     return {"success": True, "message": "Account updated successfully.", "account": account}
+
+
+@router.post("/accounts/{account_id}/reconcile-address")
+def reconcile_account_address(
+    account_id: str,
+    payload: AccountReconcileAddressRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_permission("crm.account.edit")),
+    db: Session = Depends(get_db)
+):
+    """
+    Reconcile structured Office, Billing, and Shipping addresses and mark VERIFIED.
+    Legacy unstructured address fields remain preserved read-only.
+    """
+    service = CrmService(db)
+    account = service.reconcile_account_address(actor=current_user, account_id=account_id, payload=payload, request=request)
+    return {"success": True, "message": "Account structured addresses reconciled.", "account": account}
 
 
 # =========================================================================
@@ -1039,283 +1088,169 @@ def get_revenue_metrics(
     return service.get_sales_hub_revenue_metrics(actor=current_user)
 
 
-@router.get("/opportunities/{opportunity_id}/quotations", response_model=OpportunityQuotationListResponse)
+# =========================================================================
+# 7C. PHASE 3 COMMERCIAL WORKSPACE & QUOTATION LIFECYCLE ENDPOINTS
+# =========================================================================
+
+@router.get("/commercial/opportunities")
+def list_commercial_opportunities(
+    tab: str = Query("quotations", pattern="^(quotations|invoices)$"),
+    search: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    page: int = Query(1, ge=1),
+    pageSize: int = Query(25, ge=1, le=100),
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
+    db: Session = Depends(get_db)
+):
+    """Commercial Workspace: returns all Opportunities with quotation & PI summary."""
+    return CommercialLifecycleService(db).get_commercial_opportunities(
+        tab=tab,
+        search=search,
+        status=status_filter,
+        page=page,
+        page_size=pageSize,
+    )
+
+
+@router.get("/opportunities/{opportunity_id}/quotations")
 def list_opportunity_quotations(
     opportunity_id: str,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.view")),
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
     db: Session = Depends(get_db)
 ):
-    """
-    List all quotation revisions for an Opportunity, identifying the active quotation.
-    """
-    service = CrmService(db)
-    return service.list_opportunity_quotations(opp_id=opportunity_id)
+    """List all historical quotation versions (V1, V2, ...) with linked PI metadata."""
+    return CommercialLifecycleService(db).list_opportunity_quotations(opp_id=opportunity_id)
 
 
-@router.post("/opportunities/{opportunity_id}/quotations", response_model=OpportunityQuotationDetailResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/opportunities/{opportunity_id}/quotations", status_code=status.HTTP_201_CREATED)
 def create_opportunity_quotation(
     opportunity_id: str,
-    payload: OpportunityQuotationCreate,
+    payload: CommercialQuotationDraftRequest,
     request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
+    current_user: CurrentUser = Depends(require_crm_quotation_write),
     db: Session = Depends(get_db)
 ):
-    """
-    Create a new active quotation for an Opportunity. Supersedes any existing active quotation.
-    """
-    service = CrmService(db)
-    return service.create_opportunity_quotation(
+    """Create a new Draft quotation version (V1, V2, ...) for an Opportunity (zero GST/discount calc in Draft)."""
+    return CommercialLifecycleService(db).create_draft_quotation(
         actor=current_user,
         opp_id=opportunity_id,
         payload=payload,
-        request=request
+        request=request,
+    )
+
+
+@router.get("/quotations/{quotation_id}")
+def get_quotation_by_id(
+    quotation_id: str,
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
+    db: Session = Depends(get_db)
+):
+    """Retrieve a single quotation version with items and account address options."""
+    return CommercialLifecycleService(db).get_quotation_detail(quotation_id=quotation_id)
+
+
+@router.put("/quotations/{quotation_id}")
+def update_draft_quotation(
+    quotation_id: str,
+    payload: CommercialQuotationDraftRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_crm_quotation_write),
+    db: Session = Depends(get_db)
+):
+    """Edit a Draft quotation in place. Activated and Deactivated quotations return 409 QUOTATION_IMMUTABLE."""
+    return CommercialLifecycleService(db).update_draft_quotation(
+        actor=current_user,
+        quotation_id=quotation_id,
+        payload=payload,
+        request=request,
+    )
+
+
+@router.post("/quotations/{quotation_id}/versions", status_code=status.HTTP_201_CREATED)
+def clone_quotation_version(
+    quotation_id: str,
+    request: Request,
+    current_user: CurrentUser = Depends(require_crm_quotation_write),
+    db: Session = Depends(get_db)
+):
+    """Clone an existing quotation version into a new Draft version V{N+1}."""
+    return CommercialLifecycleService(db).clone_quotation_version(
+        actor=current_user,
+        quotation_id=quotation_id,
+        request=request,
+    )
+
+
+@router.post("/quotations/{quotation_id}/activate")
+def activate_quotation(
+    quotation_id: str,
+    payload: QuotationActivateRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_crm_quotation_activate),
+    db: Session = Depends(get_db)
+):
+    """Atomically activate a Draft quotation, compute taxes via FinancialCalculator, and issue a new PI."""
+    return CommercialLifecycleService(db).activate_quotation(
+        actor=current_user,
+        quotation_id=quotation_id,
+        payload=payload,
+        request=request,
+    )
+
+
+@router.post("/quotations/{quotation_id}/deactivate")
+def deactivate_quotation(
+    quotation_id: str,
+    payload: QuotationDeactivateRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_crm_quotation_activate),
+    db: Session = Depends(get_db)
+):
+    """Explicitly deactivate an Activated quotation and its linked active PI in a separate transaction."""
+    return CommercialLifecycleService(db).deactivate_quotation(
+        actor=current_user,
+        quotation_id=quotation_id,
+        reason=payload.reason,
+        request=request,
     )
 
 
 @router.get("/opportunities/{opportunity_id}/quotations/current")
 def get_current_opportunity_quotation(
     opportunity_id: str,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.view")),
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
     db: Session = Depends(get_db)
 ):
-    from app.crm.catalogue_service import CatalogueService
-    from app.crm.invoice_service import ProformaInvoiceService
-    from app.crm.model import Opportunity, OpportunityQuotation
-    from app.crm.catalogue_model import OpportunityQuotationItem
-    from app.crm.catalogue_schema import QuotationItemResponse
-    from sqlalchemy.orm import joinedload
-    from sqlalchemy import or_
-
-    opp = db.query(Opportunity).filter(
-        or_(Opportunity.id == opportunity_id, Opportunity.opportunity_id == opportunity_id)
-    ).first()
-    if not opp:
-        raise HTTPException(status_code=404, detail=f"Opportunity '{opportunity_id}' not found.")
-
-    q = db.query(OpportunityQuotation).options(
-        joinedload(OpportunityQuotation.items).joinedload(OpportunityQuotationItem.tax_configuration)
-    ).filter(
-        OpportunityQuotation.opportunity_id == opp.id,
-        OpportunityQuotation.is_active == True
-    ).first()
-
-    if not q:
-        return {"success": True, "quotation": None}
-
-    inv_service = ProformaInvoiceService(db)
-    email_text = ""
-    try:
-        email_data = inv_service.generate_quotation_email_text(q.id)
-        email_text = email_data.get("emailText", "")
-    except Exception:
-        pass
-
-    items = [QuotationItemResponse.model_validate(it) for it in q.items]
-    return {
-        "success": True,
-        "quotation": {
-            "id": q.id,
-            "quotationNumber": q.quotation_number,
-            "opportunityId": q.opportunity_id,
-            "revisionNumber": q.revision_number,
-            "version": q.version,
-            "status": q.status,
-            "title": q.title,
-            "amount": float(q.amount),
-            "subtotal": float(q.subtotal or 0.0),
-            "taxType": q.tax_type or "INTRA_STATE",
-            "taxConfigurationId": q.tax_configuration_id,
-            "cgstAmount": float(q.cgst_amount or 0.0),
-            "sgstAmount": float(q.sgst_amount or 0.0),
-            "igstAmount": float(q.igst_amount or 0.0),
-            "totalTax": float(q.total_tax or 0.0),
-            "discountAmount": float(q.discount_amount or 0.0),
-            "currency": q.currency,
-            "quotationDate": q.quotation_date,
-            "validUntilDate": q.valid_until_date,
-            "termsAndConditions": q.terms_and_conditions,
-            "notes": q.notes,
-            "items": items,
-            "emailText": email_text
-        }
-    }
+    res = CommercialLifecycleService(db).list_opportunity_quotations(opp_id=opportunity_id)
+    return {"success": True, "quotation": res.get("activeQuotation")}
 
 
-@router.post("/opportunities/{opportunity_id}/quotations/save-current")
-def save_current_opportunity_quotation(
-    opportunity_id: str,
-    payload: dict,
-    request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
-    db: Session = Depends(get_db)
-):
-    from app.crm.catalogue_service import CatalogueService
-    from app.crm.catalogue_schema import QuotationItemResponse
-    from app.crm.invoice_service import ProformaInvoiceService
-
-    service = CatalogueService(db)
-    try:
-        q = service.save_current_quotation(current_user, opportunity_id, payload, request)
-        inv_service = ProformaInvoiceService(db)
-        email_text = ""
-        try:
-            email_data = inv_service.generate_quotation_email_text(q.id)
-            email_text = email_data.get("emailText", "")
-        except Exception:
-            pass
-
-        items = [QuotationItemResponse.model_validate(it) for it in q.items]
-        return {
-            "success": True,
-            "message": f"Quotation {q.quotation_number} saved successfully.",
-            "quotation": {
-                "id": q.id,
-                "quotationNumber": q.quotation_number,
-                "opportunityId": q.opportunity_id,
-                "revisionNumber": q.revision_number,
-                "status": q.status,
-                "title": q.title,
-                "amount": float(q.amount),
-                "subtotal": float(q.subtotal or 0.0),
-                "taxType": q.tax_type,
-                "taxConfigurationId": q.tax_configuration_id,
-                "cgstAmount": float(q.cgst_amount or 0.0),
-                "sgstAmount": float(q.sgst_amount or 0.0),
-                "igstAmount": float(q.igst_amount or 0.0),
-                "totalTax": float(q.total_tax or 0.0),
-                "discountAmount": float(q.discount_amount or 0.0),
-                "currency": q.currency,
-                "quotationDate": q.quotation_date,
-                "validUntilDate": q.valid_until_date,
-                "termsAndConditions": q.terms_and_conditions,
-                "notes": q.notes,
-                "items": items,
-                "emailText": email_text
-            }
-        }
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
-@router.get("/opportunities/{opportunity_id}/quotations/{quotation_id}", response_model=OpportunityQuotationDetailResponse)
+@router.get("/opportunities/{opportunity_id}/quotations/{quotation_id}")
 def get_opportunity_quotation(
     opportunity_id: str,
     quotation_id: str,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.view")),
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
     db: Session = Depends(get_db)
 ):
-    """
-    Get detailed information for a specific quotation revision.
-    """
-    service = CrmService(db)
-    return service.get_quotation(opp_id=opportunity_id, quotation_id=quotation_id)
+    return CommercialLifecycleService(db).get_quotation_detail(quotation_id=quotation_id)
 
 
-@router.put("/opportunities/{opportunity_id}/quotations/{quotation_id}", response_model=OpportunityQuotationDetailResponse)
-def update_opportunity_quotation(
+@router.post("/opportunities/{opportunity_id}/quotations/save-current")
+@router.put("/opportunities/{opportunity_id}/quotations/{quotation_id}")
+@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/submit")
+@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/approve")
+@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/share")
+@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/revise")
+def retired_quotation_workflow_routes(
     opportunity_id: str,
-    quotation_id: str,
-    payload: OpportunityQuotationUpdate,
-    request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
-    db: Session = Depends(get_db)
+    quotation_id: Optional[str] = None,
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
 ):
-    """
-    Update a draft or review quotation. Material edits on approved quotations invalidate approval.
-    """
-    service = CrmService(db)
-    return service.update_opportunity_quotation(
-        actor=current_user,
-        opp_id=opportunity_id,
-        quotation_id=quotation_id,
-        payload=payload,
-        request=request
-    )
-
-
-@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/submit", response_model=OpportunityQuotationDetailResponse)
-def submit_quotation_for_review(
-    opportunity_id: str,
-    quotation_id: str,
-    request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
-    db: Session = Depends(get_db)
-):
-    """
-    Submit a draft quotation for internal review.
-    """
-    service = CrmService(db)
-    return service.submit_quotation_for_review(
-        actor=current_user,
-        opp_id=opportunity_id,
-        quotation_id=quotation_id,
-        request=request
-    )
-
-
-@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/approve", response_model=OpportunityQuotationDetailResponse)
-def approve_quotation(
-    opportunity_id: str,
-    quotation_id: str,
-    payload: OpportunityQuotationApprovalRequest,
-    request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
-    db: Session = Depends(get_db)
-):
-    """
-    Approve or reject a quotation. Restricted to CRM Sales Manager role.
-    """
-    service = CrmService(db)
-    return service.approve_quotation(
-        actor=current_user,
-        opp_id=opportunity_id,
-        quotation_id=quotation_id,
-        payload=payload,
-        request=request
-    )
-
-
-@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/share", response_model=OpportunityQuotationDetailResponse)
-def mark_quotation_shared(
-    opportunity_id: str,
-    quotation_id: str,
-    payload: OpportunityQuotationShareRequest,
-    request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
-    db: Session = Depends(get_db)
-):
-    """
-    Mark an approved quotation as shared with the client, capturing manual delivery evidence.
-    """
-    service = CrmService(db)
-    return service.mark_quotation_shared(
-        actor=current_user,
-        opp_id=opportunity_id,
-        quotation_id=quotation_id,
-        payload=payload,
-        request=request
-    )
-
-
-@router.post("/opportunities/{opportunity_id}/quotations/{quotation_id}/revise", response_model=OpportunityQuotationDetailResponse, status_code=status.HTTP_201_CREATED)
-def revise_opportunity_quotation(
-    opportunity_id: str,
-    quotation_id: str,
-    payload: OpportunityQuotationCreate,
-    request: Request,
-    current_user: CurrentUser = Depends(require_permission("crm.lead.edit")),
-    db: Session = Depends(get_db)
-):
-    """
-    Create a new revision of an existing quotation (v1 -> v2), superseding the previous version.
-    """
-    service = CrmService(db)
-    return service.revise_opportunity_quotation(
-        actor=current_user,
-        opp_id=opportunity_id,
-        quotation_id=quotation_id,
-        payload=payload,
-        request=request
+    from app.core.exceptions import AppException
+    raise AppException(
+        status_code=403,
+        message="Legacy quotation workflow endpoint is retired. Use Draft /versions, /activate, and /deactivate.",
+        error_code="ROUTE_RETIRED",
     )
 
 
@@ -1738,3 +1673,151 @@ def cancel_lead_nurturing(
         request=request
     )
     return {"success": True, "message": "Nurturing process cancelled.", "nurturing": result}
+
+
+# =========================================================================
+# 10. CRM AUDIT LOGS (CRM_ADMIN ONLY — P3-DEC-07)
+# =========================================================================
+
+def _format_crm_audit_log(log) -> Dict[str, Any]:
+    from datetime import timezone as dt_tz
+    from app.breakfast.date_utils import KOLKATA_TZ
+
+    ts = log.timestamp
+    if ts is not None:
+        ts_utc = ts.replace(tzinfo=dt_tz.utc) if ts.tzinfo is None else ts.astimezone(dt_tz.utc)
+        ts_ist = ts_utc.astimezone(KOLKATA_TZ)
+        iso_utc = ts_utc.isoformat().replace("+00:00", "Z")
+        iso_ist = ts_ist.isoformat()
+        display_ist = ts_ist.strftime("%d %b %Y, %I:%M:%S %p IST")
+    else:
+        iso_utc = iso_ist = display_ist = None
+
+    return {
+        "id": log.id,
+        "auditId": log.audit_id,
+        "application": log.application,
+        "action": log.action,
+        "actorUserId": log.actor_user_id,
+        "entityType": log.entity_type,
+        "targetRecordId": log.target_record_id,
+        "versionReference": log.version_reference,
+        "reason": log.reason,
+        "performedBy": {
+            "userId": log.actor_user_id,
+            "employeeId": log.performed_by_employee_id or "",
+            "employeeName": log.performed_by_name or "",
+            "roleUsed": log.role_used or "",
+        },
+        "target": {
+            "recordId": log.target_record_id,
+            "entityType": log.entity_type,
+            "versionReference": log.version_reference,
+            "details": log.details,
+        },
+        "details": log.details,
+        "beforeState": log.before_state,
+        "afterState": log.after_state,
+        "timestamp": iso_utc,
+        "timestampUtc": iso_utc,
+        "timestampIst": iso_ist,
+        "timestampDisplay": display_ist,
+        "createdAt": log.created_at.isoformat() if log.created_at else None,
+    }
+
+
+@router.get("/audit-logs")
+def get_crm_audit_logs(
+    action: Optional[str] = Query(None),
+    entityType: Optional[str] = Query(None),
+    actorUserId: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    dateFrom: Optional[str] = Query(None),
+    dateTo: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    pageSize: int = Query(50, ge=1, le=200),
+    current_user: CurrentUser = Depends(require_crm_audit_viewer),
+    db: Session = Depends(get_db),
+):
+    """
+    CRM-scoped append-only audit logs strictly accessible to CRM_ADMIN only (P3-DEC-07).
+    """
+    dt_from = datetime.fromisoformat(dateFrom) if dateFrom else None
+    dt_to = datetime.fromisoformat(dateTo) if dateTo else None
+    audit_service = AuditService(db)
+    offset = (page - 1) * pageSize
+    logs, total = audit_service.get_crm_logs(
+        action=action,
+        entity_type=entityType,
+        actor_user_id=actorUserId,
+        search=search,
+        date_from=dt_from,
+        date_to=dt_to,
+        limit=pageSize,
+        offset=offset,
+    )
+    formatted = [_format_crm_audit_log(l) for l in logs]
+    return {
+        "success": True,
+        "count": len(formatted),
+        "total": total,
+        "page": page,
+        "pageSize": pageSize,
+        "logs": formatted,
+    }
+
+
+@router.get("/audit-logs/export")
+def export_crm_audit_logs(
+    action: Optional[str] = Query(None),
+    entityType: Optional[str] = Query(None),
+    actorUserId: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    dateFrom: Optional[str] = Query(None),
+    dateTo: Optional[str] = Query(None),
+    current_user: CurrentUser = Depends(require_crm_audit_viewer),
+    db: Session = Depends(get_db),
+):
+    """
+    Export CRM-scoped audit logs as CSV (strictly CRM_ADMIN only).
+    """
+    dt_from = datetime.fromisoformat(dateFrom) if dateFrom else None
+    dt_to = datetime.fromisoformat(dateTo) if dateTo else None
+    audit_service = AuditService(db)
+    logs, _ = audit_service.get_crm_logs(
+        action=action,
+        entity_type=entityType,
+        actor_user_id=actorUserId,
+        search=search,
+        date_from=dt_from,
+        date_to=dt_to,
+        limit=5000,
+        offset=0,
+    )
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "Audit ID", "Application", "Timestamp (UTC)", "Action", "Entity Type",
+        "Target Record ID", "Version Reference", "Actor User ID", "Performed By",
+        "Role Used", "Reason", "Details"
+    ])
+    for log in logs:
+        writer.writerow([
+            log.audit_id,
+            log.application,
+            log.timestamp.isoformat() if log.timestamp else "",
+            log.action,
+            log.entity_type or "",
+            log.target_record_id or "",
+            log.version_reference or "",
+            log.actor_user_id or "",
+            log.performed_by_name or "",
+            log.role_used or "",
+            log.reason or "",
+            log.details or "",
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="crm_audit_logs.csv"'},
+    )

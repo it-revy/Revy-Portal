@@ -89,6 +89,13 @@ def ensure_roles_and_permissions():
             ("crm.user.manage", "Manage CRM User Hub Access and Roles", "CRM"),
             ("crm.catalogue.manage", "Manage Product and Service Catalogue Masters, Pricing and Packages", "CRM"),
             ("crm.catalogue.view", "View Active Services, Packages, and Use in Quotations", "CRM"),
+            ("crm.opportunity.view", "View Opportunities", "CRM"),
+            ("crm.opportunity.edit", "Edit Opportunities", "CRM"),
+            ("crm.quotation.view", "View Quotations", "CRM"),
+            ("crm.quotation.write", "Create and Edit Draft Quotations", "CRM"),
+            ("crm.quotation.activate", "Activate and Deactivate Quotations", "CRM"),
+            ("crm.pi.view", "View and Print Proforma Invoices", "CRM"),
+            ("crm.audit.view", "View CRM Audit Logs", "CRM"),
         ]
 
         for code, name, mod in standard_permissions:
@@ -146,7 +153,13 @@ def ensure_roles_and_permissions():
                         u.roles.append(dir_role)
                 ceo_role.users = []
                 ceo_role.permissions = []
-                db.delete(ceo_role)
+                existing_retired = db.query(Role).filter(Role.code == "LEGACY_CEO_RETIRED").first()
+                ceo_role.code = (
+                    f"LEGACY_CEO_RETIRED_{str(ceo_role.id)[:8]}"
+                    if existing_retired and existing_retired.id != ceo_role.id
+                    else "LEGACY_CEO_RETIRED"
+                )
+                ceo_role.name = "Retired CEO Role"
 
         dir_role.permissions = all_perms_list
 

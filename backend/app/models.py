@@ -68,6 +68,9 @@ from app.crm.model import (
     ProformaInvoiceRevision,
     ProformaInvoiceItem
 )
+from app.crm.orm_guards import register_crm_orm_guards
+
+register_crm_orm_guards()
 
 __all__ = [
     "Base",

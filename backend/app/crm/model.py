@@ -10,6 +10,7 @@ from sqlalchemy import (
     Text,
     Integer,
     Numeric,
+    JSON,
     UniqueConstraint,
     CheckConstraint,
     Index,
@@ -27,6 +28,13 @@ def generate_uuid():
 
 class Account(Base):
     __tablename__ = "accounts"
+    __table_args__ = (
+        CheckConstraint("parent_account_id IS NULL OR parent_account_id <> id", name="ck_accounts_no_self_parent"),
+        CheckConstraint(
+            "address_reconciliation_status IN ('NOT_REVIEWED', 'PARTIALLY_RECONCILED', 'VERIFIED')",
+            name="ck_accounts_addr_recon_status",
+        ),
+    )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     account_id = Column(String(50), unique=True, index=True, nullable=False)
@@ -39,9 +47,28 @@ class Account(Base):
     address = Column(Text, nullable=True)
     site_name = Column(String(255), nullable=True)
     business_area = Column(String(50), nullable=True)  # Biogas, WWT
+    office_plot_number = Column(String(100), nullable=True)
+    street_address = Column(String(255), nullable=True)
     country = Column(String(100), nullable=True)
     state = Column(String(100), nullable=True)
     city = Column(String(100), nullable=True)
+    pin_code = Column(String(20), nullable=True, index=True)
+    billing_office_plot_number = Column(String(100), nullable=True)
+    billing_street_address = Column(String(255), nullable=True)
+    billing_city = Column(String(100), nullable=True)
+    billing_state = Column(String(100), nullable=True)
+    billing_pin_code = Column(String(20), nullable=True)
+    billing_country = Column(String(100), nullable=True)
+    shipping_office_plot_number = Column(String(100), nullable=True)
+    shipping_street_address = Column(String(255), nullable=True)
+    shipping_city = Column(String(100), nullable=True)
+    shipping_state = Column(String(100), nullable=True)
+    shipping_pin_code = Column(String(20), nullable=True)
+    shipping_country = Column(String(100), nullable=True)
+    address_reconciliation_status = Column(String(30), nullable=False, default="NOT_REVIEWED", index=True)
+    address_reconciliation_notes = Column(Text, nullable=True)
+    address_reconciled_at = Column(DateTime, nullable=True)
+    address_reconciled_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     billing_address = Column(Text, nullable=True)
     shipping_address = Column(Text, nullable=True)
     gst_number = Column(String(30), nullable=True)
@@ -58,6 +85,7 @@ class Account(Base):
     parent_account = relationship("Account", remote_side=[id], backref="sub_accounts")
     created_by = relationship("User", foreign_keys=[created_by_id])
     updated_by = relationship("User", foreign_keys=[updated_by_id])
+    address_reconciled_by = relationship("User", foreign_keys=[address_reconciled_by_id])
 
 
 class Contact(Base):
@@ -743,18 +771,50 @@ class OpportunityQuotation(Base):
     __tablename__ = "crm_opportunity_quotations"
     __table_args__ = (
         UniqueConstraint("quotation_number", "revision_number", name="uq_crm_opportunity_quotations_num_rev"),
+        UniqueConstraint("opportunity_id", "revision_number", name="uq_crm_opp_quotations_opp_rev"),
+        CheckConstraint("selected_address_type IN ('BILLING', 'SHIPPING')", name="ck_opp_quote_addr_type"),
+        CheckConstraint(
+            "kind_attention_title IS NULL OR kind_attention_title IN ('Dr.', 'Mr.', 'Mrs.', 'Miss.')",
+            name="ck_opp_quote_kind_attn_title",
+        ),
+        CheckConstraint("status IN ('Draft', 'Activated', 'Deactivated')", name="ck_opp_quote_status_valid"),
+        CheckConstraint(
+            "(status = 'Activated' AND is_active = true) OR (status <> 'Activated' AND is_active = false)",
+            name="ck_opp_quote_active_consistency",
+        ),
+        Index(
+            "uq_crm_opp_one_active_quotation",
+            "opportunity_id",
+            unique=True,
+            postgresql_where=text("is_active = true"),
+            sqlite_where=text("is_active = 1"),
+        ),
+        Index(
+            "uq_opp_quote_activation_idem",
+            "activation_idempotency_key",
+            unique=True,
+            postgresql_where=text("activation_idempotency_key IS NOT NULL"),
+            sqlite_where=text("activation_idempotency_key IS NOT NULL"),
+        ),
     )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     quotation_number = Column(String(50), index=True, nullable=False)  # QT-00001
     opportunity_id = Column(String(36), ForeignKey("crm_opportunities.id", ondelete="CASCADE"), nullable=False, index=True)
     revision_number = Column(Integer, nullable=False, default=1)
-    version = Column(String(10), nullable=False, default="v1")
-    is_active = Column(Boolean, nullable=False, default=True, index=True)
+    version = Column(String(10), nullable=False, default="V1")
+    parent_version_id = Column(String(36), ForeignKey("crm_opportunity_quotations.id", ondelete="SET NULL"), nullable=True, index=True)
+    is_active = Column(Boolean, nullable=False, default=False, index=True)
 
     title = Column(String(255), nullable=True)
+    reference_name = Column(String(255), nullable=True)
     status = Column(String(50), nullable=False, default="Draft", index=True)
-    # Statuses: Draft, Internal Review, Approved, Shared with Client, Accepted, Superseded, Rejected
+    # Statuses: Draft, Activated, Deactivated
+
+    selected_address_type = Column(String(20), nullable=False, default="BILLING")
+    address_snapshot = Column(JSON, nullable=True)
+    kind_attention_title = Column(String(10), nullable=True)
+    kind_attention_name = Column(String(255), nullable=True)
 
     amount = Column(Numeric(12, 2), nullable=False, default=0.0)
     subtotal = Column(Numeric(14, 2), nullable=False, default=0.0)
@@ -779,6 +839,13 @@ class OpportunityQuotation(Base):
     approved_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     approved_at = Column(DateTime, nullable=True)
 
+    activated_at = Column(DateTime, nullable=True)
+    activated_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    deactivated_at = Column(DateTime, nullable=True)
+    deactivated_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    deactivation_reason = Column(Text, nullable=True)
+    activation_idempotency_key = Column(String(100), nullable=True)
+
     sent_method = Column(String(50), nullable=True)
     sent_to = Column(String(255), nullable=True)
     sent_at = Column(DateTime, nullable=True)
@@ -791,7 +858,10 @@ class OpportunityQuotation(Base):
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     opportunity = relationship("Opportunity", back_populates="quotations")
+    parent_version = relationship("OpportunityQuotation", remote_side=[id])
     approved_by = relationship("User", foreign_keys=[approved_by_id])
+    activated_by = relationship("User", foreign_keys=[activated_by_id])
+    deactivated_by = relationship("User", foreign_keys=[deactivated_by_id])
     sent_by = relationship("User", foreign_keys=[sent_by_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
     updated_by = relationship("User", foreign_keys=[updated_by_id])

@@ -39,44 +39,16 @@ from app.crm.invoice_schema import (
     ProformaInvoiceRevisionCreate,
     ProformaInvoiceUpdate
 )
-from app.crm.financial_service import FinancialCalculator, money, format_inr, format_qty
+from app.crm.financial_service import (
+    FinancialCalculator,
+    CENT,
+    money,
+    format_inr,
+    format_qty,
+    get_currency_symbol,
+)
 from app.crm.permissions import is_crm_admin_or_manager
 from app.crm.service import get_next_sequence_id, record_opportunity_stage_transition
-
-CENT = Decimal("0.01")
-
-
-def money(val: Any) -> Decimal:
-    """Paise rounding: 2 decimal places with HALF_UP."""
-    if val is None:
-        val = 0
-    return Decimal(str(val)).quantize(CENT, rounding=ROUND_HALF_UP)
-
-
-def format_inr(value: Any, places: int = 2) -> str:
-    """Format money with Indian digit grouping: e.g. 1,95,408.00"""
-    if value is None:
-        value = 0
-    val = Decimal(str(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
-    sign = "-" if val < 0 else ""
-    whole, _, frac = f"{abs(val):f}".partition(".")
-    if len(whole) > 3:
-        head, tail = whole[:-3], whole[-3:]
-        groups = []
-        while len(head) > 2:
-            groups.insert(0, head[-2:])
-            head = head[:-2]
-        if head:
-            groups.insert(0, head)
-        whole = ",".join(groups + [tail])
-    return f"{sign}{whole}.{frac}" if places else f"{sign}{whole}"
-
-
-def format_qty(value: Any) -> str:
-    if value is None:
-        return "0"
-    dec = Decimal(str(value))
-    return f"{dec.normalize():f}" if dec != dec.to_integral() else str(int(dec))
 
 
 def get_financial_year(target_date: Optional[py_date] = None) -> str:
@@ -427,12 +399,15 @@ class ProformaInvoiceService:
         account: Optional[Account] = None,
         calculated_totals: Optional[Dict[str, Any]] = None,
         company_snapshot: Optional[Dict[str, Any]] = None,
+        customer_snapshot: Optional[Dict[str, Any]] = None,
+        address_snapshot: Optional[Dict[str, Any]] = None,
         terms: Optional[List[str]] = None,
         reference_note: Optional[str] = None,
+        kind_attention_display: Optional[str] = None,
+        currency_symbol: Optional[str] = None,
         is_preview: bool = False
     ) -> str:
         if pi_date is None and financial_year is None and calculated_totals is None:
-            # Single argument invocation with pi_id or pi_number
             return self.render_stored_revision_html(pi_number, revision_number=revision_number)
 
         from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -444,15 +419,14 @@ class ProformaInvoiceService:
         )
         template = env.get_template("proforma_invoice.html")
 
-        # Prepare logo and signature data URIs if files exist
         static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "images")
         logo_path = os.path.join(static_dir, "logo.png")
         sig_path = os.path.join(static_dir, "signature.png")
 
-        logo_uri = get_image_as_data_uri(logo_path) or company_snapshot.get("logo_url") or "/images/logo.png"
+        comp = company_snapshot or {}
+        logo_uri = get_image_as_data_uri(logo_path) or comp.get("logo_url") or "/images/logo.png"
 
-        # Resolve signature URI: respects uploaded signature, fallback static image, or empty when removed
-        stored_sig = (company_snapshot.get("signatory", {}) or {}).get("signature_image_url") or company_snapshot.get("signature_image_url")
+        stored_sig = (comp.get("signatory", {}) or {}).get("signature_image_url") or comp.get("signature_image_url")
         signature_uri = None
         if stored_sig and str(stored_sig).strip():
             if str(stored_sig).startswith("data:image/"):
@@ -472,29 +446,56 @@ class ProformaInvoiceService:
                 if not signature_uri:
                     signature_uri = str(stored_sig)
 
-        # Customer address
-        cust_address_lines = []
-        if account.billing_address:
-            cust_address_lines = [l.strip() for l in account.billing_address.split("\n") if l.strip()]
-        elif account.address:
-            cust_address_lines = [l.strip() for l in account.address.split("\n") if l.strip()]
-        if account.city or account.state:
-            cust_address_lines.append(f"{account.city or ''}, {account.state or ''} {account.country or ''}".strip(" ,"))
+        # Build customer_info strictly from snapshots when available (preview may pass account)
+        if address_snapshot or customer_snapshot:
+            cust_snap = customer_snapshot or {}
+            addr_snap = address_snapshot or {}
+            addr_lines = []
+            if addr_snap:
+                line1_parts = [p for p in (addr_snap.get("office_plot_number"), addr_snap.get("street_address")) if p]
+                if line1_parts:
+                    addr_lines.append(", ".join(line1_parts))
+                line2_parts = [p for p in (addr_snap.get("city"), addr_snap.get("state"), addr_snap.get("pin_code")) if p]
+                if line2_parts:
+                    addr_lines.append(", ".join(line2_parts))
+                if addr_snap.get("country"):
+                    addr_lines.append(addr_snap["country"])
+            if not addr_lines:
+                addr_lines = cust_snap.get("address_lines") or []
 
-        # Primary contact person
-        primary_contact = None
-        if account.contacts:
-            primary_contact = next((c for c in account.contacts if c.is_primary), account.contacts[0])
+            customer_info = {
+                "name": addr_snap.get("company_name") or cust_snap.get("name") or "",
+                "customer_id": cust_snap.get("customer_id") or "",
+                "address_lines": addr_lines,
+                "gstin": addr_snap.get("gstin") or cust_snap.get("gstin"),
+                "contact_person": kind_attention_display or cust_snap.get("contact_person"),
+                "email": cust_snap.get("email"),
+                "phone": cust_snap.get("phone"),
+            }
+        elif account is not None:
+            cust_address_lines = []
+            if account.billing_address:
+                cust_address_lines = [l.strip() for l in account.billing_address.split("\n") if l.strip()]
+            elif account.address:
+                cust_address_lines = [l.strip() for l in account.address.split("\n") if l.strip()]
+            if account.city or account.state:
+                cust_address_lines.append(f"{account.city or ''}, {account.state or ''} {account.country or ''}".strip(" ,"))
 
-        customer_info = {
-            "name": account.name,
-            "customer_id": account.customer_id or account.account_id,
-            "address_lines": cust_address_lines,
-            "gstin": account.gst_number,
-            "contact_person": f"{primary_contact.first_name} {primary_contact.last_name or ''}".strip() if primary_contact else None,
-            "email": account.email or (primary_contact.email if primary_contact else None),
-            "phone": account.phone or (primary_contact.mobile_number if primary_contact else None),
-        }
+            primary_contact = None
+            if account.contacts:
+                primary_contact = next((c for c in account.contacts if c.is_primary), account.contacts[0])
+
+            customer_info = {
+                "name": account.name,
+                "customer_id": account.customer_id or account.account_id,
+                "address_lines": cust_address_lines,
+                "gstin": account.gst_number,
+                "contact_person": kind_attention_display or (f"{primary_contact.first_name} {primary_contact.last_name or ''}".strip() if primary_contact else None),
+                "email": account.email or (primary_contact.email if primary_contact else None),
+                "phone": account.phone or (primary_contact.mobile_number if primary_contact else None),
+            }
+        else:
+            customer_info = {"name": "", "customer_id": "", "address_lines": [], "gstin": None, "contact_person": kind_attention_display}
 
         date_str = pi_date.strftime("%d-%b-%Y") if hasattr(pi_date, "strftime") else str(pi_date)
 
@@ -504,23 +505,30 @@ class ProformaInvoiceService:
         disc_amt = calculated_totals.get("discount_amount_formatted") or calculated_totals.get("total_discount_formatted", "0.00")
         taxable_amt = calculated_totals.get("taxable_subtotal_formatted") or calculated_totals.get("subtotal_formatted", "0.00")
 
+        bank_info = comp.get("bank") or comp.get("bankDetails") or {}
+        ref_clean = (reference_note or "").strip()
+        if ref_clean.lower().startswith("quotation ref:"):
+            ref_clean = ref_clean[len("quotation ref:"):].strip()
+        elif ref_clean.lower().startswith("quotation ref"):
+            ref_clean = ref_clean[len("quotation ref"):].lstrip(": ").strip()
+
         rendered = template.render(
             invoice_title="PROFORMA INVOICE",
             pi_number=pi_number,
             pi_date=date_str,
             financial_year=financial_year,
             revision_number=revision_number,
-            opportunity_number=opportunity.opportunity_id if opportunity else "",
-            reference_text=reference_note or (opportunity.name if opportunity else ""),
-            currency_symbol="₹",
+            reference_text=ref_clean,
+            kind_attention_display=kind_attention_display,
+            currency_symbol=currency_symbol or "₹",
             logo_uri=logo_uri,
             signature_uri=signature_uri,
-            company=company_snapshot,
+            company=comp,
             customer=customer_info,
-            bank=company_snapshot.get("bank", {}) if company_snapshot else {},
-            signatory=company_snapshot.get("signatory", {}) if company_snapshot else {},
+            bank=bank_info,
+            signatory=comp.get("signatory", {}) if comp else {},
             lines=calculated_totals["lines"],
-            terms=terms,
+            terms=terms or [],
             has_discount=has_discount,
             subtotal_gross_formatted=gross_sub,
             gross_subtotal_formatted=gross_sub,
@@ -1043,7 +1051,16 @@ class ProformaInvoiceService:
         ).first()
 
     def render_stored_revision_html(self, pi_id: str, revision_number: Optional[int] = None) -> str:
-        pi = self.get_proforma_invoice(pi_id)
+        """
+        Strict snapshot-only HTML rendering (Correction 5 / Workstream H):
+        Reads 100% from ProformaInvoiceRevision snapshots & ProformaInvoiceItem,
+        never querying or falling back to live Account, Opportunity, or TaxConfiguration.
+        """
+        pi = self.db.query(ProformaInvoice).options(
+            joinedload(ProformaInvoice.revisions).joinedload(ProformaInvoiceRevision.items)
+        ).filter(
+            or_(ProformaInvoice.id == pi_id, ProformaInvoice.pi_number == pi_id)
+        ).first()
         if not pi:
             raise ValueError(f"Proforma Invoice '{pi_id}' not found.")
 
@@ -1086,12 +1103,19 @@ class ProformaInvoiceService:
                 "notes": it.notes
             })
 
+        stored_disc = Decimal(str(getattr(rev, "discount_amount", None) or total_discount))
+        fin_snap = getattr(rev, "financial_snapshot", None) or {}
+        curr_symbol = fin_snap.get("currency_symbol") or get_currency_symbol(None, rev.currency)
+        ka_title = getattr(rev, "kind_attention_title", None) or ""
+        ka_name = getattr(rev, "kind_attention_name", None) or ""
+        kind_attention_display = f"{ka_title} {ka_name}".strip() if (ka_title or ka_name) else None
+
         totals = {
             "lines": lines,
             "gross_subtotal": gross_subtotal,
             "gross_subtotal_formatted": format_inr(gross_subtotal),
-            "total_discount": total_discount,
-            "total_discount_formatted": format_inr(total_discount),
+            "total_discount": stored_disc,
+            "total_discount_formatted": format_inr(stored_disc),
             "subtotal": rev.subtotal,
             "subtotal_formatted": format_inr(rev.subtotal),
             "tax_type": rev.tax_type,
@@ -1110,12 +1134,14 @@ class ProformaInvoiceService:
             pi_date=rev.pi_date,
             financial_year=rev.financial_year,
             revision_number=rev.revision_number,
-            opportunity=pi.opportunity,
-            account=pi.account,
             calculated_totals=totals,
             company_snapshot=rev.company_snapshot,
+            customer_snapshot=rev.customer_snapshot,
+            address_snapshot=getattr(rev, "address_snapshot", None),
             terms=rev.terms_snapshot or [],
-            reference_note=rev.reference_note,
+            reference_note=getattr(rev, "reference_name", None) or rev.reference_note,
+            kind_attention_display=kind_attention_display,
+            currency_symbol=curr_symbol,
             is_preview=False
         )
 
@@ -1328,6 +1354,14 @@ class ProformaInvoiceService:
     # INTERNAL HELPERS
     # =========================================================================
     def _build_company_snapshot(self, company: CrmCompanySettings) -> Dict[str, Any]:
+        bank_payload = {
+            "bank_name": company.bank_name,
+            "bank_account_number": company.bank_account_number,
+            "bank_ifsc": company.bank_ifsc,
+            "bank_branch": company.bank_branch,
+            "service_description": company.service_description,
+            "sac_code": company.sac_code,
+        }
         return {
             "name": company.company_name,
             "wordmark": company.wordmark,
@@ -1339,13 +1373,14 @@ class ProformaInvoiceService:
             "gstin": company.gstin,
             "pan": company.pan,
             "logo_url": company.logo_url,
-            "bank": {
-                "bank_name": company.bank_name,
-                "bank_account_number": company.bank_account_number,
-                "bank_ifsc": company.bank_ifsc,
-                "bank_branch": company.bank_branch,
-                "service_description": company.service_description,
-                "sac_code": company.sac_code
+            "bank": bank_payload,
+            "bankDetails": {
+                "bankName": company.bank_name,
+                "accountNumber": company.bank_account_number,
+                "ifsc": company.bank_ifsc,
+                "branch": company.bank_branch,
+                "serviceDescription": company.service_description,
+                "sacCode": company.sac_code,
             },
             "signatory": {
                 "name": company.signatory_name,
