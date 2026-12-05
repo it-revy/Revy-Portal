@@ -10,6 +10,7 @@ from app.core.dependencies import (
     require_permission,
     get_current_user
 )
+from app.core.exceptions import AppException
 from app.crm.catalogue_model import (
     ServiceCategory,
     BillingUnit,
@@ -23,7 +24,7 @@ from app.crm.catalogue_model import (
     OpportunityQuotationItem
 )
 from app.crm.catalogue_service import CatalogueService
-from app.crm.permissions import require_crm_read, require_crm_write
+from app.crm.permissions import require_crm_read, require_crm_write, require_crm_quotation_view
 from app.crm.catalogue_schema import (
     ServiceCategoryCreate,
     ServiceCategoryUpdate,
@@ -745,17 +746,15 @@ def list_quotation_items(
 @router.post("/quotations/{quotation_id}/items")
 def add_quotation_item(
     quotation_id: str,
-    payload: QuotationItemInput,
     request: Request,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
 ):
-    service = CatalogueService(db)
-    item = service.add_item_to_quotation(current_user, quotation_id, payload, request)
-    return {
-        "success": True,
-        "item": QuotationItemResponse.model_validate(item)
-    }
+    """Retired legacy mutation endpoint (Phase 3 lifecycle uses CommercialLifecycleService)."""
+    raise AppException(
+        status_code=403,
+        message="Legacy quotation item mutation endpoint is retired. Use Draft quotation lifecycle endpoints under /crm/opportunities/{opp_id}/quotations and /crm/quotations/{quotation_id}.",
+        error_code="ROUTE_RETIRED",
+    )
 
 
 @router.delete("/quotations/{quotation_id}/items/{item_id}")
@@ -763,10 +762,12 @@ def remove_quotation_item(
     quotation_id: str,
     item_id: str,
     request: Request,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
 ):
-    service = CatalogueService(db)
-    service.remove_quotation_item(current_user, quotation_id, item_id, request)
-    return {"success": True, "message": "Quotation line item deleted successfully."}
+    """Retired legacy mutation endpoint (Phase 3 lifecycle uses CommercialLifecycleService)."""
+    raise AppException(
+        status_code=403,
+        message="Legacy quotation item mutation endpoint is retired. Use Draft quotation lifecycle endpoints under /crm/opportunities/{opp_id}/quotations and /crm/quotations/{quotation_id}.",
+        error_code="ROUTE_RETIRED",
+    )
 

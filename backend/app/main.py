@@ -37,6 +37,8 @@ logger = setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing REVY Enterprise application...")
+    if os.getenv("TESTING") != "1":
+        settings.validate_production_security()
     if engine.dialect.name == "postgresql" and os.getenv("TESTING") != "1":
         revs = verify_alembic_schema(engine)
         logger.info(f"Verified PostgreSQL Alembic schema revision(s): {revs}")

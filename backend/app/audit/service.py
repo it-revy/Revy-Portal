@@ -146,6 +146,7 @@ class AuditService:
         date_from: Optional[datetime] = None,
         date_to: Optional[datetime] = None,
         offset: int = 0,
+        exclude_application: Optional[str] = None,
     ) -> List[AuditLog]:
         return self.repo.get_logs(
             action=action,
@@ -158,6 +159,7 @@ class AuditService:
             date_from=date_from,
             date_to=date_to,
             offset=offset,
+            exclude_application=exclude_application,
         )
 
     def get_crm_logs(

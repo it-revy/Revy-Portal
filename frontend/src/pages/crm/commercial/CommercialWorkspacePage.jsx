@@ -17,7 +17,7 @@ import { invoiceService } from '../../../services/invoiceService';
 import { useAuth } from '../../../context/AuthContext';
 import { PageHeader, StatusBadge, SearchInput, Pagination } from '../../../components/ui';
 
-export default function CommercialWorkspacePage({ defaultTab = null }) {
+export default function CommercialWorkspacePage({ defaultTab = null, initialOpportunities = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -37,10 +37,10 @@ export default function CommercialWorkspacePage({ defaultTab = null }) {
   const [page, setPage] = useState(parseInt(searchParams.get('page') || '1', 10));
   const [pageSize, setPageSize] = useState(25);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!Array.isArray(initialOpportunities));
   const [error, setError] = useState(null);
-  const [opportunities, setOpportunities] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [opportunities, setOpportunities] = useState(initialOpportunities || []);
+  const [totalCount, setTotalCount] = useState(Array.isArray(initialOpportunities) ? initialOpportunities.length : 0);
 
   const globalAdmin = typeof isGlobalAdmin === 'function' ? isGlobalAdmin() : Boolean(isGlobalAdmin);
   const canWriteQuotation = globalAdmin || hasPermission('crm.quotation.write') || hasPermission('*');
@@ -75,9 +75,8 @@ export default function CommercialWorkspacePage({ defaultTab = null }) {
   }, [fetchOpportunities]);
 
   useEffect(() => {
-    if (defaultTab && defaultTab !== activeTab) {
-      setActiveTab(defaultTab);
-      setPage(1);
+    if (defaultTab) {
+      setActiveTab((prev) => (prev !== defaultTab ? defaultTab : prev));
     }
   }, [defaultTab]);
 
@@ -314,7 +313,10 @@ export default function CommercialWorkspacePage({ defaultTab = null }) {
               ) : (
                 opportunities.map((opp) => {
                   const focusQuote = opp.activeQuotation || opp.latestQuotation;
-                  const focusPi = opp.activePi || opp.latestPi;
+                  const focusPi =
+                    statusFilter === 'ISSUED'
+                      ? opp.supersededPi || opp.latestPi
+                      : opp.activePi || opp.latestPi;
 
                   return (
                     <tr key={opp.id} style={{ borderBottom: '1px solid #334155' }}>

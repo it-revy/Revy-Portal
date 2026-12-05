@@ -5,7 +5,7 @@ automatic interaction creation, duplicate prevention, customer response pausing,
 resuming, and full end-to-end lifecycle.
 """
 import pytest
-from datetime import date, timedelta, datetime, timezone
+from datetime import date, timedelta, timedelta, datetime, timezone
 from zoneinfo import ZoneInfo
 
 KOLKATA_TZ = ZoneInfo("Asia/Kolkata")
@@ -23,7 +23,7 @@ def test_auto_initialization_on_lead_create(client, auth_headers):
         "companyName": "Tata Chemicals Ltd",
         "businessArea": "Biogas",
         "requirementType": "Consulting",
-        "connectedDate": "2026-11-01",
+        "connectedDate": date.today().isoformat(),
         "leadSource": "Website",
         "contactEmail": "contact@tatachemicals.test"
     }
@@ -42,12 +42,13 @@ def test_auto_initialization_on_lead_create(client, auth_headers):
     assert nurturing["currentStage"] == 1
     assert len(nurturing["activities"]) >= 1
 
+    expected_due = (date.today() + timedelta(days=5)).isoformat()
     stage_1 = nurturing["activities"][0]
     assert stage_1["stageNumber"] == 1
     assert stage_1["subject"] == "Introduction Email"
     assert stage_1["activityType"] == "Email"
     assert stage_1["status"] == "Pending"
-    assert stage_1["dueDate"] == "2026-11-06", f"Expected 2026-11-06 (2026-11-01 + 5 days), got {stage_1['dueDate']}"
+    assert stage_1["dueDate"] == expected_due, f"Expected {expected_due} (+5 days), got {stage_1['dueDate']}"
     assert stage_1["completedAt"] is None
 
     # Verify Next Activity Panel
@@ -57,7 +58,7 @@ def test_auto_initialization_on_lead_create(client, auth_headers):
     assert next_act is not None
     assert next_act["subject"] == "Introduction Email"
     assert next_act["status"] == "Pending"
-    assert next_act["dueDate"] == "2026-11-06"
+    assert next_act["dueDate"] == expected_due
 
     # Verify Timeline has 1 event (Pending Introduction Email), but NO false sent record
     tl_res = client.get(f"/api/v1/crm/leads/{lead_id}/timeline", headers=auth_headers)
@@ -205,7 +206,7 @@ def test_customer_response_pauses_nurturing(client, auth_headers):
         "leadName": "Cipla Pharma Wastewater",
         "companyName": "Cipla Ltd",
         "businessArea": "WWT",
-        "connectedDate": "2026-11-01"
+        "connectedDate": date.today().isoformat()
     }, headers=auth_headers)
     assert lead_res.status_code in (200, 201), f"Lead creation failed: {lead_res.text}"
     lead_id = lead_res.json()["lead"]["id"]
@@ -215,7 +216,7 @@ def test_customer_response_pauses_nurturing(client, auth_headers):
         "channel": "Email",
         "responseNotes": "Client called back stating they want a full technical presentation next Tuesday.",
         "outcome": "Interested",
-        "targetLifecycleStatus": "Negotiation",
+        "targetLifecycleStatus": "In Discussion",
         "pauseNurturing": True
     }
 
@@ -231,9 +232,9 @@ def test_customer_response_pauses_nurturing(client, auth_headers):
     next_act = client.get(f"/api/v1/crm/leads/{lead_id}/next-activity", headers=auth_headers).json()["nextActivity"]
     assert next_act["isPaused"] is True
 
-    # Verify Lead Status synchronized to Negotiation
+    # Verify Lead Status synchronized to In Discussion
     lead = client.get(f"/api/v1/crm/leads/{lead_id}", headers=auth_headers).json()["lead"]
-    assert lead["lifecycleStatus"] == "Negotiation"
+    assert lead["lifecycleStatus"] == "In Discussion"
 
     # Verify Customer Response appears in unified timeline
     tl = client.get(f"/api/v1/crm/leads/{lead_id}/timeline", headers=auth_headers).json()["timeline"]
@@ -313,7 +314,7 @@ def test_complete_end_to_end_scenario(client, auth_headers):
         "leadName": "Dr Reddy Lab Effluent Treatment",
         "companyName": "Dr Reddy Laboratories",
         "businessArea": "WWT",
-        "connectedDate": "2026-11-01",
+        "connectedDate": date.today().isoformat(),
         "leadSource": "Website"
     }, headers=auth_headers)
     assert create_res.status_code in (200, 201), f"Lead creation failed: {create_res.text}"
@@ -332,8 +333,8 @@ def test_complete_end_to_end_scenario(client, auth_headers):
     tl = client.get(f"/api/v1/crm/leads/{lead_id}/timeline", headers=auth_headers).json()["timeline"]
     assert not any(i.get("status") == "Completed" for i in tl)
 
-    # 5 & 6. Date Connected is 1 Nov 2026 -> First follow-up date is 6 Nov 2026
-    assert stage_1["dueDate"] == "2026-11-06"
+    # 5 & 6. Date Connected is today -> First follow-up date is +5 days
+    assert stage_1["dueDate"] == (date.today() + timedelta(days=5)).isoformat()
 
     # 7. Confirm email is sent and mark it completed
     comp_res = client.post(

@@ -71,7 +71,7 @@ def test_opportunity_initial_state_and_defaults(setup_phase4_env):
     headers = setup_phase4_env["mgr"]
     opp = _create_test_opportunity(headers, "init")
 
-    assert opp["stage"] == "Qualify"
+    assert opp["stage"] == "Enquiry"
     assert opp["status"] == "Open"
     assert opp["lossReason"] is None
     assert opp["estimatedValue"] == 750000.0
@@ -96,10 +96,10 @@ def test_pipeline_summary_endpoint(setup_phase4_env):
     assert data["totalCount"] >= 1
     assert data["totalOpenValue"] >= 750000.0
     assert "byStage" in data
-    assert len(data["byStage"]) == 6
+    assert len(data["byStage"]) == 7
 
     stages = [item["stage"] for item in data["byStage"]]
-    assert stages == ["Enquiry", "Qualify", "Develop", "Propose/Offer", "Negotiate", "Close"]
+    assert stages == ["Enquiry", "Offer", "Negotiation", "PI Issued", "Supply", "Payment", "Dormant"]
 
     assert "byStatus" in data
     assert "Open" in data["byStatus"]
@@ -115,75 +115,51 @@ def test_opportunity_stage_progression(setup_phase4_env):
     opp = _create_test_opportunity(headers, "prog")
     opp_id = opp["id"]
 
-    # 1. Qualify -> Develop
-    res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Develop",
-        "remarks": "Feasibility confirmed, advancing to develop"
-    }, headers=headers)
-    assert res.status_code == 200
-    assert res.json()["opportunity"]["stage"] == "Develop"
-    assert res.json()["opportunity"]["status"] == "Open"
+    # 1. Direct manual stage hopping is disabled under automated funnel governance -> 400
+    for target in ["Offer", "Negotiation", "Supply"]:
+        res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
+            "newStage": target,
+            "remarks": f"Manual attempt to {target}"
+        }, headers=headers)
+        assert res.status_code == 400
 
-    # 2. Develop -> Propose/Offer
-    res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Propose/Offer",
-        "remarks": "Proposal delivered to client"
-    }, headers=headers)
-    assert res.status_code == 200
-    assert res.json()["opportunity"]["stage"] == "Propose/Offer"
-
-    # 3. Propose/Offer -> Negotiate
-    res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Negotiate",
-        "remarks": "Commercial negotiations active"
-    }, headers=headers)
-    assert res.status_code == 200
-    assert res.json()["opportunity"]["stage"] == "Negotiate"
-
-    # 4. Negotiate -> Close (Attempting Close + Open must be rejected per Section 9)
-    res_open = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Close",
-        "status": "Open",
-        "remarks": "Contract finalized"
-    }, headers=headers)
-    assert res_open.status_code == 400
-
-    # 4b. Advancing to Close with valid outcome Won succeeds
+    # 2. Marking Won at current stage (Enquiry) with wonReason succeeds
     res_won = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Close",
+        "newStage": "Enquiry",
         "status": "Won",
+        "wonReason": "Contract signed and won",
         "remarks": "Contract signed and won"
     }, headers=headers)
     assert res_won.status_code == 200
-    assert res_won.json()["opportunity"]["stage"] == "Close"
+    assert res_won.json()["opportunity"]["stage"] == "Enquiry"
     assert res_won.json()["opportunity"]["status"] == "Won"
 
 
 def test_opportunity_won_outcome(setup_phase4_env):
     """
-    Verify Opportunity can be marked as Won when in Close stage.
-    Verify marking Won when NOT in Close stage is rejected.
+    Verify Opportunity marked as Won requires wonReason and records actualCloseDate.
     """
     headers = setup_phase4_env["mgr"]
     opp = _create_test_opportunity(headers, "won")
     opp_id = opp["id"]
 
-    # Try marking Won while in Qualify stage -> should fail
+    # Try marking Won without wonReason -> should fail
     fail_res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Qualify",
+        "newStage": "Enquiry",
         "status": "Won"
     }, headers=headers)
     assert fail_res.status_code == 422 or fail_res.status_code == 400
 
-    # Advance to Close and mark Won
+    # Mark Won with wonReason -> must succeed
     won_res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Close",
+        "newStage": "Enquiry",
         "status": "Won",
+        "wonReason": "Client signed MSA",
         "remarks": "Client signed MSA"
     }, headers=headers)
     assert won_res.status_code == 200
     won_data = won_res.json()["opportunity"]
-    assert won_data["stage"] == "Close"
+    assert won_data["stage"] == "Enquiry"
     assert won_data["status"] == "Won"
     assert won_data["actualCloseDate"] is not None
     assert won_data["lossReason"] is None
@@ -199,14 +175,14 @@ def test_opportunity_lost_outcome_requires_loss_reason(setup_phase4_env):
 
     # Try marking Lost without lossReason -> must fail
     fail_res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Develop",
+        "newStage": "Enquiry",
         "status": "Lost"
     }, headers=headers)
     assert fail_res.status_code == 422 or fail_res.status_code == 400
 
     # Supply lossReason -> must succeed
     lost_res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Develop",
+        "newStage": "Enquiry",
         "status": "Lost",
         "lossReason": "Client chose in-house biological treatment instead"
     }, headers=headers)
@@ -218,7 +194,7 @@ def test_opportunity_lost_outcome_requires_loss_reason(setup_phase4_env):
 
     # Reopening back to Open clears lossReason
     reopen_res = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Qualify",
+        "newStage": "Enquiry",
         "status": "Open",
         "remarks": "Client requested re-evaluation"
     }, headers=headers)

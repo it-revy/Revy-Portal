@@ -269,7 +269,7 @@ def ensure_modules_and_memberships():
             crm_sales_coord_role.permissions = [
                 all_perms[c] for c in [
                     "crm.dashboard.view", "crm.lead.view", "crm.lead.create", "crm.lead.edit",
-                    "crm.account.view", "crm.account.edit", "crm.contact.view", "crm.contact.edit",
+                    "crm.account.view", "crm.account.create", "crm.account.edit", "crm.contact.view", "crm.contact.edit",
                     "crm.communication.view", "crm.communication.create", "crm.catalogue.view",
                     "crm.opportunity.view", "crm.opportunity.edit",
                     "crm.quotation.view", "crm.quotation.write", "crm.quotation.activate", "crm.pi.view",

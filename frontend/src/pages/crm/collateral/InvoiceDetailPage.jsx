@@ -17,13 +17,13 @@ const formatCurrency = (val, currency = 'INR') => {
   return `${sym}${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
-export default function InvoiceDetailPage() {
+export default function InvoiceDetailPage({ initialPi = null }) {
   const { id } = useParams();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPi);
   const [error, setError] = useState(null);
-  const [pi, setPi] = useState(null);
-  const [selectedRevisionNumber, setSelectedRevisionNumber] = useState(null);
+  const [pi, setPi] = useState(initialPi);
+  const [selectedRevisionNumber, setSelectedRevisionNumber] = useState(initialPi?.currentRevisionNumber ?? null);
   const [printing, setPrinting] = useState(false);
 
   useEffect(() => {
@@ -88,20 +88,38 @@ export default function InvoiceDetailPage() {
 
   const customerSnapshot = activeRevision?.customerSnapshot || {};
   const companySnapshot = activeRevision?.companySnapshot || {};
-  const bankSnapshot = companySnapshot.bankDetails || {};
+  const bankSnapshot = companySnapshot.bankDetails || companySnapshot.bank || {};
   const signatorySnapshot = companySnapshot.signatory || {};
   const addressSnapshot = activeRevision?.addressSnapshot || {};
   const financialSnapshot = activeRevision?.financialSnapshot || {};
   const items = activeRevision?.items || [];
   const docCurrency = activeRevision?.currency || pi.currency || 'INR';
 
+  const companyDisplayName =
+    companySnapshot.companyName ||
+    companySnapshot.name ||
+    companySnapshot.wordmark ||
+    'REVY Environmental Solutions Pvt. Ltd.';
+  const companyDisplayAddress =
+    companySnapshot.registeredAddress ||
+    (Array.isArray(companySnapshot.address_lines) && companySnapshot.address_lines.length > 0
+      ? companySnapshot.address_lines.join(', ')
+      : null) ||
+    'Vadodara, Gujarat, India';
+  const customerDisplayName =
+    customerSnapshot.accountName || customerSnapshot.name || pi.accountName || 'N/A';
+
   const kindAttnDisplay =
     [activeRevision?.kindAttentionTitle, activeRevision?.kindAttentionName].filter(Boolean).join(' ') ||
     customerSnapshot.contactPerson ||
+    customerSnapshot.contact_person ||
     'Authorized Representative';
 
   const formattedCustomerAddress =
     addressSnapshot.formatted ||
+    (Array.isArray(customerSnapshot.address_lines) && customerSnapshot.address_lines.length > 0
+      ? customerSnapshot.address_lines.join(', ')
+      : null) ||
     customerSnapshot.address ||
     [
       addressSnapshot.office_plot_number || addressSnapshot.officePlotNumber || addressSnapshot.addressLine1,
@@ -210,7 +228,7 @@ export default function InvoiceDetailPage() {
           </div>
 
           <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#94a3b8' }}>
-            Account: <strong style={{ color: '#e2e8f0' }}>{customerSnapshot.accountName || pi.accountName || 'N/A'}</strong>
+            Account: <strong style={{ color: '#e2e8f0' }}>{customerDisplayName}</strong>
             {pi.quotationNumber && (
               <>
                 {' '}• Source Quotation:{' '}
@@ -349,10 +367,10 @@ export default function InvoiceDetailPage() {
         >
           <div>
             <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              {companySnapshot.companyName || 'REVY Environmental Solutions Pvt. Ltd.'}
+              {companyDisplayName}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#64748b', maxWidth: '440px', lineHeight: 1.4 }}>
-              {companySnapshot.registeredAddress || 'Vadodara, Gujarat, India'}
+              {companyDisplayAddress}
             </p>
             <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#475569' }}>
               <strong>GSTIN:</strong> {companySnapshot.gstin || 'N/A'} • <strong>PAN:</strong> {companySnapshot.pan || 'N/A'}
@@ -405,10 +423,10 @@ export default function InvoiceDetailPage() {
         >
           <div>
             <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#64748b' }}>
-              BILLED TO / CUSTOMER SNAPSHOT ({addressSnapshot.addressType || 'BILLING'})
+              BILLED TO / CUSTOMER SNAPSHOT ({addressSnapshot.addressType || addressSnapshot.type || 'BILLING'})
             </div>
             <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
-              {customerSnapshot.accountName || pi.accountName}
+              {customerDisplayName}
             </div>
             <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '4px', lineHeight: 1.45 }}>
               {formattedCustomerAddress}
@@ -438,7 +456,7 @@ export default function InvoiceDetailPage() {
               </div>
             )}
             <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '4px' }}>
-              <strong>Tax Regime:</strong> {activeRevision?.taxType || financialSnapshot.taxType || '—'}
+              <strong>Tax Regime:</strong> {activeRevision?.taxType || financialSnapshot.taxType || financialSnapshot.tax_type || '—'}
             </div>
           </div>
         </div>
@@ -487,11 +505,11 @@ export default function InvoiceDetailPage() {
               Bank Account Details
             </div>
             <div style={{ fontSize: '0.8rem', color: '#334155', lineHeight: 1.55 }}>
-              <div><strong>Bank Name:</strong> {bankSnapshot.bankName || '—'}</div>
-              <div><strong>Account Name:</strong> {bankSnapshot.accountName || companySnapshot.companyName || '—'}</div>
-              <div><strong>Account Number:</strong> {bankSnapshot.accountNumber || '—'}</div>
-              <div><strong>IFSC Code:</strong> {bankSnapshot.ifscCode || '—'}</div>
-              <div><strong>Branch:</strong> {bankSnapshot.branch || '—'}</div>
+              <div><strong>Bank Name:</strong> {bankSnapshot.bankName || bankSnapshot.bank_name || '—'}</div>
+              <div><strong>Account Name:</strong> {bankSnapshot.accountName || companyDisplayName || '—'}</div>
+              <div><strong>Account Number:</strong> {bankSnapshot.accountNumber || bankSnapshot.bank_account_number || '—'}</div>
+              <div><strong>IFSC Code:</strong> {bankSnapshot.ifscCode || bankSnapshot.ifsc || bankSnapshot.bank_ifsc || '—'}</div>
+              <div><strong>Branch:</strong> {bankSnapshot.branch || bankSnapshot.bank_branch || '—'}</div>
               {bankSnapshot.upiId && <div><strong>UPI ID:</strong> {bankSnapshot.upiId}</div>}
             </div>
           </div>
@@ -570,8 +588,14 @@ export default function InvoiceDetailPage() {
                 {signatorySnapshot.name || 'Authorised Signatory'}
               </div>
               <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                {signatorySnapshot.designation || companySnapshot.companyName || 'REVY Environmental Solutions Pvt. Ltd.'}
+                {signatorySnapshot.designation ||
+                  signatorySnapshot.title ||
+                  signatorySnapshot.company_label ||
+                  companyDisplayName}
               </div>
+              {signatorySnapshot.company_label && signatorySnapshot.title && (
+                <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>{signatorySnapshot.company_label}</div>
+              )}
             </div>
           </div>
         </div>

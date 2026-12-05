@@ -9,6 +9,7 @@ from app.main import app
 from app.core.database import SessionLocal
 from app.users.model import User
 from app.employees.model import Employee
+from app.modules.model import Module, ModuleRole, UserModuleMembership
 from app.breakfast.model import BreakfastRecord, BreakfastDailyEntry, BreakfastSetting
 from app.audit.model import AuditLog
 from app.audit.service import AuditService
@@ -24,6 +25,31 @@ from app.breakfast.date_utils import (
 )
 
 client = TestClient(app)
+
+def _get_active_bms_employee(db):
+    """Select an active employee whose linked user has an active BMS module membership with a role."""
+    bms_mod = db.query(Module).filter(Module.code == "BMS").first()
+    if bms_mod:
+        emp = (
+            db.query(Employee)
+            .join(User, Employee.user_id == User.id)
+            .join(UserModuleMembership, UserModuleMembership.user_id == User.id)
+            .join(ModuleRole, UserModuleMembership.role_id == ModuleRole.id)
+            .filter(
+                Employee.status == "active",
+                Employee.is_hard_deleted == False,
+                User.status == "active",
+                User.is_hard_deleted == False,
+                UserModuleMembership.module_id == bms_mod.id,
+                UserModuleMembership.is_active == True,
+                ModuleRole.code == "BMS_EMPLOYEE",
+            )
+            .first()
+        )
+        if emp:
+            return emp
+    return db.query(Employee).filter(Employee.status == "active", Employee.is_hard_deleted == False).first()
+
 
 def get_user_token(username: str):
     db = SessionLocal()
@@ -106,12 +132,12 @@ def test_previous_day_response_isolation():
     """
     db = SessionLocal()
     # Find active employee
-    emp = db.query(Employee).filter(Employee.status == "active", Employee.is_hard_deleted == False).first()
+    emp = _get_active_bms_employee(db)
     assert emp is not None
     user = emp.user
     assert user is not None
     token = get_user_token(user.username)
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}", "X-Role-Used": "BMS_EMPLOYEE"}
 
     # Clean up any test records for 2026-10-08 and 2026-10-09
     db.query(BreakfastRecord).filter(
@@ -200,7 +226,7 @@ def test_request_vs_actual_status_lifecycle():
     - Admin override on employee without prior response preserves NO_RESPONSE request status
     """
     db = SessionLocal()
-    emp = db.query(Employee).filter(Employee.status == "active", Employee.is_hard_deleted == False).first()
+    emp = _get_active_bms_employee(db)
     assert emp is not None
     admin_token = get_user_token("vasudev")
     admin_headers = {"Authorization": f"Bearer {admin_token}", "X-Role-Used": "IT_ADMIN"}
@@ -305,7 +331,7 @@ def test_end_to_end_reported_scenario():
     8. Audit record records business date Oct 9 and correct event timestamp.
     """
     db = SessionLocal()
-    emp = db.query(Employee).filter(Employee.status == "active", Employee.is_hard_deleted == False).first()
+    emp = _get_active_bms_employee(db)
     assert emp is not None
     user = emp.user
     token = get_user_token(user.username)
@@ -418,7 +444,7 @@ def test_submit_endpoint_configuration_and_validation():
     from app.core.config import settings
 
     db = SessionLocal()
-    emp = db.query(Employee).filter(Employee.status == "active", Employee.is_hard_deleted == False).first()
+    emp = _get_active_bms_employee(db)
     assert emp is not None
     user = emp.user
     token = get_user_token(user.username)

@@ -159,7 +159,7 @@ class ProformaInvoiceRevision(Base):
     reference_name = Column(String(255), nullable=True)
     kind_attention_title = Column(String(10), nullable=True)
     kind_attention_name = Column(String(255), nullable=True)
-    address_snapshot = Column(JSON, nullable=True)
+    address_snapshot = Column(JSON(none_as_null=True), nullable=True)
     currency = Column(String(10), nullable=False, default="INR")
 
     subtotal = Column(Numeric(18, 4), nullable=False, default=0.0)
@@ -179,7 +179,7 @@ class ProformaInvoiceRevision(Base):
     company_snapshot = Column(JSON, nullable=False)
     customer_snapshot = Column(JSON, nullable=False)
     terms_snapshot = Column(JSON, nullable=False)
-    financial_snapshot = Column(JSON, nullable=True)
+    financial_snapshot = Column(JSON(none_as_null=True), nullable=True)
     notes = Column(Text, nullable=True)
 
     created_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

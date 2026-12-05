@@ -4,13 +4,13 @@ import fs from 'node:fs';
 
 describe('CRM Collateral, Quotation & Proforma Invoice Workflow Tests', () => {
 
-  it('Verifies CrmSidebar renders Collateral navigation with Quotations and Invoices links', () => {
+  it('Verifies CrmSidebar renders Commercial Workspace navigation with Quotations and Proforma Invoices links', () => {
     const sidebar = fs.readFileSync('frontend/src/components/CrmSidebar.jsx', 'utf8');
-    assert.match(sidebar, /Collateral/, 'Sidebar must contain Collateral navigation section header');
-    assert.match(sidebar, /to="\/crm\/collateral\/quotations"/, 'Sidebar must link to /crm/collateral/quotations');
-    assert.match(sidebar, /to="\/crm\/collateral\/invoices"/, 'Sidebar must link to /crm/collateral/invoices');
+    assert.match(sidebar, /Commercial Workspace/, 'Sidebar must contain Commercial Workspace navigation section header');
+    assert.match(sidebar, /to="\/crm\/commercial\?tab=quotations"/, 'Sidebar must link to /crm/commercial?tab=quotations');
+    assert.match(sidebar, /to="\/crm\/commercial\?tab=invoices"/, 'Sidebar must link to /crm/commercial?tab=invoices');
     assert.match(sidebar, /<span>Quotations<\/span>/, 'Sidebar must display Quotations text');
-    assert.match(sidebar, /<span>Invoices<\/span>/, 'Sidebar must display Invoices text');
+    assert.match(sidebar, /<span>Proforma Invoices<\/span>/, 'Sidebar must display Proforma Invoices text');
   });
 
   it('Verifies CrmSidebar renders Company & Invoice Configuration link under CRM Administration', () => {
@@ -28,27 +28,23 @@ describe('CRM Collateral, Quotation & Proforma Invoice Workflow Tests', () => {
     assert.match(appRoutes, /path="\/crm\/settings\/company-invoice"/, 'App.jsx must route /crm/settings/company-invoice');
   });
 
-  it('Verifies invoiceService.js exports complete API suite for collateral and invoices', () => {
+  it('Verifies invoiceService.js exports Phase 2 Proforma Invoice and settings API suite', () => {
     const invoiceService = fs.readFileSync('frontend/src/services/invoiceService.js', 'utf8');
-    assert.match(invoiceService, /getCollateral:/, 'invoiceService must have getCollateral');
-    assert.match(invoiceService, /getCurrentQuotation:/, 'invoiceService must have getCurrentQuotation');
-    assert.match(invoiceService, /saveCurrentQuotation:/, 'invoiceService must have saveCurrentQuotation');
-    assert.match(invoiceService, /getQuotationEmailText:/, 'invoiceService must have getQuotationEmailText');
-    assert.match(invoiceService, /previewProformaInvoice:/, 'invoiceService must have previewProformaInvoice');
-    assert.match(invoiceService, /createProformaInvoice:/, 'invoiceService must have createProformaInvoice');
-    assert.match(invoiceService, /createInvoiceRevision:/, 'invoiceService must have createInvoiceRevision');
+    assert.match(invoiceService, /getCommercialOpportunities:/, 'invoiceService must have getCommercialOpportunities');
+    assert.match(invoiceService, /getProformaInvoice:/, 'invoiceService must have getProformaInvoice');
+    assert.match(invoiceService, /getProformaInvoiceHtml:/, 'invoiceService must have getProformaInvoiceHtml');
+    assert.match(invoiceService, /activateQuotation:/, 'invoiceService must have activateQuotation');
+    assert.match(invoiceService, /deactivateQuotation:/, 'invoiceService must have deactivateQuotation');
     assert.match(invoiceService, /getInvoiceHtmlUrl:/, 'invoiceService must have getInvoiceHtmlUrl');
     assert.match(invoiceService, /getCompanySettings:/, 'invoiceService must have getCompanySettings');
     assert.match(invoiceService, /updateCompanySettings:/, 'invoiceService must have updateCompanySettings');
   });
 
-  it('Verifies QuotationManagerModal supports custom items, email text copy, and approve action', () => {
-    const modal = fs.readFileSync('frontend/src/components/crm/QuotationManagerModal.jsx', 'utf8');
-    assert.match(modal, /Approve Quotation and Create Invoice/, 'Modal must have action Approve Quotation and Create Invoice');
-    assert.match(modal, /Copy Quotation/, 'Modal must have Copy Quotation action');
-    assert.match(modal, /Save as a one-time item|one-time item/i, 'Modal must support one-time custom item');
-    assert.match(modal, /Save permanently to catalogue|savePermanently/i, 'Modal must support saving custom item permanently to catalogue');
-    assert.match(modal, /saveCurrentQuotation/, 'Modal must call saveCurrentQuotation');
+  it('Verifies QuotationFormPage supports Phase 2 draft saving, activation discounts, and deactivation', () => {
+    const formPage = fs.readFileSync('frontend/src/pages/crm/commercial/QuotationFormPage.jsx', 'utf8');
+    assert.match(formPage, /activateQuotation/, 'QuotationFormPage must support quotation activation');
+    assert.match(formPage, /deactivateQuotation/, 'QuotationFormPage must support quotation deactivation');
+    assert.match(formPage, /itemDiscounts/, 'QuotationFormPage must support optional activation itemDiscounts');
   });
 
   it('Verifies InvoicePreparationModal implements live preview tab and permanent creation', () => {
@@ -68,21 +64,18 @@ describe('CRM Collateral, Quotation & Proforma Invoice Workflow Tests', () => {
     assert.match(page, /handleCreateInvoiceFromRow/, 'CollateralPage must allow approving and creating PI');
   });
 
-  it('Verifies InvoiceDetailPage supports immutable revisions and print view', () => {
+  it('Verifies InvoiceDetailPage supports immutable snapshots, revisions switcher, and authenticated print', () => {
     const page = fs.readFileSync('frontend/src/pages/crm/collateral/InvoiceDetailPage.jsx', 'utf8');
-    assert.match(page, /REVISION HISTORY/, 'DetailPage must show revision history');
-    assert.match(page, /createInvoiceRevision/, 'DetailPage must support creating Revision N+1');
-    assert.match(page, /handlePrint/, 'DetailPage must provide print action');
-    assert.match(page, /getInvoiceHtmlUrl/, 'DetailPage must use getInvoiceHtmlUrl');
+    assert.match(page, /Historical Revisions Switcher|selectedRevisionNumber/, 'DetailPage must support revision selection');
+    assert.match(page, /customerSnapshot/, 'DetailPage must render customerSnapshot');
+    assert.match(page, /financialSnapshot/, 'DetailPage must render financialSnapshot');
+    assert.match(page, /getProformaInvoiceHtml/, 'DetailPage must fetch authenticated print HTML');
   });
 
-  it('Verifies CrmOpportunityEditPage embeds commercial collateral section', () => {
+  it('Verifies CrmOpportunityEditPage excludes retired Phase 5A quotation/invoice modals', () => {
     const page = fs.readFileSync('frontend/src/pages/CrmOpportunityEditPage.jsx', 'utf8');
-    assert.match(page, /Commercial Collateral \(Quotation & Proforma Invoicing\)/, 'Edit page must feature Commercial Collateral section');
-    assert.match(page, /QuotationManagerModal/, 'Edit page must import QuotationManagerModal');
-    assert.match(page, /InvoicePreparationModal/, 'Edit page must import InvoicePreparationModal');
-    assert.match(page, /handleCopyQuoteText/, 'Edit page must have Copy Quote action');
-    assert.match(page, /Approve & Create Invoice/, 'Edit page must have Approve & Create Invoice action');
+    assert.doesNotMatch(page, /QuotationManagerModal/, 'Edit page must not import retired QuotationManagerModal');
+    assert.doesNotMatch(page, /InvoicePreparationModal/, 'Edit page must not import retired InvoicePreparationModal');
   });
 
 });

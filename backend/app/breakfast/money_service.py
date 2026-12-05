@@ -450,7 +450,7 @@ def create_fund_request(
     date_str = now_kolkata.strftime("%Y-%m-%d")
     time_str = now_kolkata.strftime("%I:%M %p")
     now_ts = int(datetime.now(timezone.utc).timestamp() * 1000)
-    request_id = f"REQ-{date_str.replace('-', '')}-{str(now_ts)[-4:]}"
+    request_id = f"REQ-{date_str.replace('-', '')}-{str(now_ts)[-4:]}-{uuid.uuid4().hex[:4].upper()}"
 
     freq = BreakfastFundRequest(
         request_id=request_id,

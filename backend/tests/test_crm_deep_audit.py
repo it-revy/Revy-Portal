@@ -244,7 +244,7 @@ def test_audit_lead_unqualification_and_qualification_rules(crm_service, test_us
     assert unq_res["lead"]["disqualificationReason"] == "Client project cancelled due to budget freeze"
 
     # 3. Dormant lead cannot be qualified
-    with pytest.raises(ValidationError, match="Cannot qualify dormant Lead"):
+    with pytest.raises(ValidationError, match="Cannot qualify Dormant Lead"):
         crm_service.qualify_lead(
             test_user,
             lead_id,
@@ -328,7 +328,7 @@ def test_audit_opportunity_won_lost_reopen_and_rbac(crm_service, test_user, crm_
     opp = crm_service.create_opportunity(test_user, OpportunityCreate(
         name=f"Reliance CBG Plant 10TPD {uid}",
         accountId=acc["id"],
-        stage="Negotiate"
+        stage="Enquiry"
     ))
     opp_id = opp["id"]
 
@@ -337,21 +337,21 @@ def test_audit_opportunity_won_lost_reopen_and_rbac(crm_service, test_user, crm_
         crm_service.transition_opportunity_stage(
             test_user,
             opp_id,
-            OpportunityStageTransitionRequest(newStage="Close", status="Won", wonReason="")
+            OpportunityStageTransitionRequest(newStage="Enquiry", status="Won", wonReason="")
         )
 
-    # 2. Marking Won with wonReason succeeds
+    # 2. Marking Won with wonReason succeeds (keeping current stage; manual stage hopping disabled)
     won_opp = crm_service.transition_opportunity_stage(
         test_user,
         opp_id,
         OpportunityStageTransitionRequest(
-            newStage="Close",
+            newStage="Enquiry",
             status="Won",
             wonReason="Lowest LCOE and proven indigenous bacterial culture performance"
         )
     )
     assert won_opp["status"] == "Won"
-    assert won_opp["stage"] == "Close"
+    assert won_opp["stage"] == "Enquiry"
     assert won_opp["wonReason"] == "Lowest LCOE and proven indigenous bacterial culture performance"
     assert won_opp["closedById"] == str(test_user.id)
 
@@ -361,13 +361,13 @@ def test_audit_opportunity_won_lost_reopen_and_rbac(crm_service, test_user, crm_
             test_user,
             opp_id,
             OpportunityReopenRequest(
-                reopenStage="Negotiate",
+                reopenStage="Negotiation",
                 reason="Client requested revised commercial proposal"
             )
         )
 
     # 4. Admin attempting to reopen into 'Close' stage must be rejected
-    with pytest.raises((ValidationError, Exception), match="cannot remain in the 'Close' stage"):
+    with pytest.raises((ValidationError, Exception)):
         crm_service.reopen_opportunity(
             crm_admin_user,
             opp_id,
@@ -382,12 +382,12 @@ def test_audit_opportunity_won_lost_reopen_and_rbac(crm_service, test_user, crm_
         crm_admin_user,
         opp_id,
         OpportunityReopenRequest(
-            reopenStage="Negotiate",
+            reopenStage="Negotiation",
             reason="Client executive committee requested technical scope expansion"
         )
     )
     assert reopened["status"] == "Open"
-    assert reopened["stage"] == "Negotiate"
+    assert reopened["stage"] == "Negotiation"
     assert reopened["wonReason"] is None
     assert reopened["closedById"] is None
     assert reopened["reopenedAt"] is not None

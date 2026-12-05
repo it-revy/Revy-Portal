@@ -921,9 +921,9 @@ class CrmService:
         Acquires PostgreSQL advisory lock + sorted FOR UPDATE row locks and checks ancestor chain (max_depth=20).
         """
         if acc_id == parent_acc_id:
-            raise AppException(
-                status_code=422,
+            raise ValidationError(
                 message="An account cannot be its own parent.",
+                status_code=422,
                 error_code="ACCOUNT_HIERARCHY_CYCLE",
             )
 
@@ -942,15 +942,15 @@ class CrmService:
         depth = 0
         while curr_ancestor_id and depth < 20:
             if curr_ancestor_id == acc_id:
-                raise AppException(
-                    status_code=422,
+                raise ValidationError(
                     message="Circular parent-account relationship detected.",
+                    status_code=422,
                     error_code="ACCOUNT_HIERARCHY_CYCLE",
                 )
             if curr_ancestor_id in visited:
-                raise AppException(
-                    status_code=422,
+                raise ValidationError(
                     message="Circular parent-account hierarchy detected in ancestor chain.",
+                    status_code=422,
                     error_code="ACCOUNT_HIERARCHY_CYCLE",
                 )
             visited.add(curr_ancestor_id)
@@ -962,9 +962,9 @@ class CrmService:
             depth += 1
 
         if curr_ancestor_id is not None:
-            raise AppException(
-                status_code=422,
+            raise ValidationError(
                 message="Account hierarchy depth limit (20) exceeded.",
+                status_code=422,
                 error_code="ACCOUNT_HIERARCHY_CYCLE",
             )
 
@@ -1418,9 +1418,9 @@ class CrmService:
                 acc.parent_account_id = None
             else:
                 if payload.parentAccountId == acc.id or payload.parentAccountId == acc.account_id:
-                    raise AppException(
-                        status_code=422,
+                    raise ValidationError(
                         message="An account cannot be its own parent.",
+                        status_code=422,
                         error_code="ACCOUNT_HIERARCHY_CYCLE",
                     )
                 candidate_parent = self.db.query(Account).filter(
@@ -4410,7 +4410,7 @@ class CrmService:
                 Opportunity.status == "Open"
             ).first()
             cnt = row[0] or 0
-            val = float(row[1] or 0.0)
+            val = float(Decimal(str(row[1] or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
             stage_metrics.append({"stage": stg, "count": cnt, "totalValue": val})
 
         open_val_row = self.db.query(
@@ -4418,7 +4418,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Open"
         ).first()
-        total_open_value = float(open_val_row[0] or 0.0)
+        total_open_value = float(Decimal(str(open_val_row[0] or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
         # Currency-grouped values
         open_currencies = self.db.query(
@@ -4427,7 +4427,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Open"
         ).group_by(Opportunity.currency).all()
-        open_by_currency = {c or "INR": float(v or 0.0) for c, v in open_currencies}
+        open_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in open_currencies}
 
         won_currencies = self.db.query(
             Opportunity.currency,
@@ -4435,7 +4435,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Won"
         ).group_by(Opportunity.currency).all()
-        won_by_currency = {c or "INR": float(v or 0.0) for c, v in won_currencies}
+        won_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in won_currencies}
 
         lost_currencies = self.db.query(
             Opportunity.currency,
@@ -4443,7 +4443,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Lost"
         ).group_by(Opportunity.currency).all()
-        lost_by_currency = {c or "INR": float(v or 0.0) for c, v in lost_currencies}
+        lost_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in lost_currencies}
 
         status_counts = {}
         for st in ["Open", "Won", "Lost"]:
@@ -5514,7 +5514,7 @@ class CrmService:
             raise ValidationError("Mandatory justification reason must be provided to reopen a closed Opportunity.")
 
         target_stage = (payload.reopenStage or "").strip()
-        open_stages = ["Enquiry", "Offer", "Negotiation", "Supply", "Payment"]
+        open_stages = ["Enquiry", "Offer", "Negotiation", "PI Issued", "Supply", "Payment"]
         if target_stage not in open_stages:
             raise ValidationError(f"Invalid reopen stage '{target_stage}'. Permitted stages are: {', '.join(open_stages)}")
 
@@ -5572,7 +5572,7 @@ class CrmService:
                 Opportunity.status == "Open"
             ).first()
             cnt = row[0] or 0
-            val = float(row[1] or 0.0)
+            val = float(Decimal(str(row[1] or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
             stage_metrics.append({"stage": stg, "count": cnt, "totalValue": val})
 
         # Totals by currency
@@ -5582,7 +5582,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Open"
         ).group_by(Opportunity.currency).all()
-        open_by_currency = {c or "INR": float(v or 0.0) for c, v in open_currencies}
+        open_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in open_currencies}
 
         won_currencies = self.db.query(
             Opportunity.currency,
@@ -5590,7 +5590,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Won"
         ).group_by(Opportunity.currency).all()
-        won_by_currency = {c or "INR": float(v or 0.0) for c, v in won_currencies}
+        won_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in won_currencies}
 
         lost_currencies = self.db.query(
             Opportunity.currency,
@@ -5598,7 +5598,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Lost"
         ).group_by(Opportunity.currency).all()
-        lost_by_currency = {c or "INR": float(v or 0.0) for c, v in lost_currencies}
+        lost_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in lost_currencies}
 
         open_count = self.db.query(func.count(Opportunity.id)).filter(Opportunity.status == "Open").scalar() or 0
         won_count = self.db.query(func.count(Opportunity.id)).filter(Opportunity.status == "Won").scalar() or 0
@@ -5629,565 +5629,8 @@ class CrmService:
             raise NotFoundError(f"Opportunity '{opp_id}' not found.")
         return opp
 
-    def list_opportunity_quotations(self, opp_id: str) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        quotes = (
-            self.db.query(OpportunityQuotation)
-            .options(
-                joinedload(OpportunityQuotation.approved_by),
-                joinedload(OpportunityQuotation.sent_by),
-                joinedload(OpportunityQuotation.created_by),
-                joinedload(OpportunityQuotation.updated_by)
-            )
-            .filter(OpportunityQuotation.opportunity_id == opp.id)
-            .order_by(OpportunityQuotation.created_at.desc())
-            .all()
-        )
-        formatted = [self._format_quotation(q) for q in quotes]
-        active = next((f for f in formatted if f["isActive"]), None)
-        return {
-            "success": True,
-            "count": len(formatted),
-            "activeQuotation": active,
-            "quotations": formatted
-        }
-
-    def get_quotation(self, opp_id: str, quotation_id: str) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).options(
-            joinedload(OpportunityQuotation.approved_by),
-            joinedload(OpportunityQuotation.sent_by),
-            joinedload(OpportunityQuotation.created_by),
-            joinedload(OpportunityQuotation.updated_by)
-        ).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-        return {"success": True, "quotation": self._format_quotation(q)}
-
-    def create_opportunity_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        payload: OpportunityQuotationCreate,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        if not is_crm_admin_or_manager(actor):
-            raise PermissionDeniedError("Only CRM Admin and CRM Manager have permission to create quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id, for_update=True)
-
-        currency_val = (payload.currency or opp.currency or "INR").strip().upper()
-        if currency_val not in APPROVED_CURRENCIES:
-            raise ValidationError(f"Invalid currency '{currency_val}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-
-        if payload.amount < 0:
-            raise ValidationError("Quotation amount cannot be negative.")
-
-        # Deactivate any existing active quotations for this opportunity
-        existing_active = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            OpportunityQuotation.is_active == True
-        ).all()
-        for eq in existing_active:
-            eq.is_active = False
-            if eq.status not in ("Superseded", "Accepted", "Rejected"):
-                eq.status = "Superseded"
-
-        quotation_num = get_next_sequence_id(self.db, "QUOTATION", "QT", padding=5, commit=False)
-
-        q = OpportunityQuotation(
-            quotation_number=quotation_num,
-            opportunity_id=opp.id,
-            revision_number=1,
-            version="R1",
-            is_active=True,
-            title=(payload.title or f"Quotation for {opp.name}").strip(),
-            status="Draft",
-            amount=payload.amount,
-            currency=currency_val,
-            quotation_date=payload.quotationDate or date.today(),
-            valid_until_date=payload.validUntilDate,
-            terms_and_conditions=payload.termsAndConditions,
-            notes=payload.notes,
-            file_id=payload.fileId,
-            document_name=payload.documentName,
-            created_by_id=str(actor.id) if actor.id else None,
-            updated_by_id=str(actor.id) if actor.id else None
-        )
-        self.db.add(q)
-        self.db.flush()
-        if opp.stage == "Enquiry":
-            record_opportunity_stage_transition(
-                db=self.db,
-                opp=opp,
-                new_stage="Offer",
-                triggering_event="FIRST_QUOTATION_CREATED",
-                actor=actor,
-                remarks=f"First quotation created: {q.quotation_number}",
-                commit=False
-            )
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_CREATED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "version": q.version,
-                    "amount": float(q.amount),
-                    "currency": q.currency
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation creation {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def update_opportunity_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationUpdate,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        if not is_crm_admin_or_manager(actor):
-            raise PermissionDeniedError("Only CRM Admin and CRM Manager have permission to edit quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        if q.status in ("Superseded", "Accepted"):
-            raise ValidationError(f"Quotation '{q.quotation_number}' is '{q.status}' and cannot be edited. Please create a new revision instead.")
-
-        changes = {}
-        approval_invalidated = False
-
-        if payload.title is not None:
-            clean_title = payload.title.strip()
-            if clean_title != q.title:
-                changes["title"] = {"old": q.title, "new": clean_title}
-                q.title = clean_title
-
-        if payload.amount is not None:
-            if payload.amount < 0:
-                raise ValidationError("Quotation amount cannot be negative.")
-            if float(q.amount) != float(payload.amount):
-                changes["amount"] = {"old": float(q.amount), "new": float(payload.amount)}
-                q.amount = payload.amount
-                if q.status == "Approved":
-                    approval_invalidated = True
-
-        if payload.currency is not None:
-            clean_curr = payload.currency.strip().upper()
-            if clean_curr not in APPROVED_CURRENCIES:
-                raise ValidationError(f"Invalid currency '{clean_curr}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-            if clean_curr != q.currency:
-                changes["currency"] = {"old": q.currency, "new": clean_curr}
-                q.currency = clean_curr
-                if q.status == "Approved":
-                    approval_invalidated = True
-
-        if payload.quotationDate is not None and payload.quotationDate != q.quotation_date:
-            changes["quotation_date"] = {"old": q.quotation_date.isoformat() if q.quotation_date else None, "new": payload.quotationDate.isoformat()}
-            q.quotation_date = payload.quotationDate
-
-        if payload.validUntilDate is not None and payload.validUntilDate != q.valid_until_date:
-            changes["valid_until_date"] = {"old": q.valid_until_date.isoformat() if q.valid_until_date else None, "new": payload.validUntilDate.isoformat()}
-            q.valid_until_date = payload.validUntilDate
-
-        if payload.termsAndConditions is not None and payload.termsAndConditions != q.terms_and_conditions:
-            changes["terms_and_conditions"] = {"old": q.terms_and_conditions, "new": payload.termsAndConditions}
-            q.terms_and_conditions = payload.termsAndConditions
-            if q.status == "Approved":
-                approval_invalidated = True
-
-        if payload.notes is not None and payload.notes != q.notes:
-            changes["notes"] = {"old": q.notes, "new": payload.notes}
-            q.notes = payload.notes
-
-        if payload.fileId is not None and payload.fileId != q.file_id:
-            changes["file_id"] = {"old": q.file_id, "new": payload.fileId}
-            q.file_id = payload.fileId
-
-        if payload.documentName is not None and payload.documentName != q.document_name:
-            changes["document_name"] = {"old": q.document_name, "new": payload.documentName}
-            q.document_name = payload.documentName
-
-        if approval_invalidated:
-            changes["status"] = {"old": "Approved", "new": "Draft", "reason": "Approval invalidated due to material edit"}
-            q.status = "Draft"
-            q.approved_by_id = None
-            q.approved_at = None
-
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_UPDATED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "changes": changes,
-                    "approval_invalidated": approval_invalidated
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation update {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def submit_quotation_for_review(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        if q.status not in ("Draft", "Rejected"):
-            raise ValidationError(f"Quotation '{q.quotation_number}' is in '{q.status}' status and cannot be submitted for internal review.")
-
-        q.status = "Under Review"
-        q.rejection_reason = None
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_SUBMITTED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "status": q.status
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation submission {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def approve_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationApprovalRequest,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        user_roles = set(actor.roles or [])
-        if actor.active_role:
-            user_roles.add(actor.active_role)
-        crm_roles = set(actor.module_roles.get("CRM", [])) if actor.module_roles else set()
-        all_user_roles = user_roles.union(crm_roles)
-
-        is_sales_manager = bool(
-            actor.is_global_admin or
-            "Admin" in all_user_roles or
-            "SuperAdmin" in all_user_roles or
-            "CRM_SALES_MANAGER" in all_user_roles
-        )
-        if not is_sales_manager:
-            raise PermissionDeniedError("Only users with the CRM Sales Manager role are authorized to approve quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        action_type = payload.action.strip().lower()
-        if action_type == "approve":
-            if q.status not in ("Draft", "Internal Review", "Under Review"):
-                raise ValidationError(f"Quotation '{q.quotation_number}' cannot be approved from '{q.status}' status.")
-            q.status = "Approved"
-            q.approved_by_id = str(actor.id) if actor.id else None
-            q.approved_at = datetime.now(timezone.utc)
-            q.rejection_reason = None
-            audit_action = "CRM_QUOTATION_APPROVED"
-        elif action_type == "reject":
-            if not payload.reason or not payload.reason.strip():
-                raise ValidationError("Rejection reason is mandatory when rejecting a quotation.")
-            q.status = "Rejected"
-            q.rejection_reason = payload.reason.strip()
-            q.approved_by_id = None
-            q.approved_at = None
-            audit_action = "CRM_QUOTATION_REJECTED"
-        else:
-            raise ValidationError(f"Invalid approval action '{payload.action}'. Expected 'approve' or 'reject'.")
-
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action=audit_action,
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "action": action_type,
-                    "rejection_reason": q.rejection_reason
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation approval {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def mark_quotation_shared(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationShareRequest,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        if q.status != "Approved":
-            raise ValidationError(f"Quotation '{q.quotation_number}' is in '{q.status}' status. Only Approved quotations may be shared externally with clients.")
-
-        sent_method = payload.sentMethod.strip()
-        sent_to = payload.sentTo.strip()
-        if not sent_to:
-            raise ValidationError("Recipient (sentTo) is mandatory when marking a quotation as shared.")
-
-        q.status = "Shared"
-        q.sent_method = sent_method
-        q.sent_to = sent_to
-        q.sent_at = datetime.now(timezone.utc)
-        q.sent_by_id = str(actor.id) if actor.id else None
-        q.sending_evidence = payload.sendingEvidence.strip() if payload.sendingEvidence else None
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_SHARED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "sent_method": q.sent_method,
-                    "sent_to": q.sent_to,
-                    "sending_evidence": q.sending_evidence
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation shared {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def revise_opportunity_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationCreate,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        if not is_crm_admin_or_manager(actor):
-            raise PermissionDeniedError("Only CRM Admin and CRM Manager have permission to revise quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id, for_update=True)
-        base_q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not base_q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        currency_val = (payload.currency or base_q.currency or opp.currency or "INR").strip().upper()
-        if currency_val not in APPROVED_CURRENCIES:
-            raise ValidationError(f"Invalid currency '{currency_val}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-
-        if payload.amount < 0:
-            raise ValidationError("Quotation amount cannot be negative.")
-
-        # Supersede base quotation and deactivate all existing active quotations
-        existing_active = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            OpportunityQuotation.is_active == True
-        ).all()
-        for eq in existing_active:
-            eq.is_active = False
-            if eq.status not in ("Superseded", "Accepted", "Rejected"):
-                eq.status = "Superseded"
-
-        next_rev_num = base_q.revision_number + 1
-        ver_label = f"R{next_rev_num}"
-
-        revised_q = OpportunityQuotation(
-            quotation_number=base_q.quotation_number,
-            opportunity_id=opp.id,
-            revision_number=next_rev_num,
-            version=ver_label,
-            is_active=True,
-            title=(payload.title or base_q.title or f"Quotation for {opp.name}").strip(),
-            status="Draft",
-            amount=payload.amount if payload.amount is not None and payload.amount > 0 else base_q.amount,
-            subtotal=base_q.subtotal,
-            tax_type=base_q.tax_type,
-            tax_configuration_id=base_q.tax_configuration_id,
-            cgst_amount=base_q.cgst_amount,
-            sgst_amount=base_q.sgst_amount,
-            igst_amount=base_q.igst_amount,
-            total_tax=base_q.total_tax,
-            discount_amount=base_q.discount_amount,
-            currency=currency_val,
-            quotation_date=payload.quotationDate or date.today(),
-            valid_until_date=payload.validUntilDate or base_q.valid_until_date,
-            terms_and_conditions=payload.termsAndConditions if payload.termsAndConditions is not None else base_q.terms_and_conditions,
-            notes=payload.notes if payload.notes is not None else base_q.notes,
-            file_id=payload.fileId if payload.fileId is not None else base_q.file_id,
-            document_name=payload.documentName if payload.documentName is not None else base_q.document_name,
-            created_by_id=str(actor.id) if actor.id else None,
-            updated_by_id=str(actor.id) if actor.id else None
-        )
-        self.db.add(revised_q)
-        self.db.flush()
-
-        # Copy line items over from base_q to revised_q to preserve commercial continuity
-        item_id_map = {}
-        for base_item in base_q.items:
-            new_item = OpportunityQuotationItem(
-                quotation_id=revised_q.id,
-                item_type=base_item.item_type,
-                service_id=base_item.service_id,
-                package_id=base_item.package_id,
-                package_version_id=base_item.package_version_id,
-                item_code=base_item.item_code,
-                item_name=base_item.item_name,
-                description=base_item.description,
-                billing_unit=base_item.billing_unit,
-                quantity=base_item.quantity,
-                standard_price=base_item.standard_price,
-                unit_price=base_item.unit_price,
-                discount_amount=base_item.discount_amount,
-                total_price=base_item.total_price,
-                currency=base_item.currency,
-                testing_method_snapshot=base_item.testing_method_snapshot,
-                reporting_parameters_snapshot=base_item.reporting_parameters_snapshot,
-                package_components_snapshot=base_item.package_components_snapshot,
-                tax_configuration_id=base_item.tax_configuration_id,
-                tax_type=base_item.tax_type,
-                taxable_amount=base_item.taxable_amount,
-                cgst_rate=base_item.cgst_rate,
-                cgst_amount=base_item.cgst_amount,
-                sgst_rate=base_item.sgst_rate,
-                sgst_amount=base_item.sgst_amount,
-                igst_rate=base_item.igst_rate,
-                igst_amount=base_item.igst_amount,
-                total_tax=base_item.total_tax,
-                final_total=base_item.final_total
-            )
-            self.db.add(new_item)
-            self.db.flush()
-            item_id_map[base_item.id] = new_item.id
-
-        # Remap parent_item_id on copied child add-on items
-        for base_item in base_q.items:
-            if base_item.parent_item_id and base_item.parent_item_id in item_id_map:
-                new_item_id = item_id_map[base_item.id]
-                new_parent_id = item_id_map[base_item.parent_item_id]
-                copied_item = self.db.query(OpportunityQuotationItem).filter(OpportunityQuotationItem.id == new_item_id).first()
-                if copied_item:
-                    copied_item.parent_item_id = new_parent_id
-
-        if opp.stage in ("Enquiry", "Offer"):
-            record_opportunity_stage_transition(
-                db=self.db,
-                opp=opp,
-                new_stage="Negotiation",
-                triggering_event="COMMERCIAL_QUOTATION_REVISED",
-                actor=actor,
-                remarks=f"Commercial quotation revised to {revised_q.version}",
-                commit=False
-            )
-
-        self.db.commit()
-        self.db.refresh(revised_q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_REVISED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": revised_q.id,
-                    "quotation_number": revised_q.quotation_number,
-                    "previous_revision": base_q.revision_number,
-                    "new_revision": revised_q.revision_number,
-                    "version": revised_q.version,
-                    "opportunity_id": opp.opportunity_id,
-                    "amount": float(revised_q.amount),
-                    "currency": revised_q.currency
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation revision {revised_q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, revised_q.id)
+    # Legacy Phase 5A quotation CRUD/approval/revision methods removed.
+    # Authoritative quotation lifecycle operations live in app.crm.commercial_service.CommercialLifecycleService.
 
     # =========================================================================
     # 5. COMMUNICATION HISTORY SERVICES

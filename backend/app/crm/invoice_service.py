@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, desc, func
 
 from app.core.database import Base
+from app.core.exceptions import PermissionDeniedError
 from app.users.model import User
 from app.audit.service import AuditService
 from app.crm.model import (
@@ -124,22 +125,28 @@ class ProformaInvoiceService:
             self.db.refresh(settings)
         return settings
 
+    @staticmethod
+    def _ensure_company_settings_admin(actor: Any, message: str) -> None:
+        """Allow CRM_ADMIN and Global Admins (IT_ADMIN, DIRECTOR, SUPER_ADMIN / wildcard *)."""
+        from app.crm.permissions import _extract_normalized_roles
+
+        if getattr(actor, "is_global_admin", False) or getattr(actor, "is_admin", False) or getattr(actor, "is_superuser", False):
+            return
+        normalized_roles = _extract_normalized_roles(actor)
+        if normalized_roles.intersection({"CRM_ADMIN", "IT_ADMIN", "DIRECTOR", "SUPER_ADMIN", "ADMIN"}):
+            return
+        perms = set(getattr(actor, "permissions", []) or []).union(set(getattr(actor, "all_permissions", []) or []))
+        if "*" in perms or "crm.catalogue.manage" in perms or "crm.settings.manage" in perms or "crm.user.manage" in perms:
+            return
+        raise PermissionError(message)
+
     def update_company_settings(
         self,
         actor: Any,
         payload: CompanySettingsUpdate,
         request: Any = None
     ) -> CrmCompanySettings:
-        # Check permissions: CRM_ADMIN or Global Admin required
-        is_admin = False
-        roles = getattr(actor, "roles", []) or []
-        if "CRM_ADMIN" in roles or "IT_ADMIN" in roles or "SUPER_ADMIN" in roles:
-            is_admin = True
-        if getattr(actor, "is_admin", False) or getattr(actor, "is_superuser", False):
-            is_admin = True
-
-        if not is_admin:
-            raise PermissionError("Only CRM Admins may update Company & Invoice Configuration.")
+        self._ensure_company_settings_admin(actor, "Only CRM Admins or Global Admins may update Company & Invoice Configuration.")
 
         settings = self.get_company_settings()
         changes = {}
@@ -204,31 +211,29 @@ class ProformaInvoiceService:
         content_type: str,
         request: Any = None
     ) -> CrmCompanySettings:
-        # Check permissions: CRM_ADMIN or Global Admin required
-        is_admin = False
-        roles = getattr(actor, "roles", []) or []
-        if any(r in roles for r in ["CRM_ADMIN", "IT_ADMIN", "SUPER_ADMIN", "Admin", "SuperAdmin"]):
-            is_admin = True
-        if getattr(actor, "is_admin", False) or getattr(actor, "is_superuser", False):
-            is_admin = True
-        permissions = getattr(actor, "permissions", []) or []
-        if "*" in permissions or "crm.settings.manage" in permissions or "crm.user.manage" in permissions:
-            is_admin = True
+        self._ensure_company_settings_admin(actor, "Only CRM Administrators have permission to upload company signature.")
 
-        if not is_admin:
-            raise PermissionError("Only CRM Administrators have permission to upload company signature.")
-
-        # Validate file size (max 5MB)
+        # Validate non-empty payload and file size (max 5MB)
+        if not file_bytes:
+            raise ValueError("Signature image file cannot be empty.")
         if len(file_bytes) > 5 * 1024 * 1024:
             raise ValueError("Signature image exceeds maximum allowed size of 5MB.")
 
-        # Validate format
-        ext = os.path.splitext(filename)[1].lower()
-        if ext not in [".png", ".jpg", ".jpeg"] and content_type not in ["image/png", "image/jpeg", "image/jpg"]:
+        # Validate format (require safe extension, paired MIME type, and valid PNG/JPEG magic bytes)
+        safe_name = os.path.basename((filename or "").replace("\\", "/"))
+        ext = os.path.splitext(safe_name)[1].lower()
+        norm_ct = (content_type or "").split(";")[0].strip().lower()
+        allowed_mime_by_ext = {
+            ".png": {"image/png"},
+            ".jpg": {"image/jpeg", "image/jpg"},
+            ".jpeg": {"image/jpeg", "image/jpg"},
+        }
+        if ext not in allowed_mime_by_ext or norm_ct not in allowed_mime_by_ext[ext]:
             raise ValueError("Unsupported file format. Please upload a PNG, JPG, or JPEG image.")
-
-        if ext not in [".png", ".jpg", ".jpeg"]:
-            ext = ".png" if "png" in content_type else ".jpg"
+        if ext == ".png" and not file_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Invalid PNG image header.")
+        if ext in (".jpg", ".jpeg") and not file_bytes.startswith(b"\xff\xd8\xff"):
+            raise ValueError("Invalid JPEG image header.")
 
         # Save to storage
         from app.files.storage import get_storage_provider
@@ -265,19 +270,7 @@ class ProformaInvoiceService:
         actor: Any,
         request: Any = None
     ) -> CrmCompanySettings:
-        # Check permissions: CRM_ADMIN or Global Admin required
-        is_admin = False
-        roles = getattr(actor, "roles", []) or []
-        if any(r in roles for r in ["CRM_ADMIN", "IT_ADMIN", "SUPER_ADMIN", "Admin", "SuperAdmin"]):
-            is_admin = True
-        if getattr(actor, "is_admin", False) or getattr(actor, "is_superuser", False):
-            is_admin = True
-        permissions = getattr(actor, "permissions", []) or []
-        if "*" in permissions or "crm.settings.manage" in permissions or "crm.user.manage" in permissions:
-            is_admin = True
-
-        if not is_admin:
-            raise PermissionError("Only CRM Administrators have permission to remove company signature.")
+        self._ensure_company_settings_admin(actor, "Only CRM Administrators have permission to remove company signature.")
 
         settings = self.get_company_settings()
         settings.signature_image_url = None
@@ -639,9 +632,12 @@ class ProformaInvoiceService:
         request: Any = None
     ) -> ProformaInvoice:
         """
-        Creates a permanent Proforma Invoice with sequential numbering and Revision 1.
-        Restricted to CRM Admin and CRM Manager.
+        Disabled direct PI creation (P3-DEC-02, P3-DEC-06): fail immediately before mutating DB state.
         """
+        raise PermissionDeniedError(
+            "Direct Proforma Invoice creation is disabled (P3-DEC-02). Activate a quotation version instead.",
+            error_code="DIRECT_PI_MUTATION_DISABLED",
+        )
         if not is_crm_admin_or_manager(actor):
             raise PermissionError("Only CRM Admin and CRM Manager have permission to generate Proforma Invoices.")
 
@@ -782,6 +778,10 @@ class ProformaInvoiceService:
         payload: ProformaInvoiceRevisionCreate,
         request: Any = None
     ) -> ProformaInvoiceRevision:
+        raise PermissionDeniedError(
+            "Standalone Proforma Invoice revision creation is disabled (P3-DEC-02). Create and activate a new quotation version instead.",
+            error_code="DIRECT_PI_MUTATION_DISABLED",
+        )
         if not is_crm_admin_or_manager(actor):
             raise PermissionError("Only CRM Admin and CRM Manager have permission to revise Proforma Invoices.")
 
@@ -892,10 +892,12 @@ class ProformaInvoiceService:
         request: Any = None
     ) -> ProformaInvoice:
         """
-        Directly edits an existing issued Proforma Invoice with strict audit logging
-        of the differential changes (old vs new) and mandatory override reason.
-        Restricted to CRM Admin and CRM Manager.
+        Disabled direct PI editing (P3-DEC-06): fail immediately before mutating DB state.
         """
+        raise PermissionDeniedError(
+            "Direct Proforma Invoice editing is disabled (P3-DEC-06). Deactivate the active quotation and activate a revised version instead.",
+            error_code="DIRECT_PI_MUTATION_DISABLED",
+        )
         if not is_crm_admin_or_manager(actor):
             raise PermissionError("Only CRM Admin and CRM Manager have permission to edit issued Proforma Invoices.")
 

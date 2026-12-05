@@ -13,7 +13,6 @@ import {
   Plus,
   RefreshCw,
   FileText,
-  Calendar,
   DollarSign,
   Tag,
   Mail,
@@ -25,9 +24,6 @@ import {
   Copy,
   Receipt,
   MessageSquare,
-  ShieldCheck,
-  Check,
-  XCircle,
   FileSpreadsheet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -41,7 +37,7 @@ const APPROVED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
 export default function CrmOpportunityDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
 
   const [opportunity, setOpportunity] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +46,6 @@ export default function CrmOpportunityDetailPage() {
   const [warningMsg, setWarningMsg] = useState(null);
 
   // Modals state
-  const [isStageModalOpen, setIsStageModalOpen] = useState(false);
   const [isCommModalOpen, setIsCommModalOpen] = useState(false);
 
   // Edit Opportunity Overview State
@@ -87,7 +82,6 @@ export default function CrmOpportunityDetailPage() {
   });
 
   const canEdit = hasPermission('crm.opportunity.edit') || hasPermission('crm.lead.edit');
-  const canChangeStage = hasPermission('crm.opportunity.edit') || hasPermission('crm.stage.update');
   const canWriteQuotation = hasPermission('crm.quotation.write') || hasPermission('*');
 
   // Format calendar date
@@ -537,13 +531,12 @@ export default function CrmOpportunityDetailPage() {
 
             {/* Status Badge */}
             <span
-              className={`status-badge ${
-                opportunity.status === 'Won'
-                  ? 'success'
-                  : opportunity.status === 'Lost'
+              className={`status-badge ${opportunity.status === 'Won'
+                ? 'success'
+                : opportunity.status === 'Lost'
                   ? 'danger'
                   : 'open'
-              }`}
+                }`}
             >
               {opportunity.status || 'Open'}
             </span>

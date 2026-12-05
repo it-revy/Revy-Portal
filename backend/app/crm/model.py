@@ -812,7 +812,7 @@ class OpportunityQuotation(Base):
     # Statuses: Draft, Activated, Deactivated
 
     selected_address_type = Column(String(20), nullable=False, default="BILLING")
-    address_snapshot = Column(JSON, nullable=True)
+    address_snapshot = Column(JSON(none_as_null=True), nullable=True)
     kind_attention_title = Column(String(10), nullable=True)
     kind_attention_name = Column(String(255), nullable=True)
 

@@ -338,13 +338,22 @@ class CommercialLifecycleService:
             active_pi = next((p for p in pis if p.is_active), None)
 
             agg_status = "Activated" if active_quote else "Draft"
-            if status and status in ("Activated", "Draft") and agg_status != status:
-                continue
-
-            if tab == "invoices" and not pis:
+            if tab == "invoices":
+                if not pis:
+                    continue
+                if status:
+                    norm_status = status.strip().upper()
+                    if norm_status == "ACTIVE" and not active_pi:
+                        continue
+                    if norm_status in ("ISSUED", "SUPERSEDED", "INACTIVE") and not any(
+                        (not p.is_active) and (p.status or "").upper() == "ISSUED" for p in pis
+                    ):
+                        continue
+            elif status and status in ("Activated", "Draft") and agg_status != status:
                 continue
 
             active_pi_rev = active_pi.current_revision if active_pi else (pis[0].current_revision if pis else None)
+            superseded_pi = next((p for p in pis if not p.is_active), None)
             rows.append({
                 "id": opp.id,
                 "opportunityId": opp.opportunity_id,
@@ -393,6 +402,15 @@ class CommercialLifecycleService:
                     "grandTotal": float(pis[0].current_revision.grand_total) if pis[0].current_revision else 0.0,
                     "currency": pis[0].current_revision.currency if pis[0].current_revision else (opp.currency or "INR"),
                 } if pis else None,
+                "supersededPi": {
+                    "id": superseded_pi.id,
+                    "piNumber": superseded_pi.pi_number,
+                    "status": superseded_pi.status,
+                    "isActive": bool(superseded_pi.is_active),
+                    "lifecycleOrigin": superseded_pi.lifecycle_origin,
+                    "grandTotal": float(superseded_pi.current_revision.grand_total) if superseded_pi.current_revision else 0.0,
+                    "currency": superseded_pi.current_revision.currency if superseded_pi.current_revision else (opp.currency or "INR"),
+                } if superseded_pi else None,
             })
 
         total = len(rows)
@@ -1086,6 +1104,50 @@ class CommercialLifecycleService:
         if not q_items:
             raise ValidationError("Quotation must contain at least one service item before activation.")
 
+        # Apply optional per-line activation discounts (UQ-02; Draft remains 0.00 per DEC-03)
+        discount_by_id: Dict[str, Decimal] = {}
+        discount_by_sr: Dict[int, Decimal] = {}
+        if payload.itemDiscounts:
+            valid_ids = {it.id for it in q_items}
+            valid_srs = {int(it.sr_no or idx) for idx, it in enumerate(q_items, start=1)}
+            for d_entry in payload.itemDiscounts:
+                disc_val = money(Decimal(str(d_entry.discountAmount or 0)))
+                if d_entry.quotationItemId:
+                    if d_entry.quotationItemId not in valid_ids:
+                        raise ValidationError(f"Unknown quotationItemId '{d_entry.quotationItemId}' in itemDiscounts.")
+                    if d_entry.quotationItemId in discount_by_id:
+                        raise ValidationError(f"Duplicate discount entry for quotationItemId '{d_entry.quotationItemId}'.")
+                    discount_by_id[d_entry.quotationItemId] = disc_val
+                elif d_entry.srNo is not None:
+                    if d_entry.srNo not in valid_srs:
+                        raise ValidationError(f"Unknown srNo '{d_entry.srNo}' in itemDiscounts.")
+                    if d_entry.srNo in discount_by_sr:
+                        raise ValidationError(f"Duplicate discount entry for srNo '{d_entry.srNo}'.")
+                    discount_by_sr[d_entry.srNo] = disc_val
+
+        calc_items = []
+        for idx, it in enumerate(q_items, start=1):
+            sr_val = int(it.sr_no or idx)
+            if it.id in discount_by_id and sr_val in discount_by_sr:
+                raise ValidationError(f"Conflicting discount entries supplied for line item {sr_val}.")
+            applied_disc = discount_by_id.get(it.id, discount_by_sr.get(sr_val, Decimal("0.00")))
+            calc_items.append({
+                "sr_no": sr_val,
+                "item_type": it.item_type,
+                "service_id": it.service_id,
+                "package_id": it.package_id,
+                "package_version_id": it.package_version_id,
+                "parent_item_id": it.parent_item_id,
+                "item_code": it.item_code,
+                "item_name": it.item_name,
+                "description": it.description,
+                "billing_unit": it.billing_unit,
+                "quantity": it.quantity,
+                "unit_price": it.unit_price,
+                "discount_amount": applied_disc,
+                "notes": it.notes,
+            })
+
         acc = opp.account
         address_snapshot = self._build_address_snapshot(acc, q.selected_address_type)
         self._validate_address_snapshot_complete(address_snapshot)
@@ -1103,7 +1165,7 @@ class CommercialLifecycleService:
         # Calculate totals using existing FinancialCalculator + tax master data (P3-DEC-03)
         calc = FinancialCalculator.calculate_commercial_totals(
             db=self.db,
-            items=q_items,
+            items=calc_items,
             tax_type=payload.taxType,
             tax_configuration_id=payload.taxConfigurationId,
             strict_tax_resolution=True,
@@ -1333,8 +1395,8 @@ class CommercialLifecycleService:
             finally:
                 self.db.info.pop("allow_quotation_activation", None)
 
-        # Advance Opportunity stage to PI Issued (P3-DEC-07)
-        if opp.stage != "PI Issued" and opp.status == "Open":
+        # Advance Opportunity stage forward to PI Issued (never downgrade from PI Issued, Supply, Payment, or Dormant)
+        if opp.stage in ("Enquiry", "Offer", "Negotiation") and opp.status == "Open":
             record_opportunity_stage_transition(
                 db=self.db,
                 opp=opp,

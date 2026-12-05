@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  FileText,
   Save,
   Copy,
   CheckCircle,
@@ -45,6 +44,37 @@ const formatVersion = (v) => {
   const s = String(v);
   return /^v/i.test(s) ? s.toUpperCase() : `V${s}`;
 };
+
+export const formatTaxConfigOption = (tc) => {
+  const rates = Array.isArray(tc?.rates) ? tc.rates : [];
+  const getRate = (comp) => {
+    const found = rates.find(
+      (r) => String(r.componentName || r.rateName || '').trim().toUpperCase() === comp
+    );
+    return found ? Number(found.ratePercentage ?? found.percentage ?? 0) : null;
+  };
+  const cgst = tc?.cgstRate ?? getRate('CGST');
+  const sgst = tc?.sgstRate ?? getRate('SGST');
+  const igst = tc?.igstRate ?? getRate('IGST');
+  const computedTotal = rates.reduce(
+    (sum, r) => sum + Number(r.ratePercentage ?? r.percentage ?? 0),
+    0
+  );
+  const totalPct = Number(tc?.totalTaxPercentage ?? computedTotal);
+  const name = tc?.taxName || tc?.name || tc?.code || 'Tax Config';
+  const upperType = String(tc?.taxType || '').trim().toUpperCase();
+
+  if (upperType === 'INTRA_STATE' || cgst !== null || sgst !== null) {
+    return `${name} (CGST ${cgst ?? 0}% + SGST ${sgst ?? 0}%)`;
+  }
+  if (upperType === 'INTER_STATE' || igst !== null) {
+    return `${name} (IGST ${igst ?? totalPct}%)`;
+  }
+  if (upperType === 'EXEMPT') {
+    return `${name} (Exempt 0%)`;
+  }
+  return `${name} (${totalPct}%)`;
+};;
 
 const extractApiError = (err) => {
   const resData = err?.response?.data;
@@ -106,6 +136,7 @@ export default function QuotationFormPage() {
   const [actError, setActError] = useState(null);
   const [gstinMismatchPrompt, setGstinMismatchPrompt] = useState(null);
   const [confirmStateMismatch, setConfirmStateMismatch] = useState(false);
+  const [actDiscounts, setActDiscounts] = useState({});
   const [activating, setActivating] = useState(false);
 
   // Active Conflict Modal State (409 ACTIVE_QUOTATION_EXISTS)
@@ -380,14 +411,45 @@ export default function QuotationFormPage() {
     setActTaxConfigId('');
     setActPiDate(new Date().toISOString().split('T')[0]);
     setActNotes('');
+    setActDiscounts({});
     setActIdempotencyKey(generateIdempotencyKey());
     setShowActivateModal(true);
   };
 
   const submitActivation = async (overrideMismatch = confirmStateMismatch, keyOverride = null) => {
     if (!selectedQuote) return;
-    setActivating(true);
     setActError(null);
+
+    const activeQuoteItems = Array.isArray(selectedQuote.items) && selectedQuote.items.length > 0 ? selectedQuote.items : items;
+    const itemDiscountsPayload = [];
+    for (let idx = 0; idx < activeQuoteItems.length; idx += 1) {
+      const it = activeQuoteItems[idx];
+      const sr = Number(it.srNo || idx + 1);
+      const discKey = it.id ? String(it.id) : `sr-${sr}`;
+      const rawDisc = actDiscounts[discKey];
+      if (rawDisc === undefined || rawDisc === '' || rawDisc === null) continue;
+      const discNum = Number(rawDisc);
+      const grossLine = Math.round(Number(it.quantity || 0) * Number(it.unitPrice || 0) * 100) / 100;
+      if (Number.isNaN(discNum) || discNum < 0) {
+        setActError(`Discount for "${it.itemName || it.name || `Item ${sr}`}" cannot be negative.`);
+        return;
+      }
+      if (discNum > grossLine) {
+        setActError(
+          `Discount (${formatCurrency(discNum, currency)}) cannot exceed gross line total (${formatCurrency(grossLine, currency)}) for "${it.itemName || it.name || `Item ${sr}`}".`
+        );
+        return;
+      }
+      if (discNum > 0) {
+        itemDiscountsPayload.push({
+          quotationItemId: it.id ? String(it.id) : null,
+          srNo: sr,
+          discountAmount: Math.round(discNum * 100) / 100,
+        });
+      }
+    }
+
+    setActivating(true);
 
     const effectiveKey = keyOverride || actIdempotencyKey || generateIdempotencyKey();
     if (!actIdempotencyKey && !keyOverride) {
@@ -401,6 +463,7 @@ export default function QuotationFormPage() {
       confirmStateMismatch: Boolean(overrideMismatch),
       piDate: actPiDate || null,
       notes: actNotes.trim() || null,
+      ...(itemDiscountsPayload.length > 0 ? { itemDiscounts: itemDiscountsPayload } : {}),
     };
 
     try {
@@ -443,15 +506,11 @@ export default function QuotationFormPage() {
 
   const handleResolveConflictDeactivateQuotation = async () => {
     if (!conflictDetail?.activeQuotationId) return;
-    if (!conflictReason.trim()) {
-      setError('Please enter a deactivation reason before proceeding.');
-      return;
-    }
     setResolvingConflict(true);
     setError(null);
     try {
       await invoiceService.deactivateQuotation(conflictDetail.activeQuotationId, {
-        reason: conflictReason.trim(),
+        reason: conflictReason.trim() || null,
       });
       // Two-transaction flow succeeded; re-run activation with a fresh idempotency key
       const freshKey = generateIdempotencyKey();
@@ -489,11 +548,13 @@ export default function QuotationFormPage() {
   };
 
   const handleDeactivateCurrentQuote = async () => {
-    if (!selectedQuote || !deactivateReason.trim()) return;
+    if (!selectedQuote) return;
     setDeactivating(true);
     setError(null);
     try {
-      await invoiceService.deactivateQuotation(selectedQuote.id, { reason: deactivateReason.trim() });
+      await invoiceService.deactivateQuotation(selectedQuote.id, {
+        reason: deactivateReason.trim() || null,
+      });
       setShowDeactivateModal(false);
       setDeactivateReason('');
       setSuccessMsg(`Deactivated ${selectedQuote.quotationNumber} ${formatVersion(selectedQuote.version)}.`);
@@ -1384,7 +1445,10 @@ export default function QuotationFormPage() {
                 </label>
                 <select
                   value={actTaxType}
-                  onChange={(e) => setActTaxType(e.target.value)}
+                  onChange={(e) => {
+                    setActTaxType(e.target.value);
+                    setActTaxConfigId('');
+                  }}
                   style={{
                     width: '100%',
                     padding: '0.55rem',
@@ -1417,13 +1481,103 @@ export default function QuotationFormPage() {
                   }}
                 >
                   <option value="">Auto-resolve default active tax configuration</option>
-                  {taxConfigs.map((tc) => (
-                    <option key={tc.id} value={String(tc.id)}>
-                      {tc.taxName || tc.name} ({tc.cgstRate ?? 0}% + {tc.sgstRate ?? 0}% / IGST {tc.igstRate ?? 0}%)
-                    </option>
-                  ))}
+                  {taxConfigs
+                    .filter((tc) => {
+                      const t = String(tc.taxType || '').trim().toUpperCase();
+                      return !t || t === actTaxType || t === 'GST';
+                    })
+                    .map((tc) => (
+                      <option key={tc.id} value={String(tc.id)}>
+                        {formatTaxConfigOption(tc)}
+                      </option>
+                    ))}
                 </select>
               </div>
+
+              {/* Optional Per-Line Activation Discounts (UQ-02) */}
+              {(() => {
+                const actItems = Array.isArray(selectedQuote?.items) && selectedQuote.items.length > 0 ? selectedQuote.items : items;
+                const totalGross = actItems.reduce(
+                  (sum, it) => sum + Math.round(Number(it.quantity || 0) * Number(it.unitPrice || 0) * 100) / 100,
+                  0
+                );
+                const totalDisc = actItems.reduce((sum, it, idx) => {
+                  const sr = Number(it.srNo || idx + 1);
+                  const dKey = it.id ? String(it.id) : `sr-${sr}`;
+                  const v = Number(actDiscounts[dKey] || 0);
+                  return sum + (Number.isNaN(v) || v < 0 ? 0 : Math.round(v * 100) / 100);
+                }, 0);
+                const taxablePreview = Math.max(0, totalGross - totalDisc);
+                return (
+                  <div
+                    style={{
+                      backgroundColor: '#0f172a',
+                      border: '1px solid #334155',
+                      borderRadius: '6px',
+                      padding: '0.75rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1' }}>
+                        Optional Line Discounts ({currency})
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                        Taxable Subtotal Preview: <strong style={{ color: '#34d399' }}>{formatCurrency(taxablePreview, currency)}</strong>
+                      </span>
+                    </div>
+                    <div style={{ maxHeight: '150px', overflowY: 'auto', display: 'grid', gap: '0.45rem' }}>
+                      {actItems.map((it, idx) => {
+                        const sr = Number(it.srNo || idx + 1);
+                        const dKey = it.id ? String(it.id) : `sr-${sr}`;
+                        const grossLine = Math.round(Number(it.quantity || 0) * Number(it.unitPrice || 0) * 100) / 100;
+                        return (
+                          <div
+                            key={dKey}
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: '1fr auto 110px',
+                              gap: '0.5rem',
+                              alignItems: 'center',
+                              fontSize: '0.78rem'
+                            }}
+                          >
+                            <div style={{ color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              #{sr} {it.itemName || it.name || 'Service'}
+                            </div>
+                            <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                              Gross: {formatCurrency(grossLine, currency)}
+                            </span>
+                            <input
+                              type="number"
+                              min="0"
+                              max={grossLine}
+                              step="0.01"
+                              placeholder="0.00"
+                              value={actDiscounts[dKey] ?? ''}
+                              onChange={(e) =>
+                                setActDiscounts((prev) => ({
+                                  ...prev,
+                                  [dKey]: e.target.value,
+                                }))
+                              }
+                              style={{
+                                width: '100%',
+                                padding: '0.35rem 0.45rem',
+                                borderRadius: '4px',
+                                backgroundColor: '#1e293b',
+                                border: '1px solid #334155',
+                                color: '#f8fafc',
+                                textAlign: 'right',
+                                fontSize: '0.78rem'
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
@@ -1589,13 +1743,13 @@ export default function QuotationFormPage() {
             {conflictDetail.resolutionMode === 'DEACTIVATE_QUOTATION' && conflictDetail.activeQuotationId ? (
               <>
                 <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
-                  Deactivation Reason for {conflictDetail.activeQuotationNumber} {formatVersion(conflictDetail.activeVersion)} *
+                  Deactivation Reason for {conflictDetail.activeQuotationNumber} {formatVersion(conflictDetail.activeVersion)} (Optional)
                 </label>
                 <input
                   type="text"
                   value={conflictReason}
                   onChange={(e) => setConflictReason(e.target.value)}
-                  placeholder="e.g. Superseded by revised customer scope"
+                  placeholder='Optional (defaults to "Deactivated by user")'
                   style={{
                     width: '100%',
                     padding: '0.55rem',
@@ -1777,13 +1931,13 @@ export default function QuotationFormPage() {
               (Issued) in history.
             </p>
             <label style={{ display: 'block', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '0.3rem' }}>
-              Reason *
+              Reason (Optional)
             </label>
             <input
               type="text"
               value={deactivateReason}
               onChange={(e) => setDeactivateReason(e.target.value)}
-              placeholder="Enter deactivation reason"
+              placeholder='Optional (defaults to "Deactivated by user")'
               style={{
                 width: '100%',
                 padding: '0.55rem',
@@ -1811,7 +1965,7 @@ export default function QuotationFormPage() {
               </button>
               <button
                 type="button"
-                disabled={deactivating || !deactivateReason.trim()}
+                disabled={deactivating}
                 onClick={handleDeactivateCurrentQuote}
                 style={{
                   padding: '0.5rem 1rem',

@@ -55,12 +55,18 @@ class NotFoundError(AppException):
 
 
 class ValidationError(AppException):
-    def __init__(self, message: str = "Validation failed", details: Optional[Any] = None):
+    def __init__(
+        self,
+        message: str = "Validation failed",
+        details: Optional[Any] = None,
+        status_code: int = status.HTTP_400_BAD_REQUEST,
+        error_code: str = "VALIDATION_ERROR",
+    ):
         super().__init__(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status_code,
             message=message,
-            error_code="VALIDATION_ERROR",
-            details=details
+            error_code=error_code,
+            details=details,
         )
 
 

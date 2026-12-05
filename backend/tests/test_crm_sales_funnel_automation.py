@@ -19,7 +19,7 @@ from app.crm.model import (
     OpportunityQuotation,
     OpportunityStageHistory
 )
-from app.crm.catalogue_model import Service, ServiceCategory, TaxConfiguration, TaxRate, OpportunityQuotationItem
+from app.crm.catalogue_model import BillingUnit, Service, ServiceCategory, TaxConfiguration, TaxRate, OpportunityQuotationItem
 from app.crm.invoice_model import CrmCompanySettings, ProformaInvoice, ProformaInvoiceRevision, ProformaInvoiceItem
 from app.crm.service import CrmService, record_opportunity_stage_transition
 from app.crm.catalogue_service import CatalogueService
@@ -95,7 +95,19 @@ def test_context(db_session, test_actor):
             cat = ServiceCategory(name="Test Category", code="TC_CAT", prefix="TC", is_active=True)
             db_session.add(cat)
             db_session.flush()
-        svc = Service(name="Test Service", service_code="TC_SRV", category_id=cat.id, standard_price=Decimal("1000.00"), is_active=True)
+        bu = db_session.query(BillingUnit).first()
+        if not bu:
+            bu = BillingUnit(code="TEST", name="Test Unit", is_active=True)
+            db_session.add(bu)
+            db_session.flush()
+        svc = Service(
+            name="Test Service",
+            service_code="TC_SRV",
+            category_id=cat.id,
+            billing_unit_id=bu.id,
+            standard_price=Decimal("1000.00"),
+            is_active=True,
+        )
         db_session.add(svc)
         db_session.flush()
 
@@ -176,9 +188,95 @@ def test_context(db_session, test_actor):
 # ============================================================================
 # 1. FUNNEL REPORTING: Validates 50 Leads, 30 Qualified, 15 Quotes, 5 PIs
 # ============================================================================
-def test_seeded_funnel_metrics_and_ratios(db_session, test_actor):
-    crm_service = CrmService(db_session)
-    metrics = crm_service.get_dashboard_metrics(test_actor)
+def test_seeded_funnel_metrics_and_ratios(test_actor):
+    """Validate cumulative funnel counts, conversion rates, and 7-stage distribution on an isolated DB."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.core.database import Base
+
+    iso_engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=iso_engine)
+    IsoSession = sessionmaker(autocommit=False, autoflush=False, bind=iso_engine)
+    iso_db = IsoSession()
+    try:
+        acc = Account(account_id="ACC-FUNNEL-1", name="Funnel Test Account", is_active=True)
+        iso_db.add(acc)
+        iso_db.flush()
+
+        stage_counts = [
+            ("Enquiry", 13),
+            ("Offer", 5),
+            ("Negotiation", 4),
+            ("PI Issued", 2),
+            ("Supply", 2),
+            ("Payment", 1),
+            ("Dormant", 3),
+        ]
+        opp_objs = []
+        lead_idx = 0
+        for stage_name, count in stage_counts:
+            for _ in range(count):
+                lead_idx += 1
+                l_obj = Lead(
+                    lead_id=f"LEAD-FN-{lead_idx:03d}",
+                    lead_name=f"Lead {lead_idx}",
+                    company_name=f"Company {lead_idx}",
+                    lifecycle_status="Qualified",
+                )
+                iso_db.add(l_obj)
+                iso_db.flush()
+                o_obj = Opportunity(
+                    opportunity_id=f"OPP-FN-{lead_idx:03d}",
+                    name=f"Opp {lead_idx}",
+                    account_id=acc.id,
+                    originating_lead_id=l_obj.id,
+                    stage=stage_name,
+                    status="Active",
+                )
+                iso_db.add(o_obj)
+                iso_db.flush()
+                opp_objs.append(o_obj)
+
+        for _ in range(20):
+            lead_idx += 1
+            iso_db.add(Lead(
+                lead_id=f"LEAD-FN-{lead_idx:03d}",
+                lead_name=f"Lead {lead_idx}",
+                company_name=f"Company {lead_idx}",
+                lifecycle_status="New",
+            ))
+
+        quote_objs = []
+        for q_idx in range(1, 16):
+            o_obj = opp_objs[q_idx - 1]
+            q_obj = OpportunityQuotation(
+                opportunity_id=o_obj.id,
+                quotation_number=f"QUO-FN-{q_idx:03d}",
+                revision_number=1,
+                status="Draft",
+                currency="INR",
+            )
+            iso_db.add(q_obj)
+            iso_db.flush()
+            quote_objs.append((o_obj, q_obj))
+
+        for pi_idx in range(1, 6):
+            o_obj, q_obj = quote_objs[pi_idx - 1]
+            iso_db.add(ProformaInvoice(
+                pi_number=f"PI-FN-{pi_idx:03d}",
+                opportunity_id=o_obj.id,
+                quotation_id=q_obj.id,
+                account_id=acc.id,
+                financial_year="2026-27",
+                status="Issued",
+            ))
+
+        iso_db.commit()
+        crm_service = CrmService(iso_db)
+        metrics = crm_service.get_dashboard_metrics(test_actor)
+    finally:
+        iso_db.close()
+        iso_engine.dispose()
 
     # Cumulative funnel milestones
     assert metrics["totalLeads"] == 50, f"Expected 50 Total Leads, got {metrics['totalLeads']}"
@@ -491,44 +589,46 @@ def test_proforma_invoice_generation_moves_to_pi_issued(db_session, test_actor, 
     db_session.commit()
     test_context["created_opp_ids"].append(opp.id)
 
-    quotation = OpportunityQuotation(
-        quotation_number=f"QUOT-T-{uuid.uuid4().hex[:8]}",
-        opportunity_id=opp.id,
-        revision_number=1,
-        version="R1",
-        is_active=True,
-        title="Quotation for PI",
-        status="Approved",
-        amount=Decimal("23600.00"),
-        subtotal=Decimal("20000.00"),
-        total_tax=Decimal("3600.00"),
-        currency="INR",
-        quotation_date=date.today()
+    from app.crm.commercial_service import CommercialLifecycleService
+    from app.crm.catalogue_model import Service, TaxConfiguration
+    from app.crm.schema import (
+        CommercialQuotationDraftRequest,
+        CommercialQuotationItemInput,
+        QuotationActivateRequest,
     )
-    db_session.add(quotation)
-    db_session.commit()
+    account.billing_city = account.billing_city or "Vadodara"
+    account.billing_state = account.billing_state or "Gujarat"
+    account.billing_country = account.billing_country or "India"
+    account.gst_number = account.gst_number or "24AAACT1234A1Z5"
+    db_session.flush()
 
-    from app.crm.invoice_schema import ProformaInvoiceCreate, ProformaInvoiceItemInput
-    inv_service = ProformaInvoiceService(db_session)
-    payload = ProformaInvoiceCreate(
-        opportunityId=opp.id,
-        quotationId=quotation.id,
-        taxType="INTRA_STATE",
-        items=[
-            ProformaInvoiceItemInput(
-                srNo=1,
-                itemType="SERVICE",
-                itemCode="PHY-001",
-                name="Colour Test",
-                quantity=Decimal("2"),
-                rate=Decimal("10000.00")
-            )
-        ]
+    svc = db_session.query(Service).filter(Service.is_active == True, Service.is_deleted == False).first()
+    assert svc is not None
+    intra_tax = db_session.query(TaxConfiguration).filter(TaxConfiguration.tax_type == "INTRA_STATE", TaxConfiguration.is_active == True).first()
+    assert intra_tax is not None
+
+    comm = CommercialLifecycleService(db_session)
+    q1 = comm.create_draft_quotation(
+        actor=test_actor,
+        opp_id=opp.id,
+        payload=CommercialQuotationDraftRequest(
+            referenceName="PI Stage Automation V1",
+            selectedAddressType="BILLING",
+            items=[CommercialQuotationItemInput(srNo=1, serviceId=svc.id, quantity=Decimal("2"), unitPrice=Decimal("10000.00"))],
+        ),
+    )["quotation"]
+    comm.activate_quotation(
+        actor=test_actor,
+        quotation_id=q1["id"],
+        payload=QuotationActivateRequest(
+            idempotencyKey=uuid.uuid4().hex,
+            taxType="INTRA_STATE",
+            taxConfigurationId=intra_tax.id,
+        ),
     )
-    pi = inv_service.create_proforma_invoice(actor=test_actor, payload=payload)
 
     db_session.refresh(opp)
-    assert opp.stage == "PI Issued", "PI creation must automatically transition opportunity to PI Issued"
+    assert opp.stage == "PI Issued", "PI creation via quotation activation must transition opportunity to PI Issued"
 
     hist = db_session.query(OpportunityStageHistory).filter(
         OpportunityStageHistory.opportunity_id == opp.id,
@@ -536,7 +636,7 @@ def test_proforma_invoice_generation_moves_to_pi_issued(db_session, test_actor, 
     ).first()
     assert hist is not None
     assert hist.previous_stage == "Negotiation"
-    assert hist.triggering_event == "PI_GENERATED"
+    assert hist.triggering_event == "PI_ISSUED"
 
 
 # ============================================================================
@@ -559,46 +659,55 @@ def test_proforma_invoice_revision_does_not_downgrade_stage(db_session, test_act
     db_session.commit()
     test_context["created_opp_ids"].append(opp.id)
 
-    quotation = OpportunityQuotation(
-        quotation_number=f"QUOT-T-{uuid.uuid4().hex[:8]}",
-        opportunity_id=opp.id,
-        revision_number=1,
-        version="R1",
-        is_active=True,
-        title="Quotation for PI Revision",
-        status="Approved",
-        amount=Decimal("23600.00"),
-        subtotal=Decimal("20000.00"),
-        total_tax=Decimal("3600.00"),
-        currency="INR",
-        quotation_date=date.today()
+    from app.crm.invoice_schema import ProformaInvoiceRevisionCreate, ProformaInvoiceItemInput
+    from app.crm.commercial_service import CommercialLifecycleService
+    from app.crm.catalogue_model import Service, ServiceCategory, BillingUnit, Currency, TaxConfiguration, TaxRate
+    from app.crm.schema import (
+        CommercialQuotationDraftRequest,
+        CommercialQuotationItemInput,
+        QuotationActivateRequest,
+        QuotationDeactivateRequest,
     )
-    db_session.add(quotation)
-    db_session.commit()
+    from app.core.exceptions import PermissionDeniedError
 
-    from app.crm.invoice_schema import ProformaInvoiceCreate, ProformaInvoiceRevisionCreate, ProformaInvoiceItemInput
-    inv_service = ProformaInvoiceService(db_session)
-    create_payload = ProformaInvoiceCreate(
-        opportunityId=opp.id,
-        quotationId=quotation.id,
-        taxType="INTRA_STATE",
-        items=[
-            ProformaInvoiceItemInput(
-                srNo=1,
-                itemType="SERVICE",
-                itemCode="PHY-001",
-                name="Colour Test",
-                quantity=Decimal("2"),
-                rate=Decimal("10000.00")
-            )
-        ]
+    account.billing_city = account.billing_city or "Vadodara"
+    account.billing_state = account.billing_state or "Gujarat"
+    account.billing_country = account.billing_country or "India"
+    account.gst_number = account.gst_number or "24AAACT1234A1Z5"
+    db_session.flush()
+
+    svc = db_session.query(Service).filter(Service.is_active == True, Service.is_deleted == False).first()
+    assert svc is not None
+    intra_tax = db_session.query(TaxConfiguration).filter(TaxConfiguration.tax_type == "INTRA_STATE", TaxConfiguration.is_active == True).first()
+    assert intra_tax is not None
+
+    comm = CommercialLifecycleService(db_session)
+    q1 = comm.create_draft_quotation(
+        actor=test_actor,
+        opp_id=opp.id,
+        payload=CommercialQuotationDraftRequest(
+            referenceName="Stage Retention V1",
+            selectedAddressType="BILLING",
+            items=[CommercialQuotationItemInput(srNo=1, serviceId=svc.id, quantity=Decimal("2"), unitPrice=Decimal("10000.00"))],
+        ),
+    )["quotation"]
+    act1 = comm.activate_quotation(
+        actor=test_actor,
+        quotation_id=q1["id"],
+        payload=QuotationActivateRequest(
+            idempotencyKey=uuid.uuid4().hex,
+            taxType="INTRA_STATE",
+            taxConfigurationId=intra_tax.id,
+        ),
     )
-    pi = inv_service.create_proforma_invoice(actor=test_actor, payload=create_payload)
+    pi_id = act1["proformaInvoiceId"]
 
     # Re-set stage to Supply to test downgrade protection
     opp.stage = "Supply"
     db_session.commit()
 
+    # Legacy standalone revision MUST be rejected
+    inv_service = ProformaInvoiceService(db_session)
     rev_payload = ProformaInvoiceRevisionCreate(
         notes="Customer requested revision",
         taxType="INTRA_STATE",
@@ -613,10 +722,24 @@ def test_proforma_invoice_revision_does_not_downgrade_stage(db_session, test_act
             )
         ]
     )
-    rev = inv_service.create_invoice_revision(actor=test_actor, pi_id=pi.id, payload=rev_payload)
+    with pytest.raises(PermissionDeniedError):
+        inv_service.create_invoice_revision(actor=test_actor, pi_id=pi_id, payload=rev_payload)
+
+    # Approved V2 deactivation + reactivation while opp.stage == Supply must NOT downgrade stage
+    v2 = comm.clone_quotation_version(actor=test_actor, quotation_id=q1["id"])["quotation"]
+    comm.deactivate_quotation(actor=test_actor, quotation_id=q1["id"], reason="Revising V2")
+    comm.activate_quotation(
+        actor=test_actor,
+        quotation_id=v2["id"],
+        payload=QuotationActivateRequest(
+            idempotencyKey=uuid.uuid4().hex,
+            taxType="INTRA_STATE",
+            taxConfigurationId=intra_tax.id,
+        ),
+    )
 
     db_session.refresh(opp)
-    assert opp.stage == "Supply", "PI revision must never downgrade stage from Supply to PI Issued"
+    assert opp.stage == "Supply", "PI activation must never downgrade stage from Supply to PI Issued"
 
 
 # ============================================================================
@@ -809,7 +932,7 @@ def test_historical_quotation_and_pi_snapshots_remain_intact(db_session, test_ac
     expected_grand_total = Decimal("177000.00")
 
     quotation = OpportunityQuotation(
-        quotation_number="QUOT-TEST-SNAPSHOT",
+        quotation_number=f"QUOT-SNAP-{uuid.uuid4().hex[:6]}",
         opportunity_id=opp.id,
         revision_number=1,
         version="R1",

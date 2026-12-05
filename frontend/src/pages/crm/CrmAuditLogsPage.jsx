@@ -10,7 +10,7 @@ import { invoiceService } from '../../services/invoiceService';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader, SearchInput, Pagination } from '../../components/ui';
 
-export default function CrmAuditLogsPage() {
+export default function CrmAuditLogsPage({ initialLogs = null }) {
   const { user, getModuleRole } = useAuth();
   const crmModuleRole = typeof getModuleRole === 'function' ? getModuleRole('CRM') : null;
   const isExplicitCrmAdmin =
@@ -24,11 +24,11 @@ export default function CrmAuditLogsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!Array.isArray(initialLogs));
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState(null);
-  const [logs, setLogs] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [logs, setLogs] = useState(initialLogs || []);
+  const [total, setTotal] = useState(Array.isArray(initialLogs) ? initialLogs.length : 0);
 
   const fetchLogs = useCallback(async () => {
     if (!isExplicitCrmAdmin) {
@@ -227,16 +227,24 @@ export default function CrmAuditLogsPage() {
           <option value="ALL">All Actions</option>
           <option value="CRM_QUOTATION_CREATED">CRM_QUOTATION_CREATED</option>
           <option value="CRM_QUOTATION_UPDATED">CRM_QUOTATION_UPDATED</option>
+          <option value="CRM_QUOTATION_ITEMS_UPDATED">CRM_QUOTATION_ITEMS_UPDATED</option>
           <option value="CRM_QUOTATION_VERSION_CREATED">CRM_QUOTATION_VERSION_CREATED</option>
           <option value="CRM_QUOTATION_ACTIVATED">CRM_QUOTATION_ACTIVATED</option>
+          <option value="CRM_QUOTATION_ACTIVATION_CONFLICT">CRM_QUOTATION_ACTIVATION_CONFLICT</option>
           <option value="CRM_QUOTATION_DEACTIVATED">CRM_QUOTATION_DEACTIVATED</option>
-          <option value="CRM_PROFORMA_INVOICE_GENERATED">CRM_PROFORMA_INVOICE_GENERATED</option>
+          <option value="CRM_FINANCIAL_CALCULATED">CRM_FINANCIAL_CALCULATED</option>
+          <option value="CRM_PROFORMA_INVOICE_CREATED">CRM_PROFORMA_INVOICE_CREATED</option>
+          <option value="CRM_PI_SNAPSHOT_CREATED">CRM_PI_SNAPSHOT_CREATED</option>
           <option value="CRM_PROFORMA_INVOICE_DEACTIVATED">CRM_PROFORMA_INVOICE_DEACTIVATED</option>
-          <option value="CRM_PROFORMA_INVOICE_RECONCILED_DEACTIVATE">CRM_PROFORMA_INVOICE_RECONCILED_DEACTIVATE</option>
+          <option value="CRM_ORPHANED_PI_RECONCILED_DEACTIVATED">CRM_ORPHANED_PI_RECONCILED_DEACTIVATED</option>
           <option value="CRM_ACCOUNT_CREATED">CRM_ACCOUNT_CREATED</option>
           <option value="CRM_ACCOUNT_UPDATED">CRM_ACCOUNT_UPDATED</option>
           <option value="CRM_ACCOUNT_PARENT_CHANGED">CRM_ACCOUNT_PARENT_CHANGED</option>
           <option value="CRM_ACCOUNT_ADDRESS_RECONCILED">CRM_ACCOUNT_ADDRESS_RECONCILED</option>
+          <option value="CRM_LEAD_CREATED">CRM_LEAD_CREATED</option>
+          <option value="CRM_LEAD_QUALIFIED">CRM_LEAD_QUALIFIED</option>
+          <option value="CRM_OPPORTUNITY_CREATED">CRM_OPPORTUNITY_CREATED</option>
+          <option value="CRM_OPPORTUNITY_STAGE_CHANGED">CRM_OPPORTUNITY_STAGE_CHANGED</option>
         </select>
 
         <input
@@ -335,8 +343,12 @@ export default function CrmAuditLogsPage() {
                       {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : '—'}
                     </td>
                     <td style={{ padding: '0.75rem 0.9rem' }}>
-                      <div style={{ fontWeight: 600, color: '#f8fafc' }}>{entry.actorUsername}</div>
-                      <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>{entry.actorRole}</div>
+                      <div style={{ fontWeight: 600, color: '#f8fafc' }}>
+                        {entry.performedBy?.employeeName || entry.actorUsername || entry.actorUserId || 'System'}
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                        {entry.performedBy?.roleUsed || entry.actorRole || 'CRM'}
+                      </div>
                     </td>
                     <td style={{ padding: '0.75rem 0.9rem' }}>
                       <span

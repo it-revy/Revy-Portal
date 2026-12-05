@@ -96,7 +96,7 @@ describe('CRM Lead Qualification, Opportunity Details & Quotation Selector Fixes
     // Check PageHeader breadcrumbs & actions
     assert.match(oppDetail, /<PageHeader/, 'Must render PageHeader');
     assert.match(oppDetail, /Stage:\s*\{opportunity\.stage/, 'Must display current sales stage');
-    assert.match(oppDetail, /Change Stage/, 'Must provide Change Stage action');
+    assert.match(oppDetail, /Stage History/, 'Must render Stage History audit trail');
     assert.match(oppDetail, /Edit Overview/, 'Must provide Edit Overview action');
     assert.match(oppDetail, /Opportunities/, 'Must provide Back to Opportunities action');
 
@@ -131,9 +131,8 @@ describe('CRM Lead Qualification, Opportunity Details & Quotation Selector Fixes
 
     // Check Section F: Quotations & Invoicing
     assert.match(oppDetail, /Quotations & Commercial Invoicing/, 'Must render Quotations & Invoicing section');
-    assert.match(oppDetail, /QuotationCatalogueSelector/, 'Must embed QuotationCatalogueSelector');
-    assert.match(oppDetail, /Proforma Invoices & Revisions/, 'Must display Proforma Invoices & Revisions');
-    assert.match(oppDetail, /Copy Quotation Text/, 'Must provide Copy Quotation Text action');
+    assert.match(oppDetail, /Manage Quotations|Create Draft Quotation/, 'Must provide navigation to Quotation Management');
+    assert.match(oppDetail, /Proforma Invoices/, 'Must display Proforma Invoices section');
   });
 
   it('Verifies Opportunity Details does not contain Lead nurturing controls or lead nurturing stages', () => {

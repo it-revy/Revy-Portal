@@ -1,0 +1,31 @@
+# Phase 4 — Phase 3 Remaining Closure Checklist
+
+**Verification Date:** 2026-12-05  
+**Target Shared Development Database:** Neon PostgreSQL (`ep-bold-mud-b5210bnt-pooler.c-7.us-east-2.aws.neon.tech/neondb`, PostgreSQL `18.7`)  
+**Status Legend:** `Verified` | `Pending` | `Blocked` | `Not verified` | `Accepted risk`
+
+---
+
+## 1. Database Closure Checklist (Neon PostgreSQL)
+
+| Item | Requirement | Evidence Observed (`2026-12-05`) | Status | Owner / Next Action |
+|---|---|---|---|---|
+| **DB-01** | Confirm Neon PostgreSQL is the intended shared development database | `backend/.env` `DATABASE_URL` and `backend/migrations/env.py` `ALLOWED_NONPROD_HOSTS` both point to `ep-bold-mud-b5210bnt*.c-7.us-east-2.aws.neon.tech/neondb` (`VERIFY_ALEMBIC_SCHEMA` connected cleanly). | **Verified** | None |
+| **DB-02** | Confirm current Alembic revision is `f5a6b7c8d9e0` | Repo `alembic heads` returns `f5a6b7c8d9e0 (head)` (`0` branches); Neon `public.alembic_version` contains `['f5a6b7c8d9e0']`; `71/71` tables exist in `public`. | **Verified** | None |
+| **DB-03** | Verify dedicated `revy_migration_owner` and `revy_app_user` roles | Neon `pg_roles` contains both `revy_migration_owner` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS LOGIN`) and `revy_app_user` (`NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS LOGIN`); `revy_migration_owner` owns `public` and all `71` tables; `revy_app_user` holds least-privilege grants across `71` tables + `EXECUTE` on `fn_activate_quotation`, `fn_deactivate_quotation`, `fn_reconcile_deactivate_pi`; `9/9` triggers enabled `'O'`. | **Verified** | None |
+| **DB-04** | Verify permanent credentials are configured correctly in `backend/.env` | `backend/.env` currently sets `DATABASE_URL` with user `neondb_owner` and omits `MIGRATION_DATABASE_URL` (`NOT_SET`). | **Blocked** | Database Owner must configure permanent `revy_app_user` password in `DATABASE_URL` (pooler) and `revy_migration_owner` password in `MIGRATION_DATABASE_URL` (direct non-pooler) in `backend/.env`. |
+| **DB-05** | Confirm the application uses the restricted runtime role (`revy_app_user`) | Because `backend/.env` `DATABASE_URL` uses `neondb_owner` (`CREATEDB`, `CREATEROLE`, `BYPASSRLS`, member of `revy_migration_owner`), FastAPI currently connects with owner privileges rather than `revy_app_user`. | **Blocked** | Blocked on `DB-04`; re-verify `SELECT current_user` = `revy_app_user` via `uvicorn` after updating `backend/.env`. |
+| **DB-06** | Confirm migrations use the migration-owner role (`revy_migration_owner`) | `backend/migrations/env.py#L204-L209` prioritizes `MIGRATION_DATABASE_URL` if set, but `MIGRATION_DATABASE_URL` is unset in `backend/.env`, causing fallback to `DATABASE_URL` (`neondb_owner` on `-pooler`). `backend/migrate.sh` enforces `MIGRATION_DATABASE_URL` presence. | **Pending** | Configure `MIGRATION_DATABASE_URL` (`revy_migration_owner` on direct non-pooler `ep-bold-mud-b5210bnt.c-7.us-east-2.aws.neon.tech/neondb`) in `backend/.env` and verify `alembic current`. |
+| **DB-07** | Verify application startup and schema checks | `verify_alembic_schema()` verified `['f5a6b7c8d9e0']` read-only on Neon; `init_db()` fails closed on PostgreSQL (`database.py#L74`). Full FastAPI `uvicorn` boot as `revy_app_user` against Neon (including `ensure_roles_and_permissions()` and `ensure_modules_and_memberships()`) has not yet been executed on Neon. | **Pending** | Execute `uvicorn` startup smoke test against Neon once `DB-04` (`revy_app_user` in `backend/.env`) is configured. |
+| **DB-08** | Independently verify Neon data state | Neon CRM tables (`accounts`, `leads`, `crm_opportunities`, `crm_opportunity_quotations`, `crm_proforma_invoices`) have `0` rows, **but platform/BMS tables have live data** (`users=73`, `roles=6`, `employees=25`, `audit_logs=1326`, `breakfast_records=17`, `breakfast_temporary_requests=2`). | **Verified** | Preserve existing BMS/User records; never run destructive `DROP`/`TRUNCATE` operations. |
+
+---
+
+## 2. Browser, Regression & QA Closure Checklist
+
+| Item | Requirement | Evidence Observed (`2026-12-05`) | Status | Owner / Disposition |
+|---|---|---|---|---|
+| **QA-01** | Reassess & execute interactive browser E2E (`E2E-AUTH-01`..`E2E-RBAC-AUDIT-01`) | `chrome_devtools` MCP default-profile check still fails with `DevToolsActivePort ENOENT` (Playwright absent). **Resolved via isolated headless Chrome `158.0.8127.91` CDP runner** (`--user-data-dir` in scratch) against local Vite + FastAPI (`TESTING=1`): **`7/7` E2E checks PASSED** (`0` console/page/`5xx` errors). | **Verified** *(local isolated stack)* / **Pending** *(live Neon as `revy_app_user`)* | Re-run smoke E2E against live Neon once `DB-04` (`revy_app_user` in `backend/.env`) is configured. |
+| **QA-02** | Phase 3 targeted backend verification | `pytest backend/tests/test_phase3_commercial_and_security.py test_centralized_system_roles.py test_pg_fail_closed_and_isolation.py test_pg_phase3_full_security_and_lifecycle.py -q` -> `40 passed, 14 skipped, 11 warnings in 13.19s`. | **Verified** | `14` PG-gated tests skipped offline (verified previously on local PG 18.6 in `PHASE3_FINAL_CLOSURE_AND_SIGNOFF.md`). |
+| **QA-03** | Frontend static lint & production build | `cd frontend; npm run lint; npm run build` -> `oxlint`: `318 warnings, 0 errors` (`315ms`, `122` files); `vite build`: `2036 modules`, `0 errors` (`7.08s`). | **Verified** | `318` pre-existing lint warnings are accepted for Phase 3 baseline. |
+| **QA-04** | Full backend suite & 40 historical failures (`P4-OPS-04`) | `pytest backend/tests -q --tb=no` -> `40 failed, 297 passed, 14 skipped, 12 warnings in 107.31s`. Exact match with [PHASE3_REGRESSION_ANALYSIS.md](file:///c:/Users/kavav/OneDrive/Desktop/REVY/Revy_Portal/docs/phase3/PHASE3_REGRESSION_ANALYSIS.md): `3` SQLite pollution, `3` pre-existing user/role mismatches, `1` offline Neon DNS test, `1` static seeded count (`50` Leads), `31` Lead `'New'`/6-stage Opp drift (`D-11`), `1` retired pre-Phase-3 quote test (`D-12`). | **Accepted risk** *(Phase 3 baseline)* / **Pending** *(Phase 4 `WP-4.0` triage)* | None of the `40` failures are marked fixed. Product/Tech Lead must approve retiring/updating legacy assertions after `D-11`/`D-12` ratification. |

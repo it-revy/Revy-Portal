@@ -1,5 +1,5 @@
 import os
-from typing import List, Union
+from typing import List, Optional, Union
 from dotenv import load_dotenv
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,8 +19,10 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
 
-    # Database
+    # Database (DATABASE_URL = revy_app_user runtime connection;
+    #           MIGRATION_DATABASE_URL = revy_migration_owner Alembic connection)
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/breakfast_db"
+    MIGRATION_DATABASE_URL: Optional[str] = None
     
     # SQLite fallback for test / local environment without PostgreSQL daemon running
     FALLBACK_SQLITE_URL: str = "sqlite:///./breakfast.db"
@@ -40,9 +42,9 @@ class Settings(BaseSettings):
         "https://breakfast-management.onrender.com",
     ]
 
-    @field_validator("DATABASE_URL", mode="before")
+    @field_validator("DATABASE_URL", "MIGRATION_DATABASE_URL", mode="before")
     @classmethod
-    def assemble_db_url(cls, v: str) -> str:
+    def assemble_db_url(cls, v: Optional[str]) -> Optional[str]:
         if isinstance(v, str) and v.startswith("postgres://"):
             return v.replace("postgres://", "postgresql://", 1)
         return v
@@ -73,6 +75,41 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    def validate_production_security(self) -> None:
+        """Fail closed when running in production/staging with insecure defaults or owner DB roles."""
+        env_val = (self.ENVIRONMENT or "").strip().lower()
+        if env_val not in ("production", "prod", "staging", "stage"):
+            return
+
+        insecure_jwt_values = {
+            "",
+            "breakfast_platform_super_secret_jwt_key_2026_xyz",
+            "replace_with_a_secure_random_jwt_secret_key_minimum_32_chars",
+        }
+        secret = (self.JWT_SECRET or "").strip()
+        if secret in insecure_jwt_values or len(secret) < 32:
+            raise RuntimeError(
+                "SECURITY GUARD TRIGGERED: JWT_SECRET must be a strong, non-default secret (>= 32 chars) "
+                f"when ENVIRONMENT={self.ENVIRONMENT!r}."
+            )
+
+        raw_db_url = (self.DATABASE_URL or "").strip()
+        if not raw_db_url:
+            raise RuntimeError(
+                f"SECURITY GUARD TRIGGERED: DATABASE_URL must be configured when ENVIRONMENT={self.ENVIRONMENT!r}."
+            )
+        from urllib.parse import urlparse
+        parsed_db = urlparse(raw_db_url)
+        db_user = (parsed_db.username or "").lower()
+        db_host = (parsed_db.hostname or "").lower()
+        if db_user in ("neondb_owner", "revy_migration_owner") or (
+            db_host in ("localhost", "127.0.0.1") and db_user == "postgres"
+        ):
+            raise RuntimeError(
+                "SECURITY GUARD TRIGGERED: Application runtime DATABASE_URL cannot use privileged/default "
+                f"database user {db_user!r} when ENVIRONMENT={self.ENVIRONMENT!r}; configure revy_app_user."
+            )
 
 
 settings = Settings()

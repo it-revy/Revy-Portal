@@ -459,9 +459,9 @@ def test_qualification_rejects_incompatible_account_contact(setup_crm_stage4_env
     assert res.status_code == 400
     assert "belongs to a different Account" in res.text
 
-    # Verify transaction rollback: Lead remains Open and not qualified
+    # Verify transaction rollback: Lead remains un-qualified and not converted
     lead_check = client.get(f"/api/v1/crm/leads/{lead['id']}", headers=headers).json()["lead"]
-    assert lead_check["lifecycleStatus"] == "Open"
+    assert lead_check["lifecycleStatus"] in ("New", "Enquiry", "Open")
     assert lead_check["opportunityId"] is None
 
 

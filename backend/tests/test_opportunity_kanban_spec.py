@@ -65,54 +65,44 @@ def test_stage_outcome_combined_validation_rules(setup_kanban_env):
         "name": "Stage Outcome Governance Test",
         "accountId": account["id"],
         "contactId": contact["id"],
-        "stage": "Develop",
+        "stage": "Offer",
         "estimatedValue": 350000.0,
         "currency": "INR"
     }, headers=headers)
     assert create_res.status_code == 201
     opp_id = create_res.json()["opportunity"]["id"]
 
-    # 2. Attempt: Closed Won at 'Develop' stage -> MUST REJECT (400)
+    # 2. Attempt: Direct manual stage hopping via PUT -> MUST REJECT (400)
+    res_hop = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
+        "stage": "Negotiation"
+    }, headers=headers)
+    assert res_hop.status_code == 400
+
+    # 3. Attempt: Closed Won without wonReason -> MUST REJECT (400)
     res_won_early = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Develop",
+        "stage": "Offer",
         "status": "Won"
     }, headers=headers)
     assert res_won_early.status_code == 400
-    assert "Close" in res_won_early.text
+    assert "wonReason" in res_won_early.text or "Won reason" in res_won_early.text
 
-    # 3. Attempt: Closed Lost at 'Develop' stage -> MUST REJECT (400)
+    # 4. Attempt: Closed Lost without lossReason -> MUST REJECT (400)
     res_lost_early = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Develop",
-        "status": "Lost",
-        "lossReason": "Competitor underbid"
+        "stage": "Offer",
+        "status": "Lost"
     }, headers=headers)
     assert res_lost_early.status_code == 400
-    assert "Close" in res_lost_early.text
+    assert "lossReason" in res_lost_early.text or "reason" in res_lost_early.text.lower()
 
-    # 4. Attempt: Move to 'Close' stage with 'Open' status -> MUST REJECT (400)
-    res_close_open = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Close",
-        "status": "Open"
-    }, headers=headers)
-    assert res_close_open.status_code == 400
-    assert "Won or Lost" in res_close_open.text or "Close" in res_close_open.text
-
-    # 5. Attempt: Move to 'Close' stage with 'Lost' but missing lossReason -> MUST REJECT (400)
-    res_close_lost_no_reason = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Close",
-        "status": "Lost",
-        "lossReason": ""
-    }, headers=headers)
-    assert res_close_lost_no_reason.status_code == 400
-
-    # 6. Attempt: Move to 'Close' stage with 'Won' -> MUST SUCCEED (200)
+    # 5. Attempt: Mark Won at current stage with wonReason -> MUST SUCCEED (200)
     res_close_won = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Close",
-        "status": "Won"
+        "stage": "Offer",
+        "status": "Won",
+        "wonReason": "PO received"
     }, headers=headers)
     assert res_close_won.status_code == 200
     opp_won = res_close_won.json()["opportunity"]
-    assert opp_won["stage"] == "Close"
+    assert opp_won["stage"] == "Offer"
     assert opp_won["status"] == "Won"
     assert opp_won["actualCloseDate"] is not None
 
@@ -132,50 +122,28 @@ def test_backward_stage_movement_permissions(setup_kanban_env):
     headers_exec = setup_kanban_env["exec"]
     account, contact = _create_helper(headers_mgr, "bwd_perm")
 
-    # 1. Create opportunity at Qualify
+    # 1. Create opportunity at Enquiry
     create_res = client.post("/api/v1/crm/opportunities", json={
         "name": "Pipeline Movement Permission Test",
         "accountId": account["id"],
         "contactId": contact["id"],
-        "stage": "Qualify",
+        "stage": "Enquiry",
         "estimatedValue": 450000.0
     }, headers=headers_mgr)
     assert create_res.status_code == 201
     opp_id = create_res.json()["opportunity"]["id"]
 
-    # 2. Executive moves opportunity FORWARD to Develop -> 200 Succeeded
+    # 2. Direct manual stage hopping via PUT/POST is blocked under automated funnel governance -> 400
     fwd_res = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Develop"
+        "stage": "Offer"
     }, headers=headers_exec)
-    assert fwd_res.status_code == 200
-    assert fwd_res.json()["opportunity"]["stage"] == "Develop"
+    assert fwd_res.status_code == 400
 
-    # 3. Executive moves opportunity FORWARD to Propose/Offer -> 200 Succeeded
-    fwd_res2 = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Propose/Offer"
-    }, headers=headers_exec)
-    assert fwd_res2.status_code == 200
-    assert fwd_res2.json()["opportunity"]["stage"] == "Propose/Offer"
-
-    # 4. Executive attempts to move BACKWARD from Propose/Offer to Qualify -> 403 Forbidden
-    bwd_fail = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Qualify"
-    }, headers=headers_exec)
-    assert bwd_fail.status_code == 403
-    assert "backward" in bwd_fail.text.lower() or "manager" in bwd_fail.text.lower()
-
-    # 5. Transition endpoint also enforces backward permission: executive -> 403 Forbidden
-    trans_bwd_fail = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
-        "newStage": "Qualify"
-    }, headers=headers_exec)
-    assert trans_bwd_fail.status_code == 403
-
-    # 6. Sales Manager moves opportunity BACKWARD from Propose/Offer to Qualify -> 200 Succeeded
-    bwd_ok = client.put(f"/api/v1/crm/opportunities/{opp_id}", json={
-        "stage": "Qualify"
+    # 3. Transition endpoint also blocks direct manual stage hopping -> 400
+    trans_hop_fail = client.post(f"/api/v1/crm/opportunities/{opp_id}/stage", json={
+        "newStage": "Negotiation"
     }, headers=headers_mgr)
-    assert bwd_ok.status_code == 200
-    assert bwd_ok.json()["opportunity"]["stage"] == "Qualify"
+    assert trans_hop_fail.status_code == 400
 
 
 # ==============================================================================
@@ -199,8 +167,9 @@ def test_reopen_closed_opportunity_authoritative_rule(setup_kanban_env):
         "name": "Admin Reopen Governance Test",
         "accountId": account["id"],
         "contactId": contact["id"],
-        "stage": "Close",
+        "stage": "Payment",
         "status": "Won",
+        "wonReason": "PO received",
         "estimatedValue": 600000.0
     }, headers=headers_mgr)
     assert create_res.status_code == 201
@@ -208,14 +177,14 @@ def test_reopen_closed_opportunity_authoritative_rule(setup_kanban_env):
 
     # 2. Executive attempts reopen -> 403
     res_exec = client.post(f"/api/v1/crm/opportunities/{opp_id}/reopen", json={
-        "reopenStage": "Negotiate",
+        "reopenStage": "Negotiation",
         "reason": "Executive attempt"
     }, headers=headers_exec)
     assert res_exec.status_code == 403
 
     # 3. Sales Manager attempts reopen -> 403 (Strictly restricted to CRM Admin per Spec Section 10)
     res_mgr = client.post(f"/api/v1/crm/opportunities/{opp_id}/reopen", json={
-        "reopenStage": "Negotiate",
+        "reopenStage": "Negotiation",
         "reason": "Sales manager attempt"
     }, headers=headers_mgr)
     assert res_mgr.status_code == 403
@@ -227,15 +196,15 @@ def test_reopen_closed_opportunity_authoritative_rule(setup_kanban_env):
     }, headers=headers_admin)
     assert res_inv_stg.status_code in (400, 422)
 
-    # 5. CRM Admin reopens to 'Negotiate' with reason -> 200 Succeeded
+    # 5. CRM Admin reopens to 'Negotiation' with reason -> 200 Succeeded
     res_admin = client.post(f"/api/v1/crm/opportunities/{opp_id}/reopen", json={
-        "reopenStage": "Negotiate",
+        "reopenStage": "Negotiation",
         "reason": "Client requested proposal renegotiation"
     }, headers=headers_admin)
     assert res_admin.status_code == 200
     reopened = res_admin.json()["opportunity"]
     assert reopened["status"] == "Open"
-    assert reopened["stage"] == "Negotiate"
+    assert reopened["stage"] == "Negotiation"
     assert reopened["actualCloseDate"] is None
 
 

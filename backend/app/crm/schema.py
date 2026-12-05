@@ -2005,6 +2005,18 @@ class CommercialQuotationDraftRequest(BaseModel):
         return parse_date_only_value(v)
 
 
+class QuotationActivationItemDiscount(BaseModel):
+    quotationItemId: Optional[str] = None
+    srNo: Optional[int] = Field(None, ge=1)
+    discountAmount: float = Field(0.0, ge=0)
+
+    @model_validator(mode="after")
+    def validate_identifier(self) -> "QuotationActivationItemDiscount":
+        if not self.quotationItemId and self.srNo is None:
+            raise ValueError("Each itemDiscount entry must specify quotationItemId or srNo.")
+        return self
+
+
 class QuotationActivateRequest(BaseModel):
     idempotencyKey: str = Field(..., min_length=1, max_length=100)
     taxType: str = Field("INTRA_STATE")
@@ -2013,6 +2025,7 @@ class QuotationActivateRequest(BaseModel):
     piDate: Optional[py_date] = None
     terms: Optional[List[str]] = None
     notes: Optional[str] = None
+    itemDiscounts: Optional[List[QuotationActivationItemDiscount]] = None
 
     @field_validator("taxType")
     @classmethod

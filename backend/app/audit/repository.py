@@ -72,6 +72,7 @@ class AuditRepository:
         date_from: Optional[datetime] = None,
         date_to: Optional[datetime] = None,
         offset: int = 0,
+        exclude_application: Optional[str] = None,
     ) -> List[AuditLog]:
         query, _ = self._build_filtered_query(
             action=action,
@@ -82,6 +83,7 @@ class AuditRepository:
             actor_user_id=actor_user_id,
             date_from=date_from,
             date_to=date_to,
+            exclude_application=exclude_application,
         )
         return query.order_by(desc(AuditLog.timestamp)).offset(offset).limit(limit).all()
 
@@ -120,11 +122,19 @@ class AuditRepository:
         actor_user_id: Optional[str] = None,
         date_from: Optional[datetime] = None,
         date_to: Optional[datetime] = None,
+        exclude_application: Optional[str] = None,
     ):
         query = self.db.query(AuditLog)
 
         if application:
             query = query.filter(AuditLog.application == application)
+        if exclude_application:
+            query = query.filter(
+                or_(
+                    AuditLog.application.is_(None),
+                    AuditLog.application != exclude_application,
+                )
+            )
 
         if action and action != "ALL":
             query = query.filter(AuditLog.action == action)

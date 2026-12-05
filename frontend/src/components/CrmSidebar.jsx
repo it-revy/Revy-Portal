@@ -18,7 +18,6 @@ import {
   Package as PackageIcon,
   FolderTree,
   Sliders,
-  FileText,
   Receipt,
   FileCheck
 } from 'lucide-react';

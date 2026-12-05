@@ -340,9 +340,21 @@ class EmployeeService:
                 if mem:
                     mem.role_id = role.id
                     mem.is_active = (emp.status == "active")
+                else:
+                    mem = UserModuleMembership(
+                        user_id=user.id,
+                        module_id=bms_mod.id,
+                        role_id=role.id,
+                        is_active=(emp.status == "active")
+                    )
+                    self.db.add(mem)
 
         self.db.commit()
         self.db.refresh(emp)
+        if emp.user:
+            for existing_mem in list(emp.user.module_memberships):
+                self.db.expire(existing_mem, ["role", "module"])
+            self.db.expire(emp.user, ["module_memberships", "roles"])
 
         after_state = self.serialize_employee(emp)
 

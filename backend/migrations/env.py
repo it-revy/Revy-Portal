@@ -111,7 +111,13 @@ def validate_target_url(
                     f"matches production pattern {pattern!r}."
                 )
 
-    if not allow_production and not staging_requested:
+    local_pg_allowed = (
+        os.environ.get("ALLOW_LOCAL_PG_INTEGRATION", "").strip() == "1"
+        and host in ("127.0.0.1", "localhost")
+        and db_name in (ALLOWED_NONPROD_DB, "revy_p3_test")
+    )
+
+    if not allow_production and not staging_requested and not local_pg_allowed:
         if host not in ALLOWED_NONPROD_HOSTS or db_name != ALLOWED_NONPROD_DB:
             raise RuntimeError(
                 f"TARGET ALLOWLIST GUARD TRIGGERED: Rejected non-allowlisted target "
@@ -195,7 +201,12 @@ def get_url() -> str:
                 "but STAGING_DATABASE_URL is not configured."
             )
     else:
-        raw_url = os.environ.get("MIGRATION_DATABASE_URL") or os.environ.get("DATABASE_URL") or settings.DATABASE_URL
+        raw_url = (
+            os.environ.get("MIGRATION_DATABASE_URL")
+            or getattr(settings, "MIGRATION_DATABASE_URL", None)
+            or os.environ.get("DATABASE_URL")
+            or settings.DATABASE_URL
+        )
 
     normalized_url, _ = validate_target_url(
         raw_url,
@@ -271,6 +282,8 @@ def run_migrations_online() -> None:
                     raise RuntimeError(
                         f"ISOLATION GUARD TRIGGERED: Expected current_schema()={target_schema!r}, got {cur_schema!r}."
                     )
+                if connection.in_transaction():
+                    connection.commit()
                 configure_kwargs["version_table_schema"] = target_schema
                 configure_kwargs["include_schemas"] = False
 

@@ -281,121 +281,127 @@ def test_package_bundle_and_versioning(client, auth_headers):
 
 def test_quotation_line_item_snapshots_and_tax(client, auth_headers):
     """
-    Test Section 10:
-    - Adding service and package items to a quotation
-    - Calculating CGST, SGST, IGST
-    - Verifying immutable commercial snapshot: service price change does not change historical quotation item
+    Phase 2/3 aligned snapshot & tax test:
+    - Legacy POST/DELETE /crm/catalogue/quotations/{id}/items return 403 ROUTE_RETIRED
+    - Creating a Draft via CommercialLifecycleService preserves service price snapshot even after service price update
+    - Activating via CommercialLifecycleService computes 18% INTRA_STATE GST cleanly
     """
     db = SessionLocal()
     tax_intra = db.query(TaxConfiguration).filter(TaxConfiguration.code == "GST-18-INTRA").first()
     srv = db.query(Service).filter(Service.is_active == True, Service.is_deleted == False).first()
-    pkg = db.query(Package).first()
-
-    # Ensure an opportunity and quotation exist
-    opp = db.query(Opportunity).first()
-    if not opp:
-        account = db.query(Account).first()
-        if not account:
-            account = Account(
-                account_id=f"ACC-TEST-{uuid.uuid4().hex[:4]}",
-                name="Test Account For Quotation"
-            )
-            db.add(account)
-            db.commit()
-            db.refresh(account)
-
-        opp = Opportunity(
-            name="Testing Snapshot Opp",
-            opportunity_id=f"OPP-SNAP-{uuid.uuid4().hex[:4]}",
-            account_id=account.id,
-            stage="Qualify",
-            status="Open",
-            business_area="R&D Lab",
-            estimated_value=10000.0,
-            currency="INR"
-        )
-        db.add(opp)
-        db.commit()
-        db.refresh(opp)
-
-    quotation = OpportunityQuotation(
-        opportunity_id=opp.id,
-        quotation_number=f"QT-SNAP-{uuid.uuid4().hex[:4]}",
-        revision_number=1,
-        version="v1",
-        title="Testing Snapshot Quotation",
-        status="Draft",
-        currency="INR",
-        quotation_date=date.today()
-    )
-    db.add(quotation)
-    db.commit()
-    db.refresh(quotation)
-    test_quotation_id = quotation.id
-
-    db.close()
-
     assert tax_intra is not None
     assert srv is not None
-    assert pkg is not None
 
-    # 1. Add Service Line Item
-    item_payload = {
-        "itemType": "SERVICE",
-        "serviceId": srv.id,
-        "quantity": 2,
-        "unitPrice": 1000.00,
-        "sampleType": "Industrial Wastewater",
-        "testingMethod": "APHA 5220 B",
-        "taxConfigurationId": tax_intra.id
-    }
+    account = Account(
+        account_id=f"ACC-SNAP-{uuid.uuid4().hex[:6]}",
+        name="Snapshot Verification Pvt Ltd",
+        billing_city="Vadodara",
+        billing_state="Gujarat",
+        billing_country="India",
+        city="Vadodara",
+        state="Gujarat",
+        country="India",
+        gst_number="24AABCS1234F1Z5",
+    )
+    db.add(account)
+    db.flush()
 
-    res = client.post(f"/api/v1/crm/catalogue/quotations/{test_quotation_id}/items", headers=auth_headers, json=item_payload)
-    assert res.status_code == 200, res.text
-    item = res.json()["item"]
-    item_id = item["id"]
-
-    assert item["itemType"] == "SERVICE"
-    assert item["itemName"] == srv.name
-    assert float(item["unitPrice"]) == 1000.00
-    assert item["quantity"] == 2
-    # Line total = 2 * 1000 = 2000
-    assert float(item["lineTotal"]) == 2000.00
-    # 18% GST on 2000 = 360
-    assert float(item["taxRatePercentage"]) == 18.00
-    assert float(item["taxAmount"]) == 360.00
-    # Total price = 2360.00
-    assert float(item["totalPrice"]) == 2360.00
-
-    # 2. Add Package Line Item
-    pkg_item_payload = {
-        "itemType": "PACKAGE",
-        "packageId": pkg.id,
-        "quantity": 1,
-        "taxConfigurationId": tax_intra.id
-    }
-    res_pkg = client.post(f"/api/v1/crm/catalogue/quotations/{test_quotation_id}/items", headers=auth_headers, json=pkg_item_payload)
-    assert res_pkg.status_code == 200, res_pkg.text
-    pkg_item = res_pkg.json()["item"]
-    assert pkg_item["itemType"] == "PACKAGE"
-    assert pkg_item["itemName"] == pkg.name
-    assert pkg_item["snapshotData"] is not None
-
-    # 3. Snapshot Immutability Test:
-    # Update the service's standard price in the catalogue
+    opp = Opportunity(
+        name="Testing Snapshot Opp",
+        opportunity_id=f"OPP-SNAP-{uuid.uuid4().hex[:6]}",
+        account_id=account.id,
+        stage="Enquiry",
+        status="Open",
+        business_area="R&D Lab",
+        estimated_value=10000.0,
+        currency="INR",
+    )
+    db.add(opp)
+    db.commit()
+    db.refresh(opp)
+    opp_id = opp.id
+    srv_id = srv.id
+    srv_name = srv.name
     orig_srv_price = float(srv.standard_price)
-    client.put(f"/api/v1/crm/catalogue/services/{srv.id}", headers=auth_headers, json={
-        "standardPrice": orig_srv_price + 500.00
-    })
+    tax_intra_id = tax_intra.id
+    db.close()
 
-    # Retrieve quotation items and confirm the item's unitPrice and lineTotal have NOT changed
-    get_res = client.get(f"/api/v1/crm/catalogue/quotations/{test_quotation_id}/items", headers=auth_headers)
-    assert get_res.status_code == 200
-    items = get_res.json()["items"]
-    saved_srv_item = next(it for it in items if it["id"] == item_id)
-    assert float(saved_srv_item["unitPrice"]) == 1000.00
-    assert float(saved_srv_item["lineTotal"]) == 2000.00
-    assert float(saved_srv_item["totalPrice"]) == 2360.00
+    # 1. Retired competing item mutation endpoints must return 403 ROUTE_RETIRED
+    ret_post = client.post(
+        "/api/v1/crm/catalogue/quotations/any-quote-id/items",
+        headers=auth_headers,
+        json={"itemType": "SERVICE", "serviceId": srv_id, "quantity": 1},
+    )
+    assert ret_post.status_code == 403
+    assert ret_post.json().get("error_code") == "ROUTE_RETIRED"
+
+    ret_del = client.delete(
+        "/api/v1/crm/catalogue/quotations/any-quote-id/items/any-item-id",
+        headers=auth_headers,
+    )
+    assert ret_del.status_code == 403
+    assert ret_del.json().get("error_code") == "ROUTE_RETIRED"
+
+    # 2. Create Draft Quotation via authoritative CommercialLifecycleService
+    draft_res = client.post(
+        f"/api/v1/crm/opportunities/{opp_id}/quotations",
+        headers=auth_headers,
+        json={
+            "referenceName": "Catalogue Snapshot Verification",
+            "selectedAddressType": "BILLING",
+            "currency": "INR",
+            "items": [
+                {
+                    "srNo": 1,
+                    "itemType": "SERVICE",
+                    "serviceId": srv_id,
+                    "quantity": 2,
+                    "unitPrice": 1000.00,
+                }
+            ],
+        },
+    )
+    assert draft_res.status_code == 201, draft_res.text
+    q = draft_res.json()["quotation"]
+    q_id = q["id"]
+    assert len(q["items"]) == 1
+    item = q["items"][0]
+    assert item["itemType"] == "SERVICE"
+    assert item["itemName"] == srv_name
+    assert float(item["unitPrice"]) == 1000.00
+    assert float(item["quantity"]) == 2.0
+    assert float(item["totalPrice"]) == 2000.00
+    assert float(q["totalTax"]) == 0.00  # Draft excludes GST per DEC-03
+
+    # 3. Snapshot Immutability Test: Update service price in catalogue, confirm Draft price stays 1000.00
+    upd_srv = client.put(
+        f"/api/v1/crm/catalogue/services/{srv_id}",
+        headers=auth_headers,
+        json={"standardPrice": orig_srv_price + 500.00},
+    )
+    assert upd_srv.status_code == 200, upd_srv.text
+
+    get_q = client.get(f"/api/v1/crm/quotations/{q_id}", headers=auth_headers)
+    assert get_q.status_code == 200
+    saved_item = get_q.json()["quotation"]["items"][0]
+    assert float(saved_item["unitPrice"]) == 1000.00
+    assert float(saved_item["totalPrice"]) == 2000.00
+
+    # 4. Activate and confirm 18% GST + immutable PI totals (2000 + 360 = 2360)
+    act_res = client.post(
+        f"/api/v1/crm/quotations/{q_id}/activate",
+        headers=auth_headers,
+        json={
+            "idempotencyKey": uuid.uuid4().hex,
+            "taxType": "INTRA_STATE",
+            "taxConfigurationId": tax_intra_id,
+        },
+    )
+    assert act_res.status_code == 200, act_res.text
+    act_q = act_res.json()["quotation"]
+    assert float(act_q["subtotal"]) == 2000.00
+    assert float(act_q["totalTax"]) == 360.00
+    assert float(act_q["amount"]) == 2360.00
 
 
 def test_rbac_server_side_enforcement(client, employee_headers):

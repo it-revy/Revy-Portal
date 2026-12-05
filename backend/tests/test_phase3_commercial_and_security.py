@@ -352,7 +352,8 @@ def test_sqlite_phase3_migrations_upgrade_and_downgrade_parity(monkeypatch):
 
             with sqlite_eng.connect() as conn:
                 ver = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                assert ver == "e4f5a6b7c8d9"
+                assert ver == "f5a6b7c8d9e0"
+                assert "breakfast_temporary_requests" in insp.get_table_names()
                 recon = conn.execute(text("SELECT address_reconciliation_status FROM accounts WHERE id='acc-1'")).scalar_one()
                 assert recon != "VERIFIED"  # P3-DEC-05: migration never auto-verifies legacy rows
                 q_stat = conn.execute(text("SELECT status FROM crm_opportunity_quotations WHERE id='q-1'")).scalar_one()
@@ -362,7 +363,7 @@ def test_sqlite_phase3_migrations_upgrade_and_downgrade_parity(monkeypatch):
                 assert bool(pi_origin[1]) is True
 
             # Verify startup verification passes cleanly on matching SQLite head
-            assert verify_alembic_schema(target_engine=sqlite_eng, script_location=migrations_dir) == ["e4f5a6b7c8d9"]
+            assert verify_alembic_schema(target_engine=sqlite_eng, script_location=migrations_dir) == ["f5a6b7c8d9e0"]
 
             # Downgrade cleanly back to a4b5c6d7e8f9
             with sqlite_eng.connect() as conn:
@@ -506,7 +507,12 @@ def test_phase3_rbac_matrix_and_strict_audit_permissions():
 
     # Separate Breakfast audit permission: CRM_ADMIN without BMS audit access gets 403 on Breakfast /audit-logs
     assert client.get("/api/v1/audit-logs", headers=crm_admin_hdrs).status_code == 403
-    assert client.get("/api/v1/audit-logs", headers=it_admin_hdrs).status_code == 200
+    bms_logs_resp = client.get("/api/v1/audit-logs?limit=500", headers=it_admin_hdrs)
+    assert bms_logs_resp.status_code == 200
+    assert [
+        entry for entry in bms_logs_resp.json()["logs"]
+        if entry.get("application") == "CRM"
+    ] == []
 
 
 # =============================================================================
@@ -962,23 +968,28 @@ def test_authorized_postgres_phase3_triggers_and_security_definer():
     triggers & SECURITY DEFINER functions against direct tampered SQL.
     """
     from tests.pg_isolation_helper import (
+        generate_ephemeral_schema_name,
         create_isolated_schema,
         cleanup_isolated_schema,
         build_pg_isolated_engine,
     )
     raw_url = os.environ.get("MIGRATION_DATABASE_URL") or os.environ.get("DATABASE_URL")
     assert raw_url, "PostgreSQL URL required when RUN_PG_INTEGRATION_TESTS=1"
-    ctx = create_isolated_schema(raw_url)
-    eng = build_pg_isolated_engine(ctx.raw_url, ctx.schema_name)
+    schema_name = generate_ephemeral_schema_name()
+    base_eng = build_pg_isolated_engine(raw_url)
+    with base_eng.begin() as setup_conn:
+        ctx = create_isolated_schema(setup_conn, schema_name)
+    eng = build_pg_isolated_engine(raw_url, ctx.schema_name)
     try:
         backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         cfg = Config(os.path.join(backend_dir, "alembic.ini"))
         cfg.set_main_option("script_location", os.path.join(backend_dir, "migrations"))
-        with eng.connect() as conn:
+        with eng.begin() as conn:
             cfg.attributes["connection"] = conn
             cfg.attributes["target_schema"] = ctx.schema_name
             command.upgrade(cfg, "head")
-        assert verify_alembic_schema(target_engine=eng, script_location=os.path.join(backend_dir, "migrations")) == ["e4f5a6b7c8d9"]
+        assert verify_alembic_schema(target_engine=eng, script_location=os.path.join(backend_dir, "migrations")) == ["f5a6b7c8d9e0"]
     finally:
         eng.dispose()
-        cleanup_isolated_schema(ctx)
+        cleanup_isolated_schema(base_eng, ctx, schema_name)
+        base_eng.dispose()

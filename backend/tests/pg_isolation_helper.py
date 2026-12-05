@@ -86,7 +86,13 @@ def validate_pg_test_target(
                 f"PG TEST TARGET GUARD: Host {redact_url(norm)} matches production pattern {pat!r}."
             )
 
-    if host not in ALLOWED_PG_TEST_HOSTS or db_name != ALLOWED_PG_TEST_DB:
+    local_pg_allowed = (
+        os.environ.get("ALLOW_LOCAL_PG_INTEGRATION", "").strip() == "1"
+        and host in ("127.0.0.1", "localhost")
+        and db_name in (ALLOWED_PG_TEST_DB, "revy_p3_test")
+    )
+
+    if not local_pg_allowed and (host not in ALLOWED_PG_TEST_HOSTS or db_name != ALLOWED_PG_TEST_DB):
         raise RuntimeError(
             f"PG TEST TARGET GUARD: Rejected non-allowlisted host/database {redact_url(norm)}."
         )

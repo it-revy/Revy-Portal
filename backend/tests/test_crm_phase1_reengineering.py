@@ -55,7 +55,7 @@ def test_create_lead_with_company_only(setup_reengineering_env):
     lead = res.json()["lead"]
     assert lead["leadName"] is None
     assert lead["companyName"] == f"Acme Bio Solutions {ts}"
-    assert lead["displayName"] == lead["leadId"]  # Fallback display is leadId
+    assert lead["displayName"] == lead["companyName"]  # Company name takes precedence over leadId fallback
 
 
 def test_reject_when_both_topic_and_company_omitted(setup_reengineering_env):

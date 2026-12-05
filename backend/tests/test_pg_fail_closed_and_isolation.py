@@ -302,7 +302,7 @@ class TestAuthorizedPostgresIsolationIntegration:
                 ver_in_schema = conn.execute(
                     text(f'SELECT version_num FROM "{schema}".alembic_version')
                 ).scalar_one()
-                assert ver_in_schema == "e4f5a6b7c8d9"
+                assert ver_in_schema == "f5a6b7c8d9e0"
             command.downgrade(cfg, "a4b5c6d7e8f9")
         finally:
             if ctx is not None:
