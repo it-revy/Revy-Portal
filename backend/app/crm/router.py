@@ -22,6 +22,8 @@ from app.crm.permissions import (
 )
 from app.audit.service import AuditService
 from app.crm.service import CrmService
+from app.crm.opportunity_item_schema import OpportunityItemCreate, OpportunityItemUpdate
+from app.crm.opportunity_item_service import OpportunityItemService
 from app.crm.commercial_service import CommercialLifecycleService
 from app.crm.schema import (
     CrmUserListResponse,
@@ -1053,6 +1055,65 @@ def reactivate_opportunity(
         request=request
     )
     return {"success": True, "opportunity": opp}
+
+
+# =========================================================================
+# INDEPENDENT OPPORTUNITY ITEMS (STRICTLY SEPARATE FROM QUOTATION ITEMS)
+# =========================================================================
+
+@router.get("/opportunities/{opportunity_id}/items")
+def list_opportunity_items(
+    opportunity_id: str,
+    current_user: CurrentUser = Depends(require_any_permission(["crm.opportunity.view", "crm.lead.view"])),
+    db: Session = Depends(get_db),
+):
+    """Retrieve all Opportunity Items belonging strictly to the specified Opportunity."""
+    service = OpportunityItemService(db)
+    items = service.list_items(opportunity_id)
+    return {"success": True, "count": len(items), "items": items}
+
+
+@router.post("/opportunities/{opportunity_id}/items", status_code=status.HTTP_201_CREATED)
+def create_opportunity_item(
+    opportunity_id: str,
+    payload: OpportunityItemCreate,
+    request: Request,
+    current_user: CurrentUser = Depends(require_any_permission(["crm.opportunity.edit", "crm.lead.edit"])),
+    db: Session = Depends(get_db),
+):
+    """Add an independent Opportunity Item linked to the specified Opportunity and an active Service Master record."""
+    service = OpportunityItemService(db)
+    item = service.add_item(actor=current_user, opp_id=opportunity_id, payload=payload, request=request)
+    return {"success": True, "message": "Opportunity item added successfully.", "item": item}
+
+
+@router.put("/opportunities/{opportunity_id}/items/{item_id}")
+def update_opportunity_item(
+    opportunity_id: str,
+    item_id: str,
+    payload: OpportunityItemUpdate,
+    request: Request,
+    current_user: CurrentUser = Depends(require_any_permission(["crm.opportunity.edit", "crm.lead.edit"])),
+    db: Session = Depends(get_db),
+):
+    """Update quantity or description of an Opportunity Item belonging to the specified Opportunity."""
+    service = OpportunityItemService(db)
+    item = service.update_item(actor=current_user, opp_id=opportunity_id, item_id=item_id, payload=payload, request=request)
+    return {"success": True, "message": "Opportunity item updated successfully.", "item": item}
+
+
+@router.delete("/opportunities/{opportunity_id}/items/{item_id}")
+def delete_opportunity_item(
+    opportunity_id: str,
+    item_id: str,
+    request: Request,
+    current_user: CurrentUser = Depends(require_any_permission(["crm.opportunity.edit", "crm.lead.edit"])),
+    db: Session = Depends(get_db),
+):
+    """Delete an Opportunity Item belonging to the specified Opportunity without affecting Service Master."""
+    service = OpportunityItemService(db)
+    service.delete_item(actor=current_user, opp_id=opportunity_id, item_id=item_id, request=request)
+    return {"success": True, "message": "Opportunity item removed successfully."}
 
 
 @router.get("/opportunities/{opportunity_id}/stage-history", response_model=OpportunityStageHistoryListResponse)

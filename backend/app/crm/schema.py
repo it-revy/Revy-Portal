@@ -537,6 +537,7 @@ class ContactMatchResponse(BaseModel):
 # =========================================================================
 
 ALLOWED_BUSINESS_AREAS = {"Biogas", "WWT", "Waste Water", "Wastewater Treatment (WWT)", "Wastewater"}
+ALLOWED_OPPORTUNITY_BUSINESS_AREAS = {"Biogas", "WWT"}
 ALLOWED_REQUIREMENT_TYPES = {"Consulting", "Sample Testing", "Product"}
 CANONICAL_LEAD_SOURCES = [
     "Website",
@@ -1183,13 +1184,16 @@ class OpportunityCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     accountId: Optional[str] = None
     contactId: Optional[str] = None
+    additionalContactIds: Optional[List[str]] = None
     originatingLeadId: Optional[str] = None
     status: Optional[str] = "Open"
     stage: Optional[str] = "Enquiry"
     lossReason: Optional[str] = None
     wonReason: Optional[str] = None
     businessArea: Optional[str] = "Biogas"
-    expectedCloseDate: Optional[str] = None
+    expectedCloseDate: Optional[py_date] = None
+    actualCloseDate: Optional[py_date] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
@@ -1199,10 +1203,26 @@ class OpportunityCreate(BaseModel):
     subStatus: Optional[str] = None
     sub_status: Optional[str] = None
 
+    @field_validator("expectedCloseDate", mode="before")
+    @classmethod
+    def validate_create_expected_close_date(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
+    @field_validator("actualCloseDate", mode="before")
+    @classmethod
+    def validate_create_actual_close_date(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
     @model_validator(mode="after")
     def validate_opportunity_create(self) -> "OpportunityCreate":
         if not (self.accountId and str(self.accountId).strip()) and not (self.contactId and str(self.contactId).strip()):
             raise ValueError("At least one primary relationship (Primary Account or Primary Contact) is required.")
+
+        if self.businessArea is not None:
+            clean_ba = str(self.businessArea).strip()
+            if clean_ba not in ALLOWED_OPPORTUNITY_BUSINESS_AREAS:
+                raise ValueError(f"Invalid businessArea '{self.businessArea}'. Permitted values are: Biogas, WWT.")
+            self.businessArea = clean_ba
 
         if self.estimatedValue is not None and self.estimatedValue < 0:
             raise ValueError("Estimated amount cannot be negative.")
@@ -1231,6 +1251,8 @@ class OpportunityUpdate(BaseModel):
     lossReason: Optional[str] = None
     accountId: Optional[str] = None
     contactId: Optional[str] = None
+    additionalContactIds: Optional[List[str]] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
@@ -1282,6 +1304,8 @@ class OpportunityItem(BaseModel):
     accountName: Optional[str] = None
     contactId: Optional[str] = None
     contactName: Optional[str] = None
+    additionalContactIds: List[str] = []
+    additionalContacts: List[Dict[str, Any]] = []
     account: Optional[Dict[str, Any]] = None
     contact: Optional[Dict[str, Any]] = None
     originatingLead: Optional[Dict[str, Any]] = None
@@ -1301,7 +1325,11 @@ class OpportunityItem(BaseModel):
     businessArea: Optional[str] = "Biogas"
     expectedCloseDate: Optional[str] = None
     actualCloseDate: Optional[str] = None
+    currencyId: Optional[str] = None
     currency: str = "INR"
+    currencyName: Optional[str] = None
+    currencySymbol: Optional[str] = None
+    exchangeRate: Optional[float] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1375,6 +1403,8 @@ class OpportunityUpdateRequest(BaseModel):
     wonReason: Optional[str] = None
     accountId: Optional[str] = None
     contactId: Optional[str] = None
+    additionalContactIds: Optional[List[str]] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = None
     estimatedValue: Optional[float] = None
     estimatedValueChangeReason: Optional[str] = None
@@ -1401,6 +1431,12 @@ class OpportunityUpdateRequest(BaseModel):
     def validate_update(self) -> "OpportunityUpdateRequest":
         if self.estimatedValue is not None and self.estimatedValue < 0:
             raise ValueError("Estimated value cannot be negative.")
+
+        if self.businessArea is not None:
+            clean_ba = str(self.businessArea).strip()
+            if clean_ba not in ALLOWED_OPPORTUNITY_BUSINESS_AREAS:
+                raise ValueError(f"Invalid businessArea '{self.businessArea}'. Permitted values are: Biogas, WWT.")
+            self.businessArea = clean_ba
 
         canonical_stages = ["Enquiry", "Offer", "Negotiation", "PI Issued", "Supply", "Payment", "Dormant"]
         if self.stage:

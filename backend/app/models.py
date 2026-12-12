@@ -72,6 +72,13 @@ from app.crm.orm_guards import register_crm_orm_guards
 
 register_crm_orm_guards()
 
+from app.crm.quotation_model import (
+    PriceList,
+    PriceListItem,
+    Quotation,
+    QuotationItem,
+)
+from app.crm.opportunity_item_model import OpportunityItem
 __all__ = [
     "Base",
     "Role",
@@ -136,5 +143,10 @@ __all__ = [
     "PackageVersion",
     "PackageComponent",
     "PackageAddOnConfiguration",
-    "OpportunityQuotationItem"
+    "OpportunityQuotationItem",
+    "PriceList",
+    "PriceListItem",
+    "Quotation",
+    "QuotationItem",
+    "OpportunityItem",
 ]

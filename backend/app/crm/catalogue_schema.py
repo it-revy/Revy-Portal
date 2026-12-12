@@ -258,6 +258,7 @@ class CurrencyCreate(BaseModel):
     code: str = Field(..., max_length=10)
     name: str = Field(..., max_length=50)
     symbol: str = Field("₹", max_length=10)
+    exchangeRate: Decimal = Field(default=Decimal("1.0"), gt=0)
     isDefault: bool = False
     isActive: bool = True
 
@@ -265,6 +266,7 @@ class CurrencyCreate(BaseModel):
 class CurrencyUpdate(BaseModel):
     name: Optional[str] = None
     symbol: Optional[str] = None
+    exchangeRate: Optional[Decimal] = Field(default=None, gt=0)
     isDefault: Optional[bool] = None
     isActive: Optional[bool] = None
 
@@ -274,6 +276,7 @@ class CurrencyResponse(CamelResponseModel):
     code: str
     name: str
     symbol: str
+    exchangeRate: Decimal = Decimal("1.0")
     isDefault: bool
     isActive: bool
     createdAt: datetime

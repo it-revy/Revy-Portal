@@ -79,6 +79,14 @@ def setup_test_database():
             if opp_cols and not any(c[1] == 'sub_status' for c in opp_cols):
                 conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN sub_status VARCHAR(255)")
                 conn.commit()
+            if opp_cols and not any(c[1] == 'currency_id' for c in opp_cols):
+                conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN currency_id VARCHAR(36)")
+                conn.commit()
+
+            curr_cols = conn.exec_driver_sql("PRAGMA table_info(crm_currencies)").fetchall()
+            if curr_cols and not any(c[1] == 'exchange_rate' for c in curr_cols):
+                conn.exec_driver_sql("ALTER TABLE crm_currencies ADD COLUMN exchange_rate NUMERIC(18, 6) NOT NULL DEFAULT 1.0")
+                conn.commit()
 
             lead_cols = conn.exec_driver_sql("PRAGMA table_info(leads)").fetchall()
             if lead_cols and not any(c[1] == 'legacy_lifecycle_status' for c in lead_cols):

@@ -20,7 +20,7 @@ from app.core.exceptions import (
 )
 from app.users.model import User
 from app.crm.permissions import is_crm_admin_or_manager
-from app.crm.catalogue_model import OpportunityQuotationItem
+from app.crm.catalogue_model import OpportunityQuotationItem, Currency
 from app.modules.model import Module, ModuleRole, UserModuleMembership
 from app.crm.model import (
     Account,
@@ -3220,6 +3220,24 @@ class CrmService:
                 "businessArea": opp.originating_lead.business_area
             }
 
+        additional_contacts_list = []
+        for ac in (getattr(opp, "additional_contacts", None) or []):
+            additional_contacts_list.append({
+                "id": ac.id,
+                "contactId": ac.contact_id,
+                "name": ac.name,
+                "designation": ac.designation,
+                "email": ac.email,
+                "mobileNumber": ac.mobile_number,
+                "accountId": ac.account_id,
+            })
+
+        curr_rel = getattr(opp, "currency_rel", None)
+        curr_code = curr_rel.code if curr_rel else (opp.currency or "INR")
+        curr_name = curr_rel.name if curr_rel else None
+        curr_symbol = curr_rel.symbol if curr_rel else None
+        curr_rate = float(curr_rel.exchange_rate) if (curr_rel and curr_rel.exchange_rate is not None) else None
+
         return {
             "id": opp.id,
             "opportunityId": opp.opportunity_id,
@@ -3228,6 +3246,8 @@ class CrmService:
             "accountName": opp.account.name if opp.account else None,
             "contactId": opp.contact_id,
             "contactName": opp.contact.name if opp.contact else None,
+            "additionalContactIds": [c["id"] for c in additional_contacts_list],
+            "additionalContacts": additional_contacts_list,
             "account": account_obj,
             "contact": contact_obj,
             "originatingLead": orig_lead_obj,
@@ -3247,7 +3267,11 @@ class CrmService:
             "businessArea": opp.business_area or "Biogas",
             "expectedCloseDate": opp.expected_close_date.isoformat() if opp.expected_close_date else None,
             "actualCloseDate": opp.actual_close_date.isoformat() if opp.actual_close_date else None,
-            "currency": opp.currency or "INR",
+            "currencyId": opp.currency_id,
+            "currency": curr_code,
+            "currencyName": curr_name,
+            "currencySymbol": curr_symbol,
+            "exchangeRate": curr_rate,
             "estimatedValue": float(opp.estimated_value) if opp.estimated_value is not None else None,
             "description": opp.description,
             "requirementSummary": opp.requirement_summary,
@@ -3830,6 +3854,10 @@ class CrmService:
                 req_types_str = ", ".join([rt.requirement_type for rt in lead.requirement_types]) if lead.requirement_types else "Consulting"
                 assigned_user_id = self._sanitize_user_id(payload.assignedToUserId or lead.assigned_to_user_id)
 
+                raw_ba = (lead.business_area or "Biogas").strip()
+                opp_ba = "WWT" if raw_ba.lower() in ("wwt", "waste water", "wastewater", "wastewater treatment (wwt)") else "Biogas"
+                curr_obj = self._resolve_opportunity_currency(None, lead.currency or "INR")
+
                 opportunity = Opportunity(
                     opportunity_id=opp_code,
                     name=opp_name,
@@ -3838,8 +3866,9 @@ class CrmService:
                     originating_lead_id=lead.id,
                     status="Open",
                     stage="Enquiry",
-                    business_area=lead.business_area or "Biogas",
-                    currency=lead.currency or "INR",
+                    business_area=opp_ba,
+                    currency_id=curr_obj.id if curr_obj else None,
+                    currency=curr_obj.code if curr_obj else (lead.currency or "INR"),
                     estimated_value=payload.estimatedValue,
                     description=payload.opportunityDescription or lead.description,
                     requirement_summary=lead.requirement_summary,
@@ -4223,6 +4252,62 @@ class CrmService:
             raise NotFoundError(f"Opportunity '{opp_id}' not found.")
         return self._format_opportunity(opp)
 
+    def _resolve_opportunity_currency(
+        self,
+        currency_id: Optional[str],
+        currency_code: Optional[str],
+    ) -> Optional[Currency]:
+        if currency_id and str(currency_id).strip():
+            cid = str(currency_id).strip()
+            curr = self.db.query(Currency).filter(
+                or_(Currency.id == cid, Currency.code == cid.upper())
+            ).first()
+            if not curr or not curr.is_active:
+                raise ValidationError(f"Active Currency '{currency_id}' not found in Currency Master.")
+            return curr
+
+        code = (currency_code or "INR").strip().upper()
+        curr = self.db.query(Currency).filter(Currency.code == code).first()
+        if curr:
+            if not curr.is_active:
+                raise ValidationError(f"Currency '{code}' is inactive and cannot be selected.")
+            return curr
+
+        # If Currency Master already has records, reject unknown currency codes
+        has_any_currency = self.db.query(Currency.id).first() is not None
+        if has_any_currency:
+            raise ValidationError(f"Currency '{code}' does not exist in Currency Master.")
+
+        # Isolated test fallback when Currency Master has not been seeded yet
+        if code not in APPROVED_CURRENCIES:
+            raise ValidationError(f"Invalid currency '{code}'.")
+        return None
+
+    def _resolve_additional_contacts(
+        self,
+        contact_ids: Optional[List[str]],
+        primary_contact_id: Optional[str],
+    ) -> List[Contact]:
+        if not contact_ids:
+            return []
+        resolved: List[Contact] = []
+        seen = set()
+        for raw_cid in contact_ids:
+            cid = str(raw_cid).strip() if raw_cid else ""
+            if not cid or cid in seen:
+                continue
+            con = self.db.query(Contact).filter(
+                or_(Contact.id == cid, Contact.contact_id == cid),
+                Contact.is_active == True,
+            ).first()
+            if not con:
+                raise NotFoundError(f"Additional contact '{cid}' not found.")
+            if primary_contact_id and con.id == primary_contact_id:
+                continue
+            seen.add(con.id)
+            resolved.append(con)
+        return resolved
+
     def create_opportunity(
         self,
         actor: CurrentUser,
@@ -4279,6 +4364,22 @@ class CrmService:
         opp_code = get_next_sequence_id(self.db, "OPPORTUNITY", "OPP")
         req_types_str = ", ".join(payload.requirementTypes) if payload.requirementTypes else None
         sub_status_val = (payload.subStatus or payload.sub_status or "").strip() or None
+        clean_ba = (payload.businessArea or "Biogas").strip()
+        if clean_ba not in ("Biogas", "WWT"):
+            raise ValidationError(f"Invalid businessArea '{payload.businessArea}'. Permitted values are: Biogas, WWT.")
+
+        curr_obj = self._resolve_opportunity_currency(
+            getattr(payload, "currencyId", None),
+            payload.currency,
+        )
+        add_contacts = self._resolve_additional_contacts(
+            getattr(payload, "additionalContactIds", None),
+            contact.id if contact else None,
+        )
+        exp_dt = getattr(payload, "expectedCloseDate", None)
+        act_dt = getattr(payload, "actualCloseDate", None)
+        if act_dt and not isinstance(act_dt, datetime):
+            act_dt = datetime.combine(act_dt, datetime.min.time(), tzinfo=timezone.utc)
 
         opp = Opportunity(
             opportunity_id=opp_code,
@@ -4290,7 +4391,11 @@ class CrmService:
             stage=raw_stage,
             loss_reason=payload.lossReason.strip() if (raw_status == "Lost" and payload.lossReason) else None,
             sub_status=sub_status_val,
-            currency=payload.currency or "INR",
+            business_area=clean_ba,
+            expected_close_date=exp_dt,
+            actual_close_date=act_dt,
+            currency_id=curr_obj.id if curr_obj else None,
+            currency=curr_obj.code if curr_obj else (payload.currency or "INR"),
             estimated_value=payload.estimatedValue,
             description=payload.description,
             requirement_summary=payload.requirementSummary,
@@ -4299,6 +4404,7 @@ class CrmService:
             created_by_id=str(actor.id) if actor.id else None,
             updated_by_id=str(actor.id) if actor.id else None
         )
+        opp.additional_contacts = add_contacts
         self.db.add(opp)
         self.db.flush()
         record_opportunity_stage_transition(
@@ -4621,13 +4727,17 @@ class CrmService:
             changes["name"] = {"old": opp.name, "new": clean_name}
             opp.name = clean_name
 
-        if payload.currency is not None:
-            clean_curr = payload.currency.strip().upper()
-            if clean_curr not in APPROVED_CURRENCIES:
-                raise ValidationError(f"Invalid currency '{clean_curr}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-            if clean_curr != opp.currency:
-                changes["currency"] = {"old": opp.currency, "new": clean_curr}
-                opp.currency = clean_curr
+        if "currencyId" in payload.model_fields_set or payload.currency is not None:
+            curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                payload.currency,
+            )
+            new_code = curr_obj.code if curr_obj else payload.currency.strip().upper()
+            new_curr_id = curr_obj.id if curr_obj else None
+            if new_code != opp.currency or new_curr_id != opp.currency_id:
+                changes["currency"] = {"old": opp.currency, "new": new_code}
+                opp.currency = new_code
+                opp.currency_id = new_curr_id
 
         if payload.estimatedValue is not None:
             if payload.estimatedValue < 0:
@@ -4638,13 +4748,19 @@ class CrmService:
                 changes["estimated_value_change_reason"] = payload.estimatedValueChangeReason.strip()
             opp.estimated_value = payload.estimatedValue
 
-        if payload.expectedCloseDate is not None:
-            changes["expected_close_date"] = {"old": opp.expected_close_date.isoformat() if opp.expected_close_date else None, "new": payload.expectedCloseDate.isoformat()}
+        if "expectedCloseDate" in payload.model_fields_set:
+            changes["expected_close_date"] = {
+                "old": opp.expected_close_date.isoformat() if opp.expected_close_date else None,
+                "new": payload.expectedCloseDate.isoformat() if payload.expectedCloseDate else None,
+            }
             opp.expected_close_date = payload.expectedCloseDate
 
         if payload.businessArea is not None:
-            changes["business_area"] = {"old": opp.business_area, "new": payload.businessArea}
-            opp.business_area = payload.businessArea
+            clean_ba = payload.businessArea.strip()
+            if clean_ba not in ("Biogas", "WWT"):
+                raise ValidationError(f"Invalid businessArea '{payload.businessArea}'. Permitted values are: Biogas, WWT.")
+            changes["business_area"] = {"old": opp.business_area, "new": clean_ba}
+            opp.business_area = clean_ba
 
         if payload.requirementTypes is not None:
             canonical_types = normalize_and_validate_req_types(payload.requirementTypes)
@@ -4701,6 +4817,14 @@ class CrmService:
         if new_contact_id != opp.contact_id:
             changes["contact_id"] = {"old": opp.contact_id, "new": new_contact_id}
             opp.contact_id = new_contact_id
+
+        if "additionalContactIds" in payload.model_fields_set:
+            resolved_add = self._resolve_additional_contacts(payload.additionalContactIds, opp.contact_id)
+            old_ids = [c.id for c in (opp.additional_contacts or [])]
+            new_ids = [c.id for c in resolved_add]
+            if old_ids != new_ids:
+                changes["additional_contacts"] = {"old": old_ids, "new": new_ids}
+            opp.additional_contacts = resolved_add
 
         # Stage and Status validation & updates
         proposed_stage = opp.stage or "Enquiry"
@@ -4792,7 +4916,19 @@ class CrmService:
             opp.actual_close_date = close_dt if isinstance(close_dt, datetime) else datetime.combine(close_dt, datetime.min.time(), tzinfo=timezone.utc)
         else:
             opp.loss_reason = None
-            opp.actual_close_date = None
+            if "actualCloseDate" in payload.model_fields_set:
+                if payload.actualCloseDate is not None:
+                    opp.actual_close_date = datetime.combine(payload.actualCloseDate, datetime.min.time(), tzinfo=timezone.utc)
+                else:
+                    opp.actual_close_date = None
+            elif opp.status != proposed_status:
+                opp.actual_close_date = None
+
+        if "actualCloseDate" in payload.model_fields_set and proposed_status in ("Won", "Lost"):
+            if payload.actualCloseDate is not None:
+                opp.actual_close_date = datetime.combine(payload.actualCloseDate, datetime.min.time(), tzinfo=timezone.utc)
+            else:
+                opp.actual_close_date = None
 
         if "subStatus" in payload.model_fields_set or "sub_status" in payload.model_fields_set:
             val = payload.subStatus if "subStatus" in payload.model_fields_set else payload.sub_status

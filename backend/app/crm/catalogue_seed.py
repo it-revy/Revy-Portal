@@ -40,9 +40,9 @@ def seed_catalogue_data(db: Session):
     # 1. CURRENCIES
     # =========================================================================
     currencies_data = [
-        {"code": "INR", "name": "Indian Rupee", "symbol": "₹", "is_default": True},
-        {"code": "USD", "name": "US Dollar", "symbol": "$", "is_default": False},
-        {"code": "EUR", "name": "Euro", "symbol": "€", "is_default": False}
+        {"code": "INR", "name": "Indian Rupee", "symbol": "₹", "exchange_rate": Decimal("1.000000"), "is_default": True},
+        {"code": "USD", "name": "US Dollar", "symbol": "$", "exchange_rate": Decimal("83.500000"), "is_default": False},
+        {"code": "EUR", "name": "Euro", "symbol": "€", "exchange_rate": Decimal("90.000000"), "is_default": False}
     ]
     currencies = {}
     for c_data in currencies_data:

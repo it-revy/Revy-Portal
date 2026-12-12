@@ -154,6 +154,15 @@ lead_additional_contacts = Table(
 )
 
 
+opportunity_additional_contacts = Table(
+    "crm_opportunity_additional_contacts",
+    Base.metadata,
+    Column("opportunity_id", String(36), ForeignKey("crm_opportunities.id", ondelete="CASCADE"), primary_key=True),
+    Column("contact_id", String(36), ForeignKey("contacts.id", ondelete="CASCADE"), primary_key=True),
+    Column("created_at", DateTime, default=lambda: datetime.now(timezone.utc)),
+)
+
+
 class Opportunity(Base):
     __tablename__ = "crm_opportunities"
     __table_args__ = (
@@ -185,11 +194,12 @@ class Opportunity(Base):
     closed_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reopened_at = Column(DateTime, nullable=True)
     reopened_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    business_area = Column(String(50), nullable=True, default="Biogas")  # Biogas, Wastewater Treatment (WWT), R&D Lab, Other
+    business_area = Column(String(50), nullable=True, default="Biogas")  # Biogas, WWT
     expected_close_date = Column(Date, nullable=True, index=True)
     actual_close_date = Column(DateTime, nullable=True)
     sub_status = Column(String(255), nullable=True)
 
+    currency_id = Column(String(36), ForeignKey("crm_currencies.id", ondelete="RESTRICT"), nullable=True, index=True)
     currency = Column(String(10), nullable=False, default="INR")
     estimated_value = Column(Numeric(12, 2), nullable=True)
     description = Column(Text, nullable=True)
@@ -205,6 +215,13 @@ class Opportunity(Base):
 
     account = relationship("Account", backref="opportunities")
     contact = relationship("Contact", backref="opportunities")
+    additional_contacts = relationship(
+        "Contact",
+        secondary=opportunity_additional_contacts,
+        backref="additional_opportunities",
+        lazy="selectin",
+    )
+    currency_rel = relationship("Currency", foreign_keys=[currency_id])
     originating_lead = relationship("Lead", foreign_keys=[originating_lead_id], backref="opportunities")
     assigned_to = relationship("User", foreign_keys=[assigned_to_user_id])
     created_by = relationship("User", foreign_keys=[created_by_id])

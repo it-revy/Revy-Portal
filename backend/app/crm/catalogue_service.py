@@ -458,7 +458,7 @@ class CatalogueService:
         if not curr:
             curr = self.db.query(Currency).filter(Currency.code == "INR").first()
         if not curr:
-            curr = Currency(code="INR", name="Indian Rupee", symbol="₹", is_default=True, is_active=True)
+            curr = Currency(code="INR", name="Indian Rupee", symbol="₹", exchange_rate=Decimal("1.0"), is_default=True, is_active=True)
             self.db.add(curr)
             self.db.commit()
             self.db.refresh(curr)
@@ -477,6 +477,7 @@ class CatalogueService:
             code=code,
             name=payload.name.strip(),
             symbol=payload.symbol.strip(),
+            exchange_rate=payload.exchangeRate,
             is_default=payload.isDefault,
             is_active=payload.isActive,
             created_by_id=str(actor.id) if actor.id else None,
@@ -496,6 +497,8 @@ class CatalogueService:
             curr.name = payload.name.strip()
         if payload.symbol is not None:
             curr.symbol = payload.symbol.strip()
+        if payload.exchangeRate is not None:
+            curr.exchange_rate = payload.exchangeRate
         if payload.isDefault is True:
             self.db.query(Currency).filter(Currency.is_default == True).update({"is_default": False})
             curr.is_default = True
