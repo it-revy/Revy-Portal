@@ -47,10 +47,7 @@ const STAGE_ORDER = {
 
 const BUSINESS_AREAS = [
   'Biogas',
-  'Wastewater Treatment (WWT)',
-  'R&D Lab',
-  'Solid Waste',
-  'Other'
+  'WWT'
 ];
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];

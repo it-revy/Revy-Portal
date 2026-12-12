@@ -43,11 +43,14 @@ describe('REVY CRM Post-Audit React 19 Component & Contract Tests', () => {
   let Routes;
   let AuthContext;
   let QuotationFormPageMod;
-  let CommercialWorkspacePageMod;
+  let QuotationsListPageMod;
+  let QuotationDetailPageMod;
+  let PriceListsPageMod;
   let InvoiceDetailPageMod;
   let CrmAuditLogsPageMod;
   let CrmOpportunityEditPageMod;
   let CrmSidebarMod;
+  let AppMod;
 
   before(async () => {
     if (!globalThis.localStorage) {
@@ -72,12 +75,15 @@ describe('REVY CRM Post-Audit React 19 Component & Contract Tests', () => {
     ({ MemoryRouter, Route, Routes } = frontendRequire('react-router-dom'));
 
     ({ AuthContext } = await viteServer.ssrLoadModule('/src/context/AuthContext.jsx'));
-    QuotationFormPageMod = await viteServer.ssrLoadModule('/src/pages/crm/commercial/QuotationFormPage.jsx');
-    CommercialWorkspacePageMod = await viteServer.ssrLoadModule('/src/pages/crm/commercial/CommercialWorkspacePage.jsx');
-    InvoiceDetailPageMod = await viteServer.ssrLoadModule('/src/pages/crm/collateral/InvoiceDetailPage.jsx');
+    QuotationFormPageMod = await viteServer.ssrLoadModule('/src/legacy/crm_commercial_reference/pages/QuotationFormPage.jsx');
+    QuotationsListPageMod = await viteServer.ssrLoadModule('/src/pages/crm/quotations/QuotationsListPage.jsx');
+    QuotationDetailPageMod = await viteServer.ssrLoadModule('/src/pages/crm/quotations/QuotationDetailPage.jsx');
+    PriceListsPageMod = await viteServer.ssrLoadModule('/src/pages/crm/catalogue/PriceListsPage.jsx');
+    InvoiceDetailPageMod = await viteServer.ssrLoadModule('/src/legacy/crm_commercial_reference/pages/InvoiceDetailPage.jsx');
     CrmAuditLogsPageMod = await viteServer.ssrLoadModule('/src/pages/crm/CrmAuditLogsPage.jsx');
     CrmOpportunityEditPageMod = await viteServer.ssrLoadModule('/src/pages/CrmOpportunityEditPage.jsx');
     CrmSidebarMod = await viteServer.ssrLoadModule('/src/components/CrmSidebar.jsx');
+    AppMod = await viteServer.ssrLoadModule('/src/App.jsx');
   });
 
   after(async () => {
@@ -262,39 +268,70 @@ describe('REVY CRM Post-Audit React 19 Component & Contract Tests', () => {
     assert.match(html, /1,770\.00/);
   });
 
-  it('CommercialWorkspacePage renders PI status filters (ACTIVE & ISSUED) and hides write CTA for Finance Manager', () => {
-    const CommercialWorkspacePage = CommercialWorkspacePageMod.default;
-    const opps = [
+  it('QuotationsListPage, QuotationDetailPage, and PriceListsPage render new Quotation Management UI cleanly', () => {
+    const QuotationsListPage = QuotationsListPageMod.default;
+    const QuotationDetailPage = QuotationDetailPageMod.default;
+    const PriceListsPage = PriceListsPageMod.default;
+
+    const sampleQuotations = [
       {
-        id: 'opp-1',
-        opportunityId: 'OPP-00010',
-        name: 'Superseded & Active PI Deal',
-        stage: 'PI Issued',
-        accountName: 'EcoTest Labs',
-        quotationCount: 2,
-        piCount: 2,
-        activePi: { id: 'pi-2', piNumber: 'REVY/PI/2026-27/0010', status: 'Issued', isActive: true, grandTotal: 5900, currency: 'INR' },
-        supersededPi: { id: 'pi-1', piNumber: 'REVY/PI/2026-27/0009', status: 'Issued', isActive: false, grandTotal: 4800, currency: 'INR' },
+        id: 'q-1',
+        quotation_id: 'QT-0001',
+        title: 'Biogas BMP Proposal',
+        opportunity_code: 'OPP-00101',
+        opportunity_name: 'GreenTech Biogas',
+        account_name: 'GreenTech Bio',
+        price_list_name: 'Standard INR 2026',
+        currency: 'INR',
+        total_amount: 15000,
+        items: [{ id: 'qi-1' }],
       },
     ];
 
-    const html = renderToStaticMarkup(
+    const listHtml = renderToStaticMarkup(
       React.createElement(
         AuthContext.Provider,
-        { value: createAuthValue({ roles: ['CRM_FINANCE_MANAGER'], moduleRole: 'CRM_FINANCE_MANAGER', permissions: ['crm.quotation.view', 'crm.pi.view'] }) },
+        { value: createAuthValue({ roles: ['CRM_SALES_REP'], moduleRole: 'CRM_SALES_REP', permissions: ['crm.quotation.view', 'crm.quotation.write'] }) },
         React.createElement(
           MemoryRouter,
-          { initialEntries: ['/crm/commercial?tab=invoices&status=ISSUED'] },
-          React.createElement(CommercialWorkspacePage, { defaultTab: 'invoices', initialOpportunities: opps })
+          { initialEntries: ['/crm/quotations'] },
+          React.createElement(QuotationsListPage, { initialQuotations: sampleQuotations })
         )
       )
     );
+    assert.match(listHtml, /QT-0001/);
+    assert.match(listHtml, /Biogas BMP Proposal/);
+    assert.match(listHtml, /Standard INR 2026/);
+    assert.match(listHtml, /href="\/crm\/quotations\/q-1"/);
 
-    assert.match(html, /<option value="ACTIVE">Active PI<\/option>/);
-    assert.match(html, /<option value="ISSUED"[^>]*>Issued \(Superseded\)<\/option>/);
-    assert.match(html, /REVY\/PI\/2026-27\/0009/);
-    assert.match(html, /Superseded \(Issued\)/);
-    assert.doesNotMatch(html, /Create Draft Quotation/);
+    const formHtml = renderToStaticMarkup(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuthValue({ roles: ['CRM_SALES_REP'], moduleRole: 'CRM_SALES_REP', permissions: ['crm.quotation.write'] }) },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/crm/quotations/new'] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(Route, { path: '/crm/quotations/new', element: React.createElement(QuotationDetailPage) })
+          )
+        )
+      )
+    );
+    assert.match(formHtml, /New Quotation/);
+    assert.match(formHtml, /Price List/);
+    assert.match(formHtml, /Opportunity Reference/);
+
+    const plHtml = renderToStaticMarkup(
+      React.createElement(
+        AuthContext.Provider,
+        { value: createAuthValue({ roles: ['CRM_ADMIN'], moduleRole: 'CRM_ADMIN', permissions: ['crm.catalogue.manage'] }) },
+        React.createElement(MemoryRouter, { initialEntries: ['/crm/catalogue/price-lists'] }, React.createElement(PriceListsPage))
+      )
+    );
+    assert.match(plHtml, /Price Lists/);
+    assert.match(plHtml, /Associated Services/);
   });
 
   it('CrmAuditLogsPage restricts access strictly to explicit CRM_ADMIN and renders performedBy + corrected actions', () => {
@@ -377,7 +414,10 @@ describe('REVY CRM Post-Audit React 19 Component & Contract Tests', () => {
         React.createElement(MemoryRouter, null, React.createElement(CrmSidebar))
       )
     );
-    assert.match(sidebarGlobalAdminNoCrmAdmin, /Commercial Workspace/);
+    assert.match(sidebarGlobalAdminNoCrmAdmin, /Quotations/);
+    assert.match(sidebarGlobalAdminNoCrmAdmin, /Price Lists/);
+    assert.doesNotMatch(sidebarGlobalAdminNoCrmAdmin, /Proforma Invoices/);
+    assert.doesNotMatch(sidebarGlobalAdminNoCrmAdmin, /Commercial Workspace/);
     assert.doesNotMatch(sidebarGlobalAdminNoCrmAdmin, /CRM Audit Logs/);
 
     const sidebarCrmAdmin = renderToStaticMarkup(
@@ -388,5 +428,43 @@ describe('REVY CRM Post-Audit React 19 Component & Contract Tests', () => {
       )
     );
     assert.match(sidebarCrmAdmin, /CRM Audit Logs/);
+  });
+
+  it('AppRoutes resolves /crm/quotations, /crm/quotations/new, and /crm/catalogue/price-lists without old Proforma Invoices or Commercial Workspace', () => {
+    const { AppRoutes } = AppMod;
+    const authVal = createAuthValue({
+      roles: ['CRM_ADMIN'],
+      moduleRole: 'CRM_ADMIN',
+      permissions: ['*'],
+    });
+
+    const qListHtml = renderToStaticMarkup(
+      React.createElement(
+        AuthContext.Provider,
+        { value: authVal },
+        React.createElement(MemoryRouter, { initialEntries: ['/crm/quotations'] }, React.createElement(AppRoutes))
+      )
+    );
+    assert.match(qListHtml, /Independent quotation records linked to Opportunities/);
+    assert.match(qListHtml, /href="\/crm\/quotations"/);
+    assert.match(qListHtml, /href="\/crm\/catalogue\/price-lists"/);
+
+    const qNewHtml = renderToStaticMarkup(
+      React.createElement(
+        AuthContext.Provider,
+        { value: authVal },
+        React.createElement(MemoryRouter, { initialEntries: ['/crm/quotations/new'] }, React.createElement(AppRoutes))
+      )
+    );
+    assert.match(qNewHtml, /New Quotation/);
+
+    const plHtml = renderToStaticMarkup(
+      React.createElement(
+        AuthContext.Provider,
+        { value: authVal },
+        React.createElement(MemoryRouter, { initialEntries: ['/crm/catalogue/price-lists'] }, React.createElement(AppRoutes))
+      )
+    );
+    assert.match(plHtml, /Manage CRM Price Lists/);
   });
 });

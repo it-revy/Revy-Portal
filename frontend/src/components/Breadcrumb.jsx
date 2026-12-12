@@ -74,6 +74,15 @@ const Breadcrumb = () => {
         } else {
           crumbs.push({ label: "Sales Funnel", isCurrent: true });
         }
+      } else if (second === 'quotations') {
+        if (segments.length > 2) {
+          crumbs.push({ label: "Quotations", to: "/crm/quotations" });
+          crumbs.push({ label: segments[2] === 'new' ? "New Quotation" : "Quotation Details", isCurrent: true });
+        } else {
+          crumbs.push({ label: "Quotations", isCurrent: true });
+        }
+      } else if (second === 'catalogue' && segments[2] === 'price-lists') {
+        crumbs.push({ label: "Price Lists", isCurrent: true });
       } else if (second === 'user-hub' || second === 'users') {
         crumbs.push({ label: "CRM User Hub", isCurrent: true });
       } else {

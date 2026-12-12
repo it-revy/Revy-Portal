@@ -150,6 +150,7 @@ export default function MastersPage() {
         code: item?.code || '',
         name: item?.name || '',
         symbol: item?.symbol || '',
+        exchangeRate: item?.exchangeRate ?? 1.0,
         isDefault: item?.isDefault || false
       });
     } else if (activeTab === 'tax_configs') {
@@ -238,6 +239,7 @@ export default function MastersPage() {
           await catalogueService.updateCurrency(editingItem.id, {
             name: formData.name.trim(),
             symbol: formData.symbol.trim() || null,
+            exchangeRate: Number(formData.exchangeRate || 1),
             isDefault: Boolean(formData.isDefault)
           });
         } else {
@@ -245,6 +247,7 @@ export default function MastersPage() {
             code: formData.code.trim().toUpperCase(),
             name: formData.name.trim(),
             symbol: formData.symbol.trim() || null,
+            exchangeRate: Number(formData.exchangeRate || 1),
             isDefault: Boolean(formData.isDefault)
           });
         }
@@ -471,6 +474,7 @@ export default function MastersPage() {
                   {activeTab === 'reporting_units' && <th style={{ padding: '10px 12px' }}>Symbol</th>}
                   {activeTab === 'testing_methods' && <th style={{ padding: '10px 12px' }}>Standard / Agency</th>}
                   {activeTab === 'currencies' && <th style={{ padding: '10px 12px' }}>Symbol</th>}
+                  {activeTab === 'currencies' && <th style={{ padding: '10px 12px', textAlign: 'right' }}>Exchange Rate</th>}
                   {activeTab === 'tax_configs' && <th style={{ padding: '10px 12px' }}>Tax Rates (Breakdown)</th>}
                   {activeTab === 'currencies' || activeTab === 'tax_configs' ? <th style={{ padding: '10px 12px', textAlign: 'center' }}>Default</th> : null}
                   <th style={{ padding: '10px 12px' }}>Description</th>
@@ -501,9 +505,14 @@ export default function MastersPage() {
                     )}
 
                     {activeTab === 'currencies' && (
-                      <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--accent-primary)' }}>
-                        {item.symbol || '—'}
-                      </td>
+                      <>
+                        <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--accent-primary)' }}>
+                          {item.symbol || '—'}
+                        </td>
+                        <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          {Number(item.exchangeRate ?? 1).toFixed(4)}
+                        </td>
+                      </>
                     )}
 
                     {activeTab === 'tax_configs' && (
@@ -667,6 +676,17 @@ export default function MastersPage() {
                   value={formData.symbol || ''}
                   onChange={e => setFormData(prev => ({ ...prev, symbol: e.target.value }))}
                   placeholder="₹"
+                />
+              </FormField>
+              <FormField label="Exchange Rate (to INR)" hint="1 unit = X INR (must be > 0)">
+                <input
+                  type="number"
+                  min="0.0001"
+                  step="0.0001"
+                  className="crm-input"
+                  value={formData.exchangeRate ?? 1.0}
+                  onChange={e => setFormData(prev => ({ ...prev, exchangeRate: e.target.value }))}
+                  required
                 />
               </FormField>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem' }}>

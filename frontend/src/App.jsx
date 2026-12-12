@@ -32,14 +32,14 @@ import PackageFormPage from './pages/crm/catalogue/PackageFormPage';
 import CategoriesPage from './pages/crm/catalogue/CategoriesPage';
 import MastersPage from './pages/crm/catalogue/MastersPage';
 
-// CRM Collateral & Proforma Invoicing Pages
-import CommercialWorkspacePage from './pages/crm/commercial/CommercialWorkspacePage';
-import QuotationFormPage from './pages/crm/commercial/QuotationFormPage';
-import InvoiceDetailPage from './pages/crm/collateral/InvoiceDetailPage';
+// CRM Quotation Management & Price Lists
+import QuotationsListPage from './pages/crm/quotations/QuotationsListPage';
+import QuotationDetailPage from './pages/crm/quotations/QuotationDetailPage';
+import PriceListsPage from './pages/crm/catalogue/PriceListsPage';
 import CompanyInvoiceConfigPage from './pages/crm/settings/CompanyInvoiceConfigPage';
 import CrmAuditLogsPage from './pages/crm/CrmAuditLogsPage';
 
-function AppRoutes() {
+export function AppRoutes() {
   const { user, hasPermission, hasRole, hasModuleAccess, loading } = useAuth();
 
   if (loading) {
@@ -232,28 +232,28 @@ function AppRoutes() {
         }
       />
 
-      {/* CRM Commercial Workspace, Quotations, Proforma Invoicing & Audit Routes */}
+      {/* CRM Quotation Management & Audit Routes */}
       <Route
-        path="/crm/commercial"
+        path="/crm/quotations"
         element={
           <CrmLayout>
-            <CommercialWorkspacePage />
+            <QuotationsListPage />
           </CrmLayout>
         }
       />
       <Route
-        path="/crm/opportunities/:oppId/quotations"
+        path="/crm/quotations/new"
         element={
           <CrmLayout>
-            <QuotationFormPage />
+            <QuotationDetailPage />
           </CrmLayout>
         }
       />
       <Route
-        path="/crm/quotations/:quotationId"
+        path="/crm/quotations/:id"
         element={
           <CrmLayout>
-            <QuotationFormPage />
+            <QuotationDetailPage />
           </CrmLayout>
         }
       />
@@ -262,38 +262,6 @@ function AppRoutes() {
         element={
           <CrmLayout>
             <CrmAuditLogsPage />
-          </CrmLayout>
-        }
-      />
-      <Route
-        path="/crm/collateral"
-        element={
-          <CrmLayout>
-            <CommercialWorkspacePage defaultTab="quotations" />
-          </CrmLayout>
-        }
-      />
-      <Route
-        path="/crm/collateral/quotations"
-        element={
-          <CrmLayout>
-            <CommercialWorkspacePage defaultTab="quotations" />
-          </CrmLayout>
-        }
-      />
-      <Route
-        path="/crm/collateral/invoices"
-        element={
-          <CrmLayout>
-            <CommercialWorkspacePage defaultTab="invoices" />
-          </CrmLayout>
-        }
-      />
-      <Route
-        path="/crm/proforma-invoices/:id"
-        element={
-          <CrmLayout>
-            <InvoiceDetailPage />
           </CrmLayout>
         }
       />
@@ -380,6 +348,14 @@ function AppRoutes() {
         element={
           <CrmLayout>
             <PackageDetailPage />
+          </CrmLayout>
+        }
+      />
+      <Route
+        path="/crm/catalogue/price-lists"
+        element={
+          <CrmLayout>
+            <PriceListsPage />
           </CrmLayout>
         }
       />

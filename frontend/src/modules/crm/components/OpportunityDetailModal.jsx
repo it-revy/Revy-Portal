@@ -30,7 +30,7 @@ import OpportunityStageModal from './OpportunityStageModal';
 import QuotationCatalogueSelector from '../../../components/crm/QuotationCatalogueSelector';
 
 const STAGES = ['Enquiry', 'Qualify', 'Develop', 'Propose/Offer', 'Negotiate', 'Close'];
-const BUSINESS_AREAS = ['Biogas', 'Wastewater Treatment (WWT)', 'R&D Lab', 'Other'];
+const BUSINESS_AREAS = ['Biogas', 'WWT'];
 const APPROVED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
 
 export default function OpportunityDetailModal({

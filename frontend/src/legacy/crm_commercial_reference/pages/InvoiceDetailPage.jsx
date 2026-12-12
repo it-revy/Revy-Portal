@@ -79,7 +79,7 @@ export default function InvoiceDetailPage({ initialPi = null }) {
           <AlertCircle size={18} />
           <span>{error || 'Proforma Invoice not found.'}</span>
         </div>
-        <Link to="/crm/commercial?tab=invoices" style={{ color: '#38bdf8', textDecoration: 'none' }}>
+        <Link to="/crm/proforma-invoices" style={{ color: '#38bdf8', textDecoration: 'none' }}>
           Back to Proforma Invoices
         </Link>
       </div>
@@ -141,9 +141,9 @@ export default function InvoiceDetailPage({ initialPi = null }) {
     <div style={{ padding: '1.5rem', maxWidth: '1200px', margin: '0 auto' }}>
       {/* Top Navigation Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', fontSize: '0.85rem', color: '#94a3b8' }}>
-        <Link to="/crm/commercial?tab=invoices" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+        <Link to="/crm/proforma-invoices" style={{ color: '#38bdf8', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
           <ArrowLeft size={14} />
-          Commercial Workspace
+          Proforma Invoices
         </Link>
         <ChevronRight size={14} />
         <span style={{ color: '#f8fafc' }}>{pi.piNumber}</span>

@@ -4,13 +4,14 @@ import fs from 'node:fs';
 
 describe('CRM Collateral, Quotation & Proforma Invoice Workflow Tests', () => {
 
-  it('Verifies CrmSidebar renders Commercial Workspace navigation with Quotations and Proforma Invoices links', () => {
+  it('Verifies CrmSidebar renders Quotations and Price Lists links without Commercial Workspace or Proforma Invoices', () => {
     const sidebar = fs.readFileSync('frontend/src/components/CrmSidebar.jsx', 'utf8');
-    assert.match(sidebar, /Commercial Workspace/, 'Sidebar must contain Commercial Workspace navigation section header');
-    assert.match(sidebar, /to="\/crm\/commercial\?tab=quotations"/, 'Sidebar must link to /crm/commercial?tab=quotations');
-    assert.match(sidebar, /to="\/crm\/commercial\?tab=invoices"/, 'Sidebar must link to /crm/commercial?tab=invoices');
+    assert.doesNotMatch(sidebar, /Commercial Workspace/, 'Sidebar must not contain Commercial Workspace navigation section header');
+    assert.doesNotMatch(sidebar, /to="\/crm\/proforma-invoices"/, 'Sidebar must not link to retired /crm/proforma-invoices');
+    assert.match(sidebar, /to="\/crm\/quotations"/, 'Sidebar must link to /crm/quotations');
+    assert.match(sidebar, /to="\/crm\/catalogue\/price-lists"/, 'Sidebar must link to /crm/catalogue/price-lists');
     assert.match(sidebar, /<span>Quotations<\/span>/, 'Sidebar must display Quotations text');
-    assert.match(sidebar, /<span>Proforma Invoices<\/span>/, 'Sidebar must display Proforma Invoices text');
+    assert.match(sidebar, /<span>Price Lists<\/span>/, 'Sidebar must display Price Lists text');
   });
 
   it('Verifies CrmSidebar renders Company & Invoice Configuration link under CRM Administration', () => {
@@ -19,12 +20,14 @@ describe('CRM Collateral, Quotation & Proforma Invoice Workflow Tests', () => {
     assert.match(sidebar, /<span>Company & Invoice<\/span>/, 'Sidebar must show Company & Invoice text');
   });
 
-  it('Verifies App.jsx registers all Collateral and Invoice routes', () => {
+  it('Verifies App.jsx registers Quotation Management and Price List routes and retires obsolete commercial/PI routes', () => {
     const appRoutes = fs.readFileSync('frontend/src/App.jsx', 'utf8');
-    assert.match(appRoutes, /path="\/crm\/collateral"/, 'App.jsx must route /crm/collateral');
-    assert.match(appRoutes, /path="\/crm\/collateral\/quotations"/, 'App.jsx must route /crm/collateral/quotations');
-    assert.match(appRoutes, /path="\/crm\/collateral\/invoices"/, 'App.jsx must route /crm/collateral/invoices');
-    assert.match(appRoutes, /path="\/crm\/proforma-invoices\/:id"/, 'App.jsx must route /crm/proforma-invoices/:id');
+    assert.match(appRoutes, /path="\/crm\/quotations"/, 'App.jsx must route /crm/quotations');
+    assert.match(appRoutes, /path="\/crm\/quotations\/new"/, 'App.jsx must route /crm/quotations/new');
+    assert.match(appRoutes, /path="\/crm\/quotations\/:id"/, 'App.jsx must route /crm/quotations/:id');
+    assert.match(appRoutes, /path="\/crm\/catalogue\/price-lists"/, 'App.jsx must route /crm/catalogue/price-lists');
+    assert.doesNotMatch(appRoutes, /path="\/crm\/commercial"/, 'App.jsx must retire /crm/commercial');
+    assert.doesNotMatch(appRoutes, /path="\/crm\/proforma-invoices/, 'App.jsx must retire /crm/proforma-invoices');
     assert.match(appRoutes, /path="\/crm\/settings\/company-invoice"/, 'App.jsx must route /crm/settings/company-invoice');
   });
 
@@ -40,42 +43,39 @@ describe('CRM Collateral, Quotation & Proforma Invoice Workflow Tests', () => {
     assert.match(invoiceService, /updateCompanySettings:/, 'invoiceService must have updateCompanySettings');
   });
 
-  it('Verifies QuotationFormPage supports Phase 2 draft saving, activation discounts, and deactivation', () => {
-    const formPage = fs.readFileSync('frontend/src/pages/crm/commercial/QuotationFormPage.jsx', 'utf8');
-    assert.match(formPage, /activateQuotation/, 'QuotationFormPage must support quotation activation');
-    assert.match(formPage, /deactivateQuotation/, 'QuotationFormPage must support quotation deactivation');
-    assert.match(formPage, /itemDiscounts/, 'QuotationFormPage must support optional activation itemDiscounts');
+  it('Verifies preserved legacy QuotationFormPage in legacy/crm_commercial_reference', () => {
+    const formPage = fs.readFileSync('frontend/src/legacy/crm_commercial_reference/pages/QuotationFormPage.jsx', 'utf8');
+    assert.match(formPage, /activateQuotation/, 'Legacy QuotationFormPage must be preserved');
   });
 
-  it('Verifies InvoicePreparationModal implements live preview tab and permanent creation', () => {
-    const modal = fs.readFileSync('frontend/src/components/crm/InvoicePreparationModal.jsx', 'utf8');
-    assert.match(modal, /previewProformaInvoice/, 'Modal must call previewProformaInvoice');
-    assert.match(modal, /createProformaInvoice/, 'Modal must call createProformaInvoice');
-    assert.match(modal, /openPreviewInNewTab/, 'Modal must open preview in new browser tab');
-    assert.match(modal, /taxType/, 'Modal must support tax types (INTRA_STATE, INTER_STATE, EXEMPT)');
+  it('Verifies preserved legacy InvoicePreparationModal in legacy/crm_commercial_reference', () => {
+    const modal = fs.readFileSync('frontend/src/legacy/crm_commercial_reference/components/InvoicePreparationModal.jsx', 'utf8');
+    assert.match(modal, /previewProformaInvoice/, 'Legacy InvoicePreparationModal must be preserved');
   });
 
-  it('Verifies CollateralPage filters only opportunities with quotation or PI', () => {
-    const page = fs.readFileSync('frontend/src/pages/crm/collateral/CollateralPage.jsx', 'utf8');
-    assert.match(page, /getCollateral/, 'CollateralPage must fetch using getCollateral');
-    assert.match(page, /activeTab === 'quotations'/, 'CollateralPage must support Quotations view');
-    assert.match(page, /activeTab === 'invoices'/, 'CollateralPage must support Invoices view');
-    assert.match(page, /handleOpenQuotation/, 'CollateralPage must allow opening Quotation manager');
-    assert.match(page, /handleCreateInvoiceFromRow/, 'CollateralPage must allow approving and creating PI');
+  it('Verifies preserved legacy CollateralPage in legacy/crm_commercial_reference', () => {
+    const page = fs.readFileSync('frontend/src/legacy/crm_commercial_reference/pages/CollateralPage.jsx', 'utf8');
+    assert.match(page, /getCollateral/, 'Legacy CollateralPage must be preserved');
   });
 
-  it('Verifies InvoiceDetailPage supports immutable snapshots, revisions switcher, and authenticated print', () => {
-    const page = fs.readFileSync('frontend/src/pages/crm/collateral/InvoiceDetailPage.jsx', 'utf8');
-    assert.match(page, /Historical Revisions Switcher|selectedRevisionNumber/, 'DetailPage must support revision selection');
-    assert.match(page, /customerSnapshot/, 'DetailPage must render customerSnapshot');
-    assert.match(page, /financialSnapshot/, 'DetailPage must render financialSnapshot');
-    assert.match(page, /getProformaInvoiceHtml/, 'DetailPage must fetch authenticated print HTML');
+  it('Verifies preserved legacy InvoiceDetailPage in legacy/crm_commercial_reference', () => {
+    const page = fs.readFileSync('frontend/src/legacy/crm_commercial_reference/pages/InvoiceDetailPage.jsx', 'utf8');
+    assert.match(page, /getProformaInvoiceHtml/, 'Legacy InvoiceDetailPage must be preserved');
   });
 
   it('Verifies CrmOpportunityEditPage excludes retired Phase 5A quotation/invoice modals', () => {
     const page = fs.readFileSync('frontend/src/pages/CrmOpportunityEditPage.jsx', 'utf8');
     assert.doesNotMatch(page, /QuotationManagerModal/, 'Edit page must not import retired QuotationManagerModal');
     assert.doesNotMatch(page, /InvoicePreparationModal/, 'Edit page must not import retired InvoicePreparationModal');
+    assert.match(page, /updateOpportunity/, 'Original CrmOpportunityEditPage must remain editable');
+  });
+
+  it('Verifies Phase 1 Quotation Management and Price List pages exist and legacy files are archived', () => {
+    assert.equal(fs.existsSync('frontend/src/pages/crm/commercial/CommercialWorkspacePage.jsx'), false);
+    assert.equal(fs.existsSync('frontend/src/pages/crm/quotations/QuotationsListPage.jsx'), true);
+    assert.equal(fs.existsSync('frontend/src/pages/crm/quotations/QuotationDetailPage.jsx'), true);
+    assert.equal(fs.existsSync('frontend/src/pages/crm/catalogue/PriceListsPage.jsx'), true);
+    assert.equal(fs.existsSync('backend/app/templates/proforma_invoice.html'), true);
   });
 
 });

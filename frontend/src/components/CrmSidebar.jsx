@@ -18,8 +18,8 @@ import {
   Package as PackageIcon,
   FolderTree,
   Sliders,
-  Receipt,
-  FileCheck
+  FileCheck,
+  Tags
 } from 'lucide-react';
 
 const CrmSidebar = ({
@@ -57,14 +57,8 @@ const CrmSidebar = ({
   const isOpportunitiesActive = location.pathname.startsWith('/crm/opportunities') && !location.pathname.endsWith('/quotations');
   const isAccountsActive = location.pathname.startsWith('/crm/accounts');
   const isContactsActive = location.pathname.startsWith('/crm/contacts');
-  const isQuotationsActive =
-    location.pathname.startsWith('/crm/collateral/quotations') ||
-    location.pathname.startsWith('/crm/quotations') ||
-    (location.pathname === '/crm/commercial' && !location.search.includes('tab=invoices'));
-  const isInvoicesActive =
-    location.pathname.startsWith('/crm/collateral/invoices') ||
-    location.pathname.startsWith('/crm/proforma-invoices') ||
-    (location.pathname === '/crm/commercial' && location.search.includes('tab=invoices'));
+  const isQuotationsActive = location.pathname.startsWith('/crm/quotations');
+  const isPriceListsActive = location.pathname.startsWith('/crm/catalogue/price-lists');
   const isAuditLogsActive = location.pathname.startsWith('/crm/audit-logs');
   const isCompanySettingsActive = location.pathname.startsWith('/crm/settings/company-invoice');
   const isUserHubActive = location.pathname === '/crm/user-hub' || location.pathname === '/crm/users';
@@ -220,38 +214,15 @@ const CrmSidebar = ({
           {(!isCollapsed || isMobileOpen) && <span>Contacts</span>}
         </NavLink>
 
-        {/* Commercial Workspace Navigation Section */}
-        {(!isCollapsed || isMobileOpen) && (
-          <div style={{
-            fontSize: '0.68rem',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-            color: '#64748b',
-            padding: '0.9rem 0.5rem 0.2rem',
-            fontWeight: 700
-          }}>
-            Commercial Workspace
-          </div>
-        )}
-
+        {/* 6. Quotations */}
         <NavLink
-          to="/crm/commercial?tab=quotations"
+          to="/crm/quotations"
           onClick={handleLinkClick}
           className={`nav-item ${isQuotationsActive ? 'active' : ''}`}
-          title="Commercial Quotations"
+          title="Quotations"
         >
           <FileCheck size={18} />
           {(!isCollapsed || isMobileOpen) && <span>Quotations</span>}
-        </NavLink>
-
-        <NavLink
-          to="/crm/commercial?tab=invoices"
-          onClick={handleLinkClick}
-          className={`nav-item ${isInvoicesActive ? 'active' : ''}`}
-          title="Proforma Invoices"
-        >
-          <Receipt size={18} />
-          {(!isCollapsed || isMobileOpen) && <span>Proforma Invoices</span>}
         </NavLink>
 
         {/* Product & Service Management Section */}
@@ -290,7 +261,18 @@ const CrmSidebar = ({
           {(!isCollapsed || isMobileOpen) && <span>Packages</span>}
         </NavLink>
 
-        {/* 8. Categories (Admin) */}
+        {/* 8. Price Lists */}
+        <NavLink
+          to="/crm/catalogue/price-lists"
+          onClick={handleLinkClick}
+          className={`nav-item ${isPriceListsActive ? 'active' : ''}`}
+          title="Price Lists"
+        >
+          <Tags size={18} />
+          {(!isCollapsed || isMobileOpen) && <span>Price Lists</span>}
+        </NavLink>
+
+        {/* 9. Categories (Admin) */}
         {canManageCatalogue && (
           <NavLink
             to="/crm/catalogue/categories"

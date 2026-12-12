@@ -19,20 +19,18 @@ import {
   Phone,
   Globe,
   MapPin,
-  FileDown,
   ArrowLeft,
-  Copy,
-  Receipt,
   MessageSquare,
-  FileSpreadsheet
+  List,
+  Trash2,
+  Search
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import crmService from '../services/crmService';
-import invoiceService from '../services/invoiceService';
+import catalogueService from '../services/catalogueService';
 import { PageHeader, Button } from '../components/ui';
 
-const BUSINESS_AREAS = ['Biogas', 'Wastewater Treatment (WWT)', 'R&D Lab', 'Other'];
-const APPROVED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
+const BUSINESS_AREAS = ['Biogas', 'WWT'];
 
 export default function CrmOpportunityDetailPage() {
   const { id } = useParams();
@@ -53,19 +51,48 @@ export default function CrmOpportunityDetailPage() {
   const [savingOverview, setSavingOverview] = useState(false);
   const [editFormData, setEditFormData] = useState({
     name: '',
+    currencyId: '',
     currency: 'INR',
     estimatedValue: '',
     expectedCloseDate: '',
-    businessArea: '',
+    actualCloseDate: '',
+    businessArea: 'Biogas',
     description: '',
     subStatus: '',
     requirementTypes: []
   });
 
-  // Quotations and Invoicing State
-  const [activeQuotation, setActiveQuotation] = useState(null);
-  const [proformaInvoices, setProformaInvoices] = useState([]);
-  const [copyingText, setCopyingText] = useState(false);
+  // Currency Master lookup state
+  const [currencies, setCurrencies] = useState([]);
+  const [currencySearch, setCurrencySearch] = useState('');
+
+  // Contact Management state (Primary Contact + Optional Additional Contacts)
+  const [isEditingContacts, setIsEditingContacts] = useState(false);
+  const [allContacts, setAllContacts] = useState([]);
+  const [contactSearch, setContactSearch] = useState('');
+  const [selectedPrimaryContactId, setSelectedPrimaryContactId] = useState('');
+  const [selectedAdditionalContactIds, setSelectedAdditionalContactIds] = useState([]);
+  const [pendingAdditionalContactId, setPendingAdditionalContactId] = useState('');
+  const [savingContacts, setSavingContacts] = useState(false);
+
+  // Active Tab: 'details' | 'items'
+  const [activeTab, setActiveTab] = useState('details');
+
+  // Independent Opportunity Items State (strictly separate from Quotation Items)
+  const [opportunityItems, setOpportunityItems] = useState([]);
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [itemsError, setItemsError] = useState(null);
+  const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
+  const [serviceOptions, setServiceOptions] = useState([]);
+  const [loadingServices, setLoadingServices] = useState(false);
+  const [serviceSearch, setServiceSearch] = useState('');
+  const [addItemForm, setAddItemForm] = useState({
+    serviceId: '',
+    quantity: '1',
+    description: ''
+  });
+  const [addItemError, setAddItemError] = useState(null);
+  const [submittingItem, setSubmittingItem] = useState(false);
 
   // Interaction History State
   const [communications, setCommunications] = useState([]);
@@ -82,7 +109,6 @@ export default function CrmOpportunityDetailPage() {
   });
 
   const canEdit = hasPermission('crm.opportunity.edit') || hasPermission('crm.lead.edit');
-  const canWriteQuotation = hasPermission('crm.quotation.write') || hasPermission('*');
 
   // Format calendar date
   const formatDateOnly = (dateStr) => {
@@ -131,16 +157,22 @@ export default function CrmOpportunityDetailPage() {
       const opp = res.data?.opportunity || res.data;
       if (opp) {
         setOpportunity(opp);
+        const rawBa = (opp.businessArea || 'Biogas').trim();
+        const normalizedBa = rawBa === 'Biogas' ? 'Biogas' : (rawBa.toLowerCase().includes('wwt') || rawBa.toLowerCase().includes('waste') ? 'WWT' : rawBa);
         setEditFormData({
           name: opp.name || '',
+          currencyId: opp.currencyId || '',
           currency: opp.currency || 'INR',
           estimatedValue: opp.estimatedValue != null ? String(opp.estimatedValue) : '',
           expectedCloseDate: opp.expectedCloseDate ? opp.expectedCloseDate.slice(0, 10) : '',
-          businessArea: opp.businessArea || 'Biogas',
+          actualCloseDate: opp.actualCloseDate ? opp.actualCloseDate.slice(0, 10) : '',
+          businessArea: normalizedBa,
           description: opp.description || opp.requirementSummary || '',
           subStatus: opp.subStatus || '',
           requirementTypes: opp.requirementTypes || []
         });
+        setSelectedPrimaryContactId(opp.contactId || '');
+        setSelectedAdditionalContactIds(opp.additionalContactIds || []);
       }
     } catch (err) {
       console.error('Failed to load opportunity:', err);
@@ -150,25 +182,38 @@ export default function CrmOpportunityDetailPage() {
     }
   }, [id]);
 
-  // Fetch Current Quotation and Proforma Invoices
-  const fetchQuotationAndInvoices = useCallback(async () => {
+  // Fetch Independent Opportunity Items
+  const fetchOpportunityItems = useCallback(async () => {
     if (!id) return;
+    setLoadingItems(true);
+    setItemsError(null);
     try {
-      // 1. Current Quotation
-      const quoteRes = await invoiceService.getCurrentQuotation(id);
-      if (quoteRes.data?.success) {
-        setActiveQuotation(quoteRes.data.quotation || null);
-      }
-
-      // 2. Proforma Invoices
-      const piRes = await invoiceService.getOpportunityProformaInvoices(id);
-      if (piRes.data?.success) {
-        setProformaInvoices(piRes.data.proformaInvoices || []);
-      }
+      const res = await crmService.getOpportunityItems(id);
+      setOpportunityItems(res.data?.items || []);
     } catch (err) {
-      console.warn('Failed to load quotation/PI data:', err);
+      console.error('Failed to load opportunity items:', err);
+      setItemsError(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to load opportunity items.');
+      setOpportunityItems([]);
+    } finally {
+      setLoadingItems(false);
     }
   }, [id]);
+
+  // Fetch active Service Master options for Add Item modal
+  const fetchActiveServices = useCallback(async () => {
+    setLoadingServices(true);
+    try {
+      const res = await catalogueService.getServices({ isActive: true, pageSize: 500 });
+      const raw = res.data?.services || res.data?.items || (Array.isArray(res.data) ? res.data : []);
+      const activeOnly = raw.filter((s) => s && s.isActive !== false && s.is_active !== false && !s.isDeleted && !s.is_deleted);
+      setServiceOptions(activeOnly);
+    } catch (err) {
+      console.error('Failed to load Service Master:', err);
+      setServiceOptions([]);
+    } finally {
+      setLoadingServices(false);
+    }
+  }, []);
 
   // Fetch Communications (both Opportunity and linked Lead history)
   const fetchCommunications = useCallback(async () => {
@@ -207,6 +252,28 @@ export default function CrmOpportunityDetailPage() {
     fetchOpportunityDetails();
   }, [fetchOpportunityDetails]);
 
+  // Load Currency Master and Contacts Master for lookups
+  useEffect(() => {
+    async function loadMasters() {
+      try {
+        const [currRes, contRes] = await Promise.allSettled([
+          catalogueService.getCurrencies({ includeInactive: false }),
+          crmService.getContacts({ limit: 500 })
+        ]);
+        if (currRes.status === 'fulfilled') {
+          const list = currRes.value.data?.currencies || (Array.isArray(currRes.value.data) ? currRes.value.data : []);
+          setCurrencies(list);
+        }
+        if (contRes.status === 'fulfilled' && contRes.value.data?.success) {
+          setAllContacts(contRes.value.data.contacts || []);
+        }
+      } catch (err) {
+        console.warn('Failed to load Currency or Contacts master:', err);
+      }
+    }
+    loadMasters();
+  }, []);
+
   // Stage History state & fetcher
   const [stageHistory, setStageHistory] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -228,11 +295,11 @@ export default function CrmOpportunityDetailPage() {
 
   useEffect(() => {
     if (opportunity?.id) {
-      fetchQuotationAndInvoices();
+      fetchOpportunityItems();
       fetchCommunications();
       fetchStageHistory();
     }
-  }, [opportunity?.id, fetchQuotationAndInvoices, fetchCommunications, fetchStageHistory]);
+  }, [opportunity?.id, fetchOpportunityItems, fetchCommunications, fetchStageHistory]);
 
   // Automated Stage Transition Business Handlers
   const handleConfirmOrder = async () => {
@@ -298,17 +365,54 @@ export default function CrmOpportunityDetailPage() {
     }
   };
 
+  // Handle Cancel Overview Edit
+  const handleCancelOverview = () => {
+    if (opportunity) {
+      const rawBa = (opportunity.businessArea || 'Biogas').trim();
+      const normalizedBa = rawBa === 'Biogas' ? 'Biogas' : (rawBa.toLowerCase().includes('wwt') || rawBa.toLowerCase().includes('waste') ? 'WWT' : rawBa);
+      setEditFormData({
+        name: opportunity.name || '',
+        currencyId: opportunity.currencyId || '',
+        currency: opportunity.currency || 'INR',
+        estimatedValue: opportunity.estimatedValue != null ? String(opportunity.estimatedValue) : '',
+        expectedCloseDate: opportunity.expectedCloseDate ? opportunity.expectedCloseDate.slice(0, 10) : '',
+        actualCloseDate: opportunity.actualCloseDate ? opportunity.actualCloseDate.slice(0, 10) : '',
+        businessArea: normalizedBa,
+        description: opportunity.description || opportunity.requirementSummary || '',
+        subStatus: opportunity.subStatus || '',
+        requirementTypes: opportunity.requirementTypes || []
+      });
+    }
+    setCurrencySearch('');
+    setIsEditing(false);
+  };
+
   // Handle Save Overview
   const handleSaveOverview = async (e) => {
     e.preventDefault();
+    if (savingOverview) return;
+    if (!editFormData.name.trim()) {
+      setError('Opportunity Title is required.');
+      return;
+    }
+    if (!BUSINESS_AREAS.includes(editFormData.businessArea)) {
+      setError('Business Area must be either Biogas or WWT.');
+      return;
+    }
+    if (editFormData.estimatedValue !== '' && Number(editFormData.estimatedValue) < 0) {
+      setError('Estimated Deal Value cannot be negative.');
+      return;
+    }
     setSavingOverview(true);
     setError(null);
     try {
       await crmService.updateOpportunity(id, {
         name: editFormData.name.trim(),
+        currencyId: editFormData.currencyId || null,
         currency: editFormData.currency,
-        estimatedValue: editFormData.estimatedValue ? Number(editFormData.estimatedValue) : null,
+        estimatedValue: editFormData.estimatedValue !== '' ? Number(editFormData.estimatedValue) : null,
         expectedCloseDate: editFormData.expectedCloseDate || null,
+        actualCloseDate: editFormData.actualCloseDate || null,
         businessArea: editFormData.businessArea,
         description: editFormData.description.trim(),
         subStatus: editFormData.subStatus ? editFormData.subStatus.trim() : null
@@ -316,11 +420,33 @@ export default function CrmOpportunityDetailPage() {
       setIsEditing(false);
       setSuccessMsg('Opportunity overview updated successfully.');
       setTimeout(() => setSuccessMsg(null), 4000);
-      fetchOpportunityDetails();
+      await fetchOpportunityDetails();
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update opportunity overview.');
+      setError(err.response?.data?.message || err.response?.data?.detail || 'Failed to update opportunity overview.');
     } finally {
       setSavingOverview(false);
+    }
+  };
+
+  // Handle Save Contacts (Primary + Optional Additional Contacts)
+  const handleSaveContacts = async () => {
+    if (savingContacts) return;
+    setSavingContacts(true);
+    setError(null);
+    try {
+      const cleanedAdditional = selectedAdditionalContactIds.filter((cid) => cid && cid !== selectedPrimaryContactId);
+      await crmService.updateOpportunity(id, {
+        contactId: selectedPrimaryContactId || null,
+        additionalContactIds: cleanedAdditional
+      });
+      setIsEditingContacts(false);
+      setSuccessMsg('Opportunity contacts updated successfully.');
+      setTimeout(() => setSuccessMsg(null), 4000);
+      await fetchOpportunityDetails();
+    } catch (err) {
+      setError(err.response?.data?.message || err.response?.data?.detail || 'Failed to update opportunity contacts.');
+    } finally {
+      setSavingContacts(false);
     }
   };
 
@@ -360,24 +486,68 @@ export default function CrmOpportunityDetailPage() {
     }
   };
 
-  // Handle Copy Quotation Text
-  const handleCopyQuotationText = async () => {
-    if (!activeQuotation?.id) return;
-    setCopyingText(true);
+  // Open Add Item Modal
+  const handleOpenAddItemModal = () => {
+    setAddItemError(null);
+    setServiceSearch('');
+    setAddItemForm({ serviceId: '', quantity: '1', description: '' });
+    setIsAddItemModalOpen(true);
+    if (serviceOptions.length === 0) {
+      fetchActiveServices();
+    }
+  };
+
+  // Submit New Opportunity Item
+  const handleAddOpportunityItem = async (e) => {
+    e.preventDefault();
+    if (submittingItem) return;
+
+    if (!addItemForm.serviceId) {
+      setAddItemError('Please select a service from the Service Master.');
+      return;
+    }
+    const rawQty = String(addItemForm.quantity ?? '').trim();
+    if (!/^\d+$/.test(rawQty) || Number(rawQty) < 1) {
+      setAddItemError('Quantity must be a whole number greater than zero.');
+      return;
+    }
+    const qtyNum = parseInt(rawQty, 10);
+    if (addItemForm.description && addItemForm.description.length > 2000) {
+      setAddItemError('Description must not exceed 2000 characters.');
+      return;
+    }
+
+    setSubmittingItem(true);
+    setAddItemError(null);
     try {
-      const res = await invoiceService.getQuotationEmailText(activeQuotation.id);
-      const text = res.data?.emailText || '';
-      if (text) {
-        await navigator.clipboard.writeText(text);
-        setSuccessMsg('Quotation text copied to clipboard! Ready to paste into Email or WhatsApp.');
-        setTimeout(() => setSuccessMsg(null), 4000);
-      } else {
-        alert('No formatted quotation text returned.');
-      }
+      await crmService.addOpportunityItem(id, {
+        service_id: addItemForm.serviceId,
+        quantity: qtyNum,
+        description: addItemForm.description.trim() || null
+      });
+      setIsAddItemModalOpen(false);
+      setAddItemForm({ serviceId: '', quantity: '1', description: '' });
+      setSuccessMsg('Opportunity item added successfully.');
+      setTimeout(() => setSuccessMsg(null), 4000);
+      await fetchOpportunityItems();
     } catch (err) {
-      alert('Failed to copy quotation text: ' + (err.response?.data?.message || err.message));
+      const msg = err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to add opportunity item.';
+      setAddItemError(msg);
     } finally {
-      setCopyingText(false);
+      setSubmittingItem(false);
+    }
+  };
+
+  const handleDeleteOpportunityItem = async (itemId) => {
+    if (!window.confirm('Remove this item from the Opportunity?')) return;
+    setItemsError(null);
+    try {
+      await crmService.deleteOpportunityItem(id, itemId);
+      setSuccessMsg('Opportunity item removed successfully.');
+      setTimeout(() => setSuccessMsg(null), 4000);
+      await fetchOpportunityItems();
+    } catch (err) {
+      setItemsError(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to remove item.');
     }
   };
 
@@ -623,9 +793,73 @@ export default function CrmOpportunityDetailPage() {
         }
       />
 
-      {/* Main 2-Column Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.5rem', alignItems: 'start', marginTop: '1rem' }}>
-        {/* Left Column: Details, Quotations & Invoicing, Log Interaction */}
+      {/* Dynamics 365-Style Form Tabs */}
+      <div
+        role="tablist"
+        aria-label="Opportunity Sections"
+        style={{
+          display: 'flex',
+          gap: '0.25rem',
+          borderBottom: '2px solid var(--border-color)',
+          marginTop: '1rem',
+          marginBottom: '1rem',
+        }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'details'}
+          onClick={() => setActiveTab('details')}
+          style={{
+            padding: '0.65rem 1.25rem',
+            border: 'none',
+            borderBottom: activeTab === 'details' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            marginBottom: '-2px',
+            background: 'transparent',
+            color: activeTab === 'details' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+            fontWeight: activeTab === 'details' ? 700 : 500,
+            fontSize: '0.9rem',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+          }}
+        >
+          <Briefcase size={16} />
+          <span>Opportunity Details</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'items'}
+          onClick={() => setActiveTab('items')}
+          style={{
+            padding: '0.65rem 1.25rem',
+            border: 'none',
+            borderBottom: activeTab === 'items' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            marginBottom: '-2px',
+            background: 'transparent',
+            color: activeTab === 'items' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+            fontWeight: activeTab === 'items' ? 700 : 500,
+            fontSize: '0.9rem',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+          }}
+        >
+          <List size={16} />
+          <span>
+            Items ({opportunityItems.length})
+          </span>
+        </button>
+      </div>
+
+      {/* TAB 1: OPPORTUNITY DETAILS */}
+      {activeTab === 'details' && (
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.5rem', alignItems: 'start', marginTop: '0.5rem' }}>
+        {/* Left Column: Details, Log Interaction */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
           {/* B. Opportunity Details & Scope Panel */}
@@ -660,13 +894,14 @@ export default function CrmOpportunityDetailPage() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Business Area</label>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Business Area *</label>
                     <select
                       className="crm-select"
                       value={editFormData.businessArea}
                       onChange={e => setEditFormData({ ...editFormData, businessArea: e.target.value })}
+                      required
                     >
                       {BUSINESS_AREAS.map(a => (
                         <option key={a} value={a}>{a}</option>
@@ -683,19 +918,57 @@ export default function CrmOpportunityDetailPage() {
                       onChange={e => setEditFormData({ ...editFormData, expectedCloseDate: e.target.value })}
                     />
                   </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Actual Close Date</label>
+                    <input
+                      type="date"
+                      className="crm-input"
+                      value={editFormData.actualCloseDate}
+                      onChange={e => setEditFormData({ ...editFormData, actualCloseDate: e.target.value })}
+                    />
+                  </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.8fr', gap: '1rem' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Currency</label>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Currency (Currency Master)</label>
+                    <input
+                      type="text"
+                      className="crm-input"
+                      style={{ marginBottom: '0.4rem' }}
+                      placeholder="Search currency code or name..."
+                      value={currencySearch}
+                      onChange={e => setCurrencySearch(e.target.value)}
+                    />
                     <select
                       className="crm-select"
-                      value={editFormData.currency}
-                      onChange={e => setEditFormData({ ...editFormData, currency: e.target.value })}
+                      value={editFormData.currencyId || editFormData.currency}
+                      onChange={e => {
+                        const val = e.target.value;
+                        const matched = currencies.find(c => c.id === val || c.code === val);
+                        if (matched) {
+                          setEditFormData({ ...editFormData, currencyId: matched.id, currency: matched.code });
+                        } else {
+                          setEditFormData({ ...editFormData, currencyId: '', currency: val });
+                        }
+                      }}
                     >
-                      {APPROVED_CURRENCIES.map(c => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
+                      {currencies.length === 0 ? (
+                        <option value={editFormData.currency || 'INR'}>{editFormData.currency || 'INR'}</option>
+                      ) : (
+                        currencies
+                          .filter(c => {
+                            const q = currencySearch.trim().toLowerCase();
+                            if (!q) return true;
+                            return (c.code || '').toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(q);
+                          })
+                          .map(c => (
+                            <option key={c.id} value={c.id}>
+                              {c.code} — {c.name} ({c.symbol})
+                            </option>
+                          ))
+                      )}
                     </select>
                   </div>
 
@@ -703,6 +976,8 @@ export default function CrmOpportunityDetailPage() {
                     <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Estimated Deal Value</label>
                     <input
                       type="number"
+                      min="0"
+                      step="0.01"
                       className="crm-input"
                       placeholder="0.00"
                       value={editFormData.estimatedValue}
@@ -722,7 +997,7 @@ export default function CrmOpportunityDetailPage() {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-                  <Button type="button" variant="secondary" onClick={() => setIsEditing(false)}>
+                  <Button type="button" variant="secondary" onClick={handleCancelOverview} disabled={savingOverview}>
                     Cancel
                   </Button>
                   <Button type="submit" variant="primary" disabled={savingOverview}>
@@ -749,6 +1024,15 @@ export default function CrmOpportunityDetailPage() {
                     </span>
                     <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
                       {formatDateOnly(opportunity.expectedCloseDate)}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                      Actual Close Date
+                    </span>
+                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                      {formatDateOnly(opportunity.actualCloseDate)}
                     </div>
                   </div>
                 </div>
@@ -858,224 +1142,6 @@ export default function CrmOpportunityDetailPage() {
                 </div>
               </div>
             )}
-          </div>
-
-          {/* F. Quotations & Invoicing Panel */}
-          <div className="glass-panel" style={{ padding: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <FileText size={18} color="var(--accent-primary)" />
-                  <span>Quotations & Commercial Invoicing</span>
-                </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  Manage commercial quotation versions, activation, and read-only Proforma Invoices (PI).
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                {(canWriteQuotation || activeQuotation) && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={activeQuotation ? ExternalLink : Plus}
-                    onClick={() =>
-                      navigate(
-                        activeQuotation?.id
-                          ? `/crm/quotations/${activeQuotation.id}`
-                          : `/crm/opportunities/${opportunity.id}/quotations`
-                      )
-                    }
-                  >
-                    {activeQuotation ? (canWriteQuotation ? 'Manage Quotations' : 'View Quotations') : 'Create Draft Quotation'}
-                  </Button>
-                )}
-
-                {activeQuotation && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={Copy}
-                    onClick={handleCopyQuotationText}
-                    disabled={copyingText}
-                  >
-                    {copyingText ? 'Copying...' : 'Copy Quotation Text'}
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Current Quotation Summary Card */}
-            {activeQuotation ? (
-              <div style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '1.25rem',
-                marginBottom: '1rem',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {activeQuotation.referenceName || activeQuotation.title || 'Commercial Quotation'}
-                      </span>
-                      <span style={{
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        fontSize: '0.725rem',
-                        fontWeight: 700,
-                        background: activeQuotation.status === 'ACTIVE' ? '#dcfce7' : '#eff6ff',
-                        color: activeQuotation.status === 'ACTIVE' ? '#166534' : '#1d4ed8'
-                      }}>
-                        {activeQuotation.status || 'DRAFT'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      Quotation #{' '}
-                      <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#334155' }}>
-                        {activeQuotation.quotationNumber || 'Pending'}
-                      </span>{' '}
-                      • {String(activeQuotation.version || activeQuotation.revisionNumber || 1).startsWith('V') ? (activeQuotation.version || activeQuotation.revisionNumber) : `V${activeQuotation.version || activeQuotation.revisionNumber || 1}`} • {formatDateOnly(activeQuotation.quotationDate)}
-                    </div>
-                  </div>
-
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                      {activeQuotation.status === 'DRAFT' ? 'Pre-Tax Draft Subtotal' : 'Grand Total'}
-                    </div>
-                    <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-primary)' }}>
-                      {activeQuotation.currency || opportunity.currency || 'INR'}{' '}
-                      {Number(
-                        activeQuotation.status === 'DRAFT'
-                          ? (activeQuotation.subtotal ?? activeQuotation.amount ?? 0)
-                          : (activeQuotation.grandTotal ?? activeQuotation.amount ?? 0)
-                      ).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div style={{
-                padding: '2rem',
-                textAlign: 'center',
-                background: '#f8fafc',
-                border: '1px dashed var(--border-color)',
-                borderRadius: '8px',
-                marginBottom: '1rem'
-              }}>
-                <FileSpreadsheet size={32} color="#94a3b8" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
-                <h4 style={{ margin: '0 0 0.25rem 0', fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  No Active Quotation
-                </h4>
-                <p style={{ margin: '0 0 1rem 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Create and activate a Draft quotation in the Commercial Quotation Workspace to issue a Proforma Invoice.
-                </p>
-                {canWriteQuotation && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={Plus}
-                    onClick={() => navigate(`/crm/opportunities/${opportunity.id}/quotations`)}
-                  >
-                    Create Draft Quotation
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {/* Saved Proforma Invoices (PI) Section (Read-only) */}
-            <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <Receipt size={16} />
-                  <span>Proforma Invoices ({proformaInvoices.length})</span>
-                </h4>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  Generated automatically upon Quotation activation (read-only)
-                </span>
-              </div>
-
-              {proformaInvoices.length === 0 ? (
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '0.75rem', background: '#f8fafc', borderRadius: '6px' }}>
-                  No Proforma Invoices issued yet for this opportunity.
-                </div>
-              ) : (
-                <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.825rem' }}>
-                    <thead>
-                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-                        <th style={{ padding: '8px 12px' }}>PI Number</th>
-                        <th style={{ padding: '8px 12px' }}>Quote Version</th>
-                        <th style={{ padding: '8px 12px' }}>Date</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'right' }}>Total Amount</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'center' }}>Status</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'right' }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {proformaInvoices.map(pi => (
-                        <tr key={pi.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                          <td style={{ padding: '8px 12px', fontFamily: 'monospace', fontWeight: 700, color: 'var(--accent-primary)' }}>
-                            <Link to={`/crm/proforma-invoices/${pi.id}`} style={{ color: 'var(--accent-primary)', textDecoration: 'none' }}>
-                              {pi.piNumber}
-                            </Link>
-                          </td>
-                          <td style={{ padding: '8px 12px', color: '#475569', fontWeight: 600 }}>
-                            {pi.quotationNumber ? `${pi.quotationNumber} ${String(pi.quotationVersion || 1).startsWith('V') ? pi.quotationVersion : `V${pi.quotationVersion || 1}`}` : (pi.lifecycleOrigin || 'LEGACY')}
-                          </td>
-                          <td style={{ padding: '8px 12px' }}>
-                            {formatDateOnly(pi.piDate || pi.issuedAt || pi.createdAt)}
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }}>
-                            {pi.currency || 'INR'} {Number(pi.grandTotal || 0).toLocaleString()}
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'center' }}>
-                            <span style={{
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              background: pi.isActive ? '#ecfdf5' : '#f1f5f9',
-                              color: pi.isActive ? '#047857' : '#475569'
-                            }}>
-                              {pi.isActive ? 'Active' : 'Superseded (Issued)'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right' }}>
-                            <div style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center' }}>
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/crm/proforma-invoices/${pi.id}`)}
-                                className="crm-btn crm-btn-secondary crm-btn-sm"
-                                style={{ padding: '2px 7px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '3px', cursor: 'pointer' }}
-                              >
-                                <ExternalLink size={11} />
-                                <span>View PI</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const res = await invoiceService.getProformaInvoiceHtml(pi.id);
-                                  invoiceService.openPreviewInNewTab(res.data);
-                                }}
-                                className="crm-btn crm-btn-secondary crm-btn-sm"
-                                style={{ padding: '2px 7px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '3px', cursor: 'pointer' }}
-                                title="Open Print View / HTML"
-                              >
-                                <FileDown size={11} />
-                                <span>Print / HTML</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* E. Log Interaction & Interaction History Panel */}
@@ -1211,150 +1277,10 @@ export default function CrmOpportunityDetailPage() {
           </div>
         </div>
 
-        {/* Right Column: Account Details, Contact Details, Originating Lead */}
+        {/* Right Column: Contacts, Stage History */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
-          {/* C. Account Details Panel */}
-          <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
-              <h4 style={{
-                margin: 0,
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                color: 'var(--text-primary)'
-              }}>
-                <Building size={16} color="var(--accent-primary)" />
-                <span>Account Details</span>
-              </h4>
-              {opportunity.account && (
-                <Link
-                  to={`/crm/accounts?search=${encodeURIComponent(opportunity.account.name)}`}
-                  style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none', fontWeight: 600 }}
-                  title="View Account Profile"
-                >
-                  <span>Open Account</span>
-                  <ExternalLink size={10} />
-                </Link>
-              )}
-            </div>
-
-            {opportunity.account ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                <div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    {opportunity.account.name}
-                  </div>
-                  {opportunity.account.accountId && (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      Account ID: <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#334155' }}>{opportunity.account.accountId}</span>
-                    </div>
-                  )}
-                  {opportunity.account.customerId && (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Customer ID: <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#0369a1' }}>{opportunity.account.customerId}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.55rem',
-                  borderTop: '1px solid #f1f5f9',
-                  paddingTop: '0.75rem',
-                  marginTop: '0.25rem'
-                }}>
-                  {/* Website */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                      <Globe size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                      Website:
-                    </span>
-                    <div style={{ minWidth: 0, wordBreak: 'break-word' }}>
-                      {opportunity.account.website ? (
-                        <a
-                          href={opportunity.account.website.startsWith('http') ? opportunity.account.website : `https://${opportunity.account.website}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                          <span>{opportunity.account.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</span>
-                          <ExternalLink size={11} style={{ opacity: 0.7 }} />
-                        </a>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Location / Address */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                      <MapPin size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                      Address:
-                    </span>
-                    <span style={{ color: '#1e293b', fontWeight: 500, wordBreak: 'break-word' }}>
-                      {opportunity.account.address || opportunity.account.billingAddress || opportunity.account.city || '—'}
-                    </span>
-                  </div>
-
-                  {/* GSTIN */}
-                  {opportunity.account.gstNumber && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                        <Tag size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                        GSTIN:
-                      </span>
-                      <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#334155' }}>
-                        {opportunity.account.gstNumber}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Email */}
-                  {opportunity.account.email && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                        <Mail size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                        Email:
-                      </span>
-                      <a
-                        href={`mailto:${opportunity.account.email}`}
-                        style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
-                      >
-                        {opportunity.account.email}
-                      </a>
-                    </div>
-                  )}
-
-                  {/* Phone */}
-                  {opportunity.account.phone && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                        <Phone size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                        Phone:
-                      </span>
-                      <a
-                        href={`tel:${opportunity.account.phone}`}
-                        style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
-                      >
-                        {opportunity.account.phone}
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
-                No parent Account record linked to this opportunity.
-              </div>
-            )}
-          </div>
-
-          {/* D. Contact Details Panel */}
+          {/* D. Contacts Panel (Editable Primary Contact + Optional Additional Contacts) */}
           <div className="glass-panel" style={{ padding: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
               <h4 style={{
@@ -1367,144 +1293,246 @@ export default function CrmOpportunityDetailPage() {
                 color: 'var(--text-primary)'
               }}>
                 <User size={16} color="var(--accent-primary)" />
-                <span>Primary Contact Details</span>
+                <span>Contacts</span>
               </h4>
-              {opportunity.contact && (
-                <Link
-                  to={`/crm/contacts?search=${encodeURIComponent(opportunity.contact.name)}`}
-                  style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none', fontWeight: 600 }}
-                  title="View Contact Profile"
-                >
-                  <span>Open Contact</span>
-                  <ExternalLink size={10} />
-                </Link>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                {canEdit && !isEditingContacts && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPrimaryContactId(opportunity.contactId || '');
+                      setSelectedAdditionalContactIds(opportunity.additionalContactIds || []);
+                      setContactSearch('');
+                      setPendingAdditionalContactId('');
+                      setIsEditingContacts(true);
+                    }}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <Edit size={12} />
+                    <span>Edit Contacts</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            {opportunity.contact ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            {isEditingContacts ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
-                    {opportunity.contact.name}
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
+                    Search Contacts
+                  </label>
+                  <input
+                    type="text"
+                    className="crm-input"
+                    placeholder="Filter contacts by name or email..."
+                    value={contactSearch}
+                    onChange={(e) => setContactSearch(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
+                    Primary Contact
+                  </label>
+                  <select
+                    className="crm-select"
+                    value={selectedPrimaryContactId}
+                    onChange={(e) => {
+                      const nextPrimary = e.target.value;
+                      setSelectedPrimaryContactId(nextPrimary);
+                      setSelectedAdditionalContactIds((prev) => prev.filter((cid) => cid !== nextPrimary));
+                    }}
+                  >
+                    <option value="">-- None Selected --</option>
+                    {allContacts
+                      .filter((c) => {
+                        const q = contactSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q);
+                      })
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} {c.email ? `(${c.email})` : ''}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
+                    Additional Contacts (Optional)
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                    <select
+                      className="crm-select"
+                      value={pendingAdditionalContactId}
+                      onChange={(e) => setPendingAdditionalContactId(e.target.value)}
+                    >
+                      <option value="">-- Select Additional Contact --</option>
+                      {allContacts
+                        .filter((c) => {
+                          if (c.id === selectedPrimaryContactId) return false;
+                          if (selectedAdditionalContactIds.includes(c.id)) return false;
+                          const q = contactSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q);
+                        })
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} {c.email ? `(${c.email})` : ''}
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={Plus}
+                      disabled={!pendingAdditionalContactId}
+                      onClick={() => {
+                        if (!pendingAdditionalContactId) return;
+                        if (pendingAdditionalContactId === selectedPrimaryContactId) return;
+                        setSelectedAdditionalContactIds((prev) =>
+                          prev.includes(pendingAdditionalContactId) ? prev : [...prev, pendingAdditionalContactId]
+                        );
+                        setPendingAdditionalContactId('');
+                      }}
+                    >
+                      Add
+                    </Button>
                   </div>
-                  {opportunity.contact.designation && (
-                    <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      {opportunity.contact.designation}
+
+                  {selectedAdditionalContactIds.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      {selectedAdditionalContactIds.map((cid) => {
+                        const cObj = allContacts.find((c) => c.id === cid) || (opportunity.additionalContacts || []).find((c) => c.id === cid);
+                        return (
+                          <div
+                            key={cid}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '0.4rem 0.65rem',
+                              background: '#f8fafc',
+                              border: '1px solid var(--border-color)',
+                              borderRadius: '6px',
+                              fontSize: '0.8rem'
+                            }}
+                          >
+                            <span>{cObj?.name || cid}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAdditionalContactIds((prev) => prev.filter((idVal) => idVal !== cid))}
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--danger-text)', fontWeight: 700 }}
+                              title="Remove additional contact"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
 
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.55rem',
-                  borderTop: '1px solid #f1f5f9',
-                  paddingTop: '0.75rem',
-                  marginTop: '0.25rem'
-                }}>
-                  {/* Email */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                      <Mail size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                      Email:
-                    </span>
-                    <div style={{ minWidth: 0, wordBreak: 'break-word' }}>
-                      {opportunity.contact.email ? (
-                        <a
-                          href={`mailto:${opportunity.contact.email}`}
-                          style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
-                        >
-                          {opportunity.contact.email}
-                        </a>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Phone */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                      <Phone size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                      Phone:
-                    </span>
-                    <div style={{ minWidth: 0, wordBreak: 'break-word' }}>
-                      {opportunity.contact.mobileNumber || opportunity.contact.phone ? (
-                        <a
-                          href={`tel:${opportunity.contact.mobileNumber || opportunity.contact.phone}`}
-                          style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
-                        >
-                          {opportunity.contact.mobileNumber || opportunity.contact.phone}
-                        </a>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Account relationship */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
-                    <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
-                      <Building size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                      Account:
-                    </span>
-                    <span style={{ color: '#1e293b', fontWeight: 600 }}>
-                      {opportunity.contact.accountName || opportunity.account?.name || 'Direct Contact'}
-                    </span>
-                  </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsEditingContacts(false)}
+                    disabled={savingContacts}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleSaveContacts}
+                    disabled={savingContacts}
+                  >
+                    {savingContacts ? 'Saving...' : 'Save Contacts'}
+                  </Button>
                 </div>
               </div>
             ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
-                No primary Contact record linked to this opportunity.
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                {/* Primary Contact */}
+                <div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                    Primary Contact
+                  </div>
+                  {opportunity.contact ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                            {opportunity.contact.name}
+                          </div>
+                          {opportunity.contact.designation && (
+                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                              {opportunity.contact.designation}
+                            </div>
+                          )}
+                        </div>
+                        <Link
+                          to={`/crm/contacts?search=${encodeURIComponent(opportunity.contact.name)}`}
+                          style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none', fontWeight: 600 }}
+                        >
+                          <span>Open</span>
+                          <ExternalLink size={10} />
+                        </Link>
+                      </div>
+                      <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)' }}>
+                        <Mail size={12} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                        {opportunity.contact.email ? (
+                          <a href={`mailto:${opportunity.contact.email}`} style={{ color: 'var(--accent-primary)', textDecoration: 'none' }}>
+                            {opportunity.contact.email}
+                          </a>
+                        ) : '—'}
+                      </div>
+                      <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)' }}>
+                        <Phone size={12} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                        {opportunity.contact.mobileNumber || opportunity.contact.phone || '—'}
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
+                      No primary Contact record linked to this opportunity.
+                    </div>
+                  )}
+                </div>
+
+                {/* Additional Contacts */}
+                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                    Additional Contacts ({(opportunity.additionalContacts || []).length})
+                  </div>
+                  {(opportunity.additionalContacts || []).length === 0 ? (
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                      No additional contacts associated.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      {(opportunity.additionalContacts || []).map((ac) => (
+                        <div key={ac.id} style={{ padding: '0.45rem 0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.82rem' }}>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{ac.name}</div>
+                          {ac.designation && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{ac.designation}</div>}
+                          {(ac.email || ac.mobileNumber) && (
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                              {[ac.email, ac.mobileNumber].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
-
-          {/* G. Originating Lead & Commercial Context */}
-          {(opportunity.originatingLead || opportunity.originatingLeadId) && (
-            <div className="glass-panel" style={{ padding: '1.25rem', background: '#f8fafc', borderLeft: '4px solid #0284c7' }}>
-              <h4 style={{
-                margin: '0 0 0.75rem 0',
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                color: 'var(--text-primary)'
-              }}>
-                <Layers size={16} color="#0284c7" />
-                <span>Originating Lead Context</span>
-              </h4>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.825rem' }}>
-                <div>
-                  <div style={{ color: 'var(--text-muted)' }}>Lead Title & ID:</div>
-                  <Link
-                    to={`/crm/leads/${opportunity.originatingLead?.id || opportunity.originatingLeadId}`}
-                    style={{ color: '#0284c7', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                  >
-                    <span>{opportunity.originatingLead?.leadName || 'Originating Lead'} ({opportunity.originatingLead?.leadId || opportunity.originatingLeadNumber || 'LEAD'})</span>
-                    <ExternalLink size={11} />
-                  </Link>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', paddingTop: '0.5rem' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Lifecycle Status:</span>
-                  <span style={{ fontWeight: 600, color: '#166534' }}>
-                    {opportunity.originatingLead?.lifecycleStatus || 'Qualified'}
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Original Source:</span>
-                  <span style={{ fontWeight: 500 }}>
-                    {opportunity.originatingLead?.leadSource || 'Direct'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* H. Automated Stage History Audit Trail */}
           <div className="glass-panel" style={{ padding: '1.25rem' }}>
@@ -1577,6 +1605,276 @@ export default function CrmOpportunityDetailPage() {
           </div>
         </div>
       </div>
+      )}
+
+      {/* TAB 2: ITEMS */}
+      {activeTab === 'items' && (
+        <div className="glass-panel" style={{ padding: '1.5rem', marginTop: '0.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <List size={18} color="var(--accent-primary)" />
+                <span>Opportunity Items</span>
+              </h3>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Services associated directly with this Opportunity.
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <Button variant="secondary" size="sm" onClick={fetchOpportunityItems} disabled={loadingItems} icon={RefreshCw}>
+                Refresh
+              </Button>
+              {canEdit && (
+                <Button variant="primary" size="sm" onClick={handleOpenAddItemModal} icon={Plus}>
+                  Add Item
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {itemsError && (
+            <div style={{
+              padding: '0.75rem 1rem',
+              background: 'var(--danger-bg)',
+              border: '1px solid var(--danger-border)',
+              borderRadius: '6px',
+              color: 'var(--danger-text)',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontSize: '0.85rem'
+            }}>
+              <AlertCircle size={16} />
+              <span>{itemsError}</span>
+            </div>
+          )}
+
+          {loadingItems ? (
+            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+              Loading opportunity items...
+            </div>
+          ) : opportunityItems.length === 0 ? (
+            <div style={{
+              padding: '2.5rem 1rem',
+              textAlign: 'center',
+              background: '#f8fafc',
+              border: '1px dashed var(--border-color)',
+              borderRadius: '8px',
+            }}>
+              <List size={32} color="#94a3b8" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
+              <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.95rem', fontWeight: 600 }}>
+                No items added to this Opportunity yet.
+              </h4>
+              {canEdit && (
+                <Button variant="primary" size="sm" onClick={handleOpenAddItemModal} icon={Plus}>
+                  Add Item
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="crm-table-container">
+              <table className="crm-table">
+                <thead>
+                  <tr>
+                    <th>Service Name</th>
+                    <th>Service Code</th>
+                    <th style={{ textAlign: 'right' }}>Quantity</th>
+                    <th>Unit</th>
+                    <th>Description</th>
+                    {canEdit && <th className="sticky-actions-col" style={{ textAlign: 'right' }}>Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {opportunityItems.map((item) => (
+                    <tr key={item.id}>
+                      <td style={{ fontWeight: 600 }}>{item.service_name}</td>
+                      <td style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>{item.service_code}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 600 }}>{Number(item.quantity || 0)}</td>
+                      <td>{item.billing_unit || '—'}</td>
+                      <td>{item.description || '—'}</td>
+                      {canEdit && (
+                        <td className="sticky-actions-col" style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className="crm-btn crm-btn-secondary crm-btn-sm"
+                            onClick={() => handleDeleteOpportunityItem(item.id)}
+                            title="Remove item"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Add Opportunity Item Modal */}
+      {isAddItemModalOpen && (
+        <div className="crm-modal-overlay" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(15, 23, 42, 0.65)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1100
+        }}>
+          <div className="crm-modal" style={{
+            background: '#ffffff',
+            borderRadius: '8px',
+            width: '90%',
+            maxWidth: '540px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
+            border: '1px solid var(--border-color)',
+            overflow: 'hidden'
+          }}>
+            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Plus size={18} color="var(--accent-primary)" />
+                <span>Add Opportunity Item</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => !submittingItem && setIsAddItemModalOpen(false)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.25rem', color: 'var(--text-muted)' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleAddOpportunityItem} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {addItemError && (
+                <div style={{
+                  padding: '0.65rem 0.85rem',
+                  background: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-border)',
+                  borderRadius: '6px',
+                  color: 'var(--danger-text)',
+                  fontSize: '0.825rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem'
+                }}>
+                  <AlertCircle size={15} />
+                  <span>{addItemError}</span>
+                </div>
+              )}
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Search Service Master
+                </label>
+                <div style={{ position: 'relative', marginBottom: '0.5rem' }}>
+                  <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                  <input
+                    type="text"
+                    className="crm-input"
+                    style={{ paddingLeft: '30px' }}
+                    placeholder="Filter services by name or code..."
+                    value={serviceSearch}
+                    onChange={(e) => setServiceSearch(e.target.value)}
+                  />
+                </div>
+
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Service *
+                </label>
+                <select
+                  className="crm-select"
+                  value={addItemForm.serviceId}
+                  onChange={(e) => setAddItemForm((prev) => ({ ...prev, serviceId: e.target.value }))}
+                  disabled={loadingServices}
+                  required
+                >
+                  <option value="">{loadingServices ? 'Loading services...' : '-- Select Service --'}</option>
+                  {serviceOptions
+                    .filter((svc) => {
+                      const q = serviceSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      const code = (svc.serviceCode || svc.service_code || '').toLowerCase();
+                      const name = (svc.name || '').toLowerCase();
+                      return code.includes(q) || name.includes(q);
+                    })
+                    .map((svc) => (
+                      <option key={svc.id} value={svc.id}>
+                        {svc.serviceCode || svc.service_code} — {svc.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {addItemForm.serviceId && (() => {
+                const selectedSvc = serviceOptions.find((s) => s.id === addItemForm.serviceId);
+                if (!selectedSvc) return null;
+                const unitLabel = selectedSvc.billingUnitName || selectedSvc.billingUnit?.name || selectedSvc.billingUnit?.code || '—';
+                return (
+                  <div style={{
+                    padding: '0.65rem 0.85rem',
+                    background: '#f8fafc',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '6px',
+                    fontSize: '0.8rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: '1rem'
+                  }}>
+                    <span><strong>Code:</strong> {selectedSvc.serviceCode || selectedSvc.service_code}</span>
+                    <span><strong>Unit:</strong> {unitLabel}</span>
+                  </div>
+                );
+              })()}
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Quantity *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  className="crm-input"
+                  value={addItemForm.quantity}
+                  onChange={(e) => setAddItemForm((prev) => ({ ...prev, quantity: e.target.value }))}
+                  required
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                  Description (Optional)
+                </label>
+                <textarea
+                  className="crm-input"
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="Optional item-specific notes or specifications..."
+                  value={addItemForm.description}
+                  onChange={(e) => setAddItemForm((prev) => ({ ...prev, description: e.target.value }))}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
+                <Button type="button" variant="secondary" onClick={() => setIsAddItemModalOpen(false)} disabled={submittingItem}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" disabled={submittingItem}>
+                  {submittingItem ? 'Saving...' : 'Save Item'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Log Interaction Modal */}
       {isCommModalOpen && (

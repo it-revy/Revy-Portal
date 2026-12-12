@@ -38,7 +38,7 @@ const STAGE_ORDER = {
   'Dormant': 6
 };
 
-const BUSINESS_AREAS = ['Biogas', 'Wastewater Treatment (WWT)', 'R&D Lab', 'Solid Waste', 'Other'];
+const BUSINESS_AREAS = ['Biogas', 'WWT'];
 
 const OUTCOMES = [
   { value: 'ALL', label: 'All Outcomes' },

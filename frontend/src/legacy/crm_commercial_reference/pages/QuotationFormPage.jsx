@@ -583,11 +583,11 @@ export default function QuotationFormPage() {
     <div style={{ padding: '1.5rem', maxWidth: '1280px', margin: '0 auto' }}>
       <div style={{ marginBottom: '0.75rem' }}>
         <Link
-          to="/crm/commercial?tab=quotations"
+          to="/crm/quotations"
           style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: '#38bdf8', textDecoration: 'none', fontSize: '0.85rem' }}
         >
           <ArrowLeft size={15} />
-          Back to Commercial Workspace
+          Back to Quotations
         </Link>
       </div>
 

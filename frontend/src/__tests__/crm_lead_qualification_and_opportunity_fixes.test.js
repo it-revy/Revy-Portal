@@ -110,16 +110,20 @@ describe('CRM Lead Qualification, Opportunity Details & Quotation Selector Fixes
     assert.match(oppDetail, /Business Area/, 'Must display Business Area');
     assert.match(oppDetail, /Requirement Types/, 'Must display Requirement Types');
 
-    // Check Section C: Account Details
-    assert.match(oppDetail, /Account Details/, 'Must render Account Details section');
-    assert.match(oppDetail, /opportunity\.account\.name/, 'Must display linked Account Name');
-    assert.match(oppDetail, /opportunity\.account\.website/, 'Must display linked Account Website');
-    assert.match(oppDetail, /opportunity\.account\.gstNumber/, 'Must display linked Account GSTIN');
-    assert.match(oppDetail, /opportunity\.account\.email/, 'Must display linked Account Email');
-    assert.match(oppDetail, /opportunity\.account\.phone/, 'Must display linked Account Phone');
+    // Check Business Area restriction, Currency Master lookup, and Actual Close Date
+    assert.match(oppDetail, /const BUSINESS_AREAS = \['Biogas', 'WWT'\]/, 'Business Area must be restricted to Biogas and WWT');
+    assert.match(oppDetail, /Actual Close Date/, 'Must display and allow editing Actual Close Date');
+    assert.match(oppDetail, /catalogueService\.getCurrencies/, 'Must load Currency Master options');
+    assert.match(oppDetail, /Currency \(Currency Master\)/, 'Must render Currency Master lookup');
 
-    // Check Section D: Contact Details
-    assert.match(oppDetail, /Primary Contact Details/, 'Must render Primary Contact Details section');
+    // Verify Account Details and Originating Lead Context cards are removed
+    assert.doesNotMatch(oppDetail, /<span>Account Details<\/span>/, 'Account Details card must be removed');
+    assert.doesNotMatch(oppDetail, /<span>Originating Lead Context<\/span>/, 'Originating Lead Context card must be removed');
+
+    // Check Section D: Editable Contacts (Primary + Optional Additional Contacts)
+    assert.match(oppDetail, /<span>Contacts<\/span>/, 'Must render Contacts section');
+    assert.match(oppDetail, /Edit Contacts/, 'Must allow editing Primary and Additional Contacts');
+    assert.match(oppDetail, /Additional Contacts/, 'Must render Additional Contacts section');
     assert.match(oppDetail, /opportunity\.contact\.name/, 'Must display linked Contact Name');
     assert.match(oppDetail, /opportunity\.contact\.designation/, 'Must display linked Contact Designation');
     assert.match(oppDetail, /opportunity\.contact\.email/, 'Must display linked Contact Email');
@@ -129,10 +133,22 @@ describe('CRM Lead Qualification, Opportunity Details & Quotation Selector Fixes
     assert.match(oppDetail, /Log Interaction/, 'Must provide Log Interaction button and modal');
     assert.match(oppDetail, /addOpportunityCommunication/, 'Must log interaction via crmService.addOpportunityCommunication');
 
-    // Check Section F: Quotations & Invoicing
-    assert.match(oppDetail, /Quotations & Commercial Invoicing/, 'Must render Quotations & Invoicing section');
-    assert.match(oppDetail, /Manage Quotations|Create Draft Quotation/, 'Must provide navigation to Quotation Management');
-    assert.match(oppDetail, /Proforma Invoices/, 'Must display Proforma Invoices section');
+    // Check Tab-Based Layout (Opportunity Details & Items) and independent Opportunity Items integration
+    assert.match(oppDetail, /role="tablist"/, 'Must render Dynamics 365-style tablist');
+    assert.match(oppDetail, /<span>Opportunity Details<\/span>/, 'Must render Opportunity Details tab');
+    assert.match(oppDetail, /Items \(/, 'Must render Items tab');
+    assert.match(oppDetail, /crmService\.getOpportunityItems/, 'Items tab must fetch independent Opportunity Items via crmService');
+    assert.match(oppDetail, /crmService\.addOpportunityItem/, 'Items tab must add independent Opportunity Items via crmService');
+    assert.match(oppDetail, /catalogueService\.getServices/, 'Add Item modal must load active services from Service Master');
+    assert.match(oppDetail, /No items added to this Opportunity yet\./, 'Items tab must render required empty state');
+    assert.match(oppDetail, /min="1"/, 'Opportunity Item Quantity input must enforce min="1"');
+    assert.match(oppDetail, /step="1"/, 'Opportunity Item Quantity input must enforce step="1"');
+    assert.match(oppDetail, /Quantity must be a whole number greater than zero\./, 'Opportunity Item form must display integer quantity validation message');
+    assert.doesNotMatch(oppDetail, /quotationService/, 'Opportunity Details must not couple Opportunity Items to quotationService');
+    assert.doesNotMatch(oppDetail, /Quotations & Commercial Invoicing/, 'Must not render retired Quotations & Commercial Invoicing panel');
+    assert.doesNotMatch(oppDetail, /Create Draft Quotation/, 'Must not render retired Create Draft Quotation button');
+    assert.doesNotMatch(oppDetail, /No Active Quotation/, 'Must not render retired No Active Quotation panel');
+    assert.doesNotMatch(oppDetail, /Proforma Invoices/, 'Must not render retired Proforma Invoices section');
   });
 
   it('Verifies Opportunity Details does not contain Lead nurturing controls or lead nurturing stages', () => {
