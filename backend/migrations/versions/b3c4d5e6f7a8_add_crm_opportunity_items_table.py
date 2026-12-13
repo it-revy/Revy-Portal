@@ -58,6 +58,25 @@ def upgrade() -> None:
         )
         op.create_index('ix_crm_opportunity_items_opportunity_id', 'crm_opportunity_items', ['opportunity_id'], unique=False)
         op.create_index('ix_crm_opportunity_items_service_id', 'crm_opportunity_items', ['service_id'], unique=False)
+    else:
+        actual_cols = {c['name'] for c in inspector.get_columns('crm_opportunity_items')}
+        expected_cols = {
+            'id', 'opportunity_id', 'service_id', 'quantity', 'description',
+            'created_at', 'updated_at', 'created_by_id', 'updated_by_id',
+        }
+        missing_cols = sorted(expected_cols - actual_cols)
+        if missing_cols:
+            raise RuntimeError(
+                f"Migration b3c4d5e6f7a8 aborted: pre-existing 'crm_opportunity_items' "
+                f"missing columns: {missing_cols}"
+            )
+        actual_indexes = {ix['name'] for ix in inspector.get_indexes('crm_opportunity_items')}
+        missing_idx = sorted({'ix_crm_opportunity_items_opportunity_id', 'ix_crm_opportunity_items_service_id'} - actual_indexes)
+        if missing_idx:
+            raise RuntimeError(
+                f"Migration b3c4d5e6f7a8 aborted: pre-existing 'crm_opportunity_items' "
+                f"missing indexes: {missing_idx}"
+            )
 
 
 def downgrade() -> None:

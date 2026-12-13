@@ -18,9 +18,31 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _verify_existing_table(
+    inspector,
+    table_name: str,
+    expected_cols: set[str],
+    expected_indexes: set[str],
+) -> None:
+    actual_cols = {c['name'] for c in inspector.get_columns(table_name)}
+    missing_cols = sorted(expected_cols - actual_cols)
+    if missing_cols:
+        raise RuntimeError(
+            f"Migration a2b3c4d5e6f7 aborted: pre-existing table '{table_name}' "
+            f"is missing required columns: {missing_cols}"
+        )
+    actual_indexes = {ix['name'] for ix in inspector.get_indexes(table_name)}
+    missing_indexes = sorted(expected_indexes - actual_indexes)
+    if missing_indexes:
+        raise RuntimeError(
+            f"Migration a2b3c4d5e6f7 aborted: pre-existing table '{table_name}' "
+            f"is missing required indexes: {missing_indexes}"
+        )
+
+
 def upgrade() -> None:
     bind = op.get_bind()
-    inspector = Inspector.from_engine(bind)
+    inspector = sa.inspect(bind)
     tables = inspector.get_table_names()
 
     if 'crm_price_lists' not in tables:
@@ -37,6 +59,13 @@ def upgrade() -> None:
         )
         op.create_index('ix_crm_price_lists_name', 'crm_price_lists', ['name'], unique=True)
         op.create_index('ix_crm_price_lists_is_active', 'crm_price_lists', ['is_active'], unique=False)
+    else:
+        _verify_existing_table(
+            inspector,
+            'crm_price_lists',
+            {'id', 'name', 'currency', 'is_active', 'created_by_id', 'updated_by_id', 'created_at', 'updated_at'},
+            {'ix_crm_price_lists_name', 'ix_crm_price_lists_is_active'},
+        )
 
     if 'crm_price_list_items' not in tables:
         op.create_table(
@@ -53,6 +82,13 @@ def upgrade() -> None:
         )
         op.create_index('ix_crm_price_list_items_price_list_id', 'crm_price_list_items', ['price_list_id'], unique=False)
         op.create_index('ix_crm_price_list_items_service_id', 'crm_price_list_items', ['service_id'], unique=False)
+    else:
+        _verify_existing_table(
+            inspector,
+            'crm_price_list_items',
+            {'id', 'price_list_id', 'service_id', 'rate', 'is_active', 'created_at', 'updated_at'},
+            {'ix_crm_price_list_items_price_list_id', 'ix_crm_price_list_items_service_id'},
+        )
 
     if 'crm_quotations' not in tables:
         op.create_table(
@@ -77,6 +113,21 @@ def upgrade() -> None:
         op.create_index('ix_crm_quotations_account_id', 'crm_quotations', ['account_id'], unique=False)
         op.create_index('ix_crm_quotations_price_list_id', 'crm_quotations', ['price_list_id'], unique=False)
         op.create_index('ix_crm_quotations_created_at', 'crm_quotations', ['created_at'], unique=False)
+    else:
+        _verify_existing_table(
+            inspector,
+            'crm_quotations',
+            {
+                'id', 'quotation_id', 'opportunity_id', 'account_id', 'price_list_id',
+                'currency', 'title', 'notes', 'total_amount', 'created_by_id',
+                'updated_by_id', 'created_at', 'updated_at',
+            },
+            {
+                'ix_crm_quotations_quotation_id', 'ix_crm_quotations_opportunity_id',
+                'ix_crm_quotations_account_id', 'ix_crm_quotations_price_list_id',
+                'ix_crm_quotations_created_at',
+            },
+        )
 
     if 'crm_quotation_items' not in tables:
         op.create_table(
@@ -98,10 +149,23 @@ def upgrade() -> None:
         )
         op.create_index('ix_crm_quotation_items_quotation_id', 'crm_quotation_items', ['quotation_id'], unique=False)
         op.create_index('ix_crm_quotation_items_service_id', 'crm_quotation_items', ['service_id'], unique=False)
+    else:
+        _verify_existing_table(
+            inspector,
+            'crm_quotation_items',
+            {
+                'id', 'quotation_id', 'service_id', 'service_name', 'description',
+                'quantity', 'rate', 'total_amount', 'sort_order', 'created_at', 'updated_at',
+            },
+            {'ix_crm_quotation_items_quotation_id', 'ix_crm_quotation_items_service_id'},
+        )
 
 
 def downgrade() -> None:
-    op.drop_table('crm_quotation_items')
-    op.drop_table('crm_quotations')
-    op.drop_table('crm_price_list_items')
-    op.drop_table('crm_price_lists')
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    tables = inspector.get_table_names()
+
+    for tbl in ('crm_quotation_items', 'crm_quotations', 'crm_price_list_items', 'crm_price_lists'):
+        if tbl in tables:
+            op.drop_table(tbl)

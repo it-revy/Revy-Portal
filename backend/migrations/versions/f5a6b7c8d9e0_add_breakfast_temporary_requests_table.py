@@ -57,6 +57,17 @@ def upgrade() -> None:
         )
         existing_indexes = set()
     else:
+        actual_cols = {c["name"] for c in inspector.get_columns("breakfast_temporary_requests")}
+        expected_cols = {
+            "id", "request_id", "employee_id", "employee_name",
+            "requested_date", "quantity", "status", "notes", "created_at", "updated_at",
+        }
+        missing_cols = sorted(expected_cols - actual_cols)
+        if missing_cols:
+            raise RuntimeError(
+                f"Migration f5a6b7c8d9e0 aborted: pre-existing 'breakfast_temporary_requests' "
+                f"missing columns: {missing_cols}"
+            )
         existing_indexes = {idx["name"] for idx in inspector.get_indexes("breakfast_temporary_requests")}
 
     for idx_name, idx_cols, is_unique in EXPECTED_INDEXES:

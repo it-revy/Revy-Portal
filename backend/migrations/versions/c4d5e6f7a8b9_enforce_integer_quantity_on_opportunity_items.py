@@ -25,6 +25,7 @@ def upgrade() -> None:
 
     is_sqlite = bind.dialect.name == 'sqlite'
     if is_sqlite:
+        op.execute("UPDATE crm_opportunity_items SET quantity = MAX(1, CAST(ROUND(quantity) AS INTEGER))")
         with op.batch_alter_table('crm_opportunity_items') as batch_op:
             batch_op.alter_column(
                 'quantity',

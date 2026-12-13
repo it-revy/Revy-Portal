@@ -142,6 +142,14 @@ def upgrade() -> None:
             ),
             sa.Column('created_at', sa.DateTime(), nullable=True),
         )
+    else:
+        actual_cols = {c['name'] for c in inspector.get_columns('crm_opportunity_additional_contacts')}
+        missing_cols = sorted({'opportunity_id', 'contact_id', 'created_at'} - actual_cols)
+        if missing_cols:
+            raise RuntimeError(
+                f"Migration d5e6f7a8b9c0 aborted: pre-existing 'crm_opportunity_additional_contacts' "
+                f"missing columns: {missing_cols}"
+            )
 
 
 def downgrade() -> None:

@@ -219,7 +219,7 @@ def test_opportunity_update_fields(setup_phase4_env):
         "name": "Updated Strategic Opportunity Name",
         "estimatedValue": 1250000.0,
         "expectedCloseDate": close_date,
-        "businessArea": "Wastewater Treatment (WWT)",
+        "businessArea": "WWT",
         "description": "Expanded scope to include anaerobic sludge testing"
     }, headers=headers)
     assert update_res.status_code == 200
@@ -227,7 +227,7 @@ def test_opportunity_update_fields(setup_phase4_env):
     assert updated["name"] == "Updated Strategic Opportunity Name"
     assert updated["estimatedValue"] == 1250000.0
     assert updated["expectedCloseDate"] == close_date
-    assert updated["businessArea"] == "Wastewater Treatment (WWT)"
+    assert updated["businessArea"] == "WWT"
     assert updated["description"] == "Expanded scope to include anaerobic sludge testing"
 
 

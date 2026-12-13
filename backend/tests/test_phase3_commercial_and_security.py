@@ -278,8 +278,10 @@ def test_sqlite_phase3_migrations_upgrade_and_downgrade_parity(monkeypatch):
                     "CREATE TABLE lead_communications (id VARCHAR(36) PRIMARY KEY, lead_id VARCHAR(36))"
                 )
                 conn.exec_driver_sql(
-                    "CREATE TABLE crm_opportunities (id VARCHAR(36) PRIMARY KEY, account_id VARCHAR(36))"
+                    "CREATE TABLE crm_opportunities (id VARCHAR(36) PRIMARY KEY, account_id VARCHAR(36), currency VARCHAR(10), business_area VARCHAR(50))"
                 )
+                conn.exec_driver_sql("CREATE TABLE contacts (id VARCHAR(36) PRIMARY KEY)")
+                conn.exec_driver_sql("CREATE TABLE crm_services (id VARCHAR(36) PRIMARY KEY)")
                 conn.exec_driver_sql(
                     "CREATE TABLE crm_opportunity_quotations ("
                     "id VARCHAR(36) PRIMARY KEY, quotation_number VARCHAR(50), opportunity_id VARCHAR(36), "
@@ -352,7 +354,7 @@ def test_sqlite_phase3_migrations_upgrade_and_downgrade_parity(monkeypatch):
 
             with sqlite_eng.connect() as conn:
                 ver = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                assert ver == "f5a6b7c8d9e0"
+                assert ver == "e6f7a8b9c0d1"
                 assert "breakfast_temporary_requests" in insp.get_table_names()
                 recon = conn.execute(text("SELECT address_reconciliation_status FROM accounts WHERE id='acc-1'")).scalar_one()
                 assert recon != "VERIFIED"  # P3-DEC-05: migration never auto-verifies legacy rows
@@ -363,7 +365,7 @@ def test_sqlite_phase3_migrations_upgrade_and_downgrade_parity(monkeypatch):
                 assert bool(pi_origin[1]) is True
 
             # Verify startup verification passes cleanly on matching SQLite head
-            assert verify_alembic_schema(target_engine=sqlite_eng, script_location=migrations_dir) == ["f5a6b7c8d9e0"]
+            assert verify_alembic_schema(target_engine=sqlite_eng, script_location=migrations_dir) == ["e6f7a8b9c0d1"]
 
             # Downgrade cleanly back to a4b5c6d7e8f9
             with sqlite_eng.connect() as conn:
