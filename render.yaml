@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: revy-portal-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    preDeployCommand: sh /app/migrate.sh
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: TARGET_SCHEMA
+        value: public
+      - key: ALLOW_PUBLIC_SCHEMA_MIGRATION
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: ALLOW_PRODUCTION_MIGRATIONS
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

@@ -148,3 +148,27 @@ def test_8_outdated_two_branch_db_rejected_by_startup_check():
             verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR)
     finally:
         eng.dispose()
+
+
+def test_9_startup_check_distinguishes_dns_network_auth_ssl_and_missing_table():
+    """9. verify_alembic_schema distinguishes DNS/network/auth/SSL failures from missing alembic_version."""
+    from unittest.mock import MagicMock
+    from sqlalchemy.exc import OperationalError
+
+    cases = [
+        ('could not translate host name "db.example.supabase.co" to address: No such host is known.', "DNS resolution failed"),
+        ("could not connect to server: Connection refused", "network connection failed"),
+        ('password authentication failed for user "postgres"', "authentication failed"),
+        ("SSL connection has been closed unexpectedly", "SSL/TLS connection failed"),
+        ('relation "alembic_version" does not exist', "Schema migration required"),
+    ]
+    for err_msg, expected_match in cases:
+        fake_eng = MagicMock()
+        fake_eng.dialect.name = "postgresql"
+        fake_eng.url.drivername = "postgresql"
+        fake_eng.url.host = "db.example.supabase.co"
+        fake_eng.url.database = "postgres"
+        fake_eng.connect.side_effect = OperationalError("SELECT 1", {}, Exception(err_msg))
+
+        with pytest.raises(RuntimeError, match=expected_match):
+            verify_alembic_schema(target_engine=fake_eng, script_location=MIGRATIONS_DIR)

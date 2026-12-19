@@ -51,7 +51,7 @@ def get_engine():
             pool_pre_ping=True,
             pool_recycle=300
         )
-        logger.info("Connected to PostgreSQL database (Neon)")
+        logger.info(f"Configured PostgreSQL engine: {_redact_db_url(db_url)}")
         return engine
     elif db_url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
@@ -78,6 +78,87 @@ def init_db():
         )
     import app.models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+
+
+def _redact_engine_target(eng) -> str:
+    """Return strictly {driver}://{host}/{database} from a SQLAlchemy Engine without credentials."""
+    try:
+        u = eng.url
+        host = u.host or "local"
+        db = u.database or ""
+        return f"{u.drivername}://{host}/{db}"
+    except Exception:
+        return "<redacted>"
+
+
+def _classify_schema_check_error(exc: Exception, eng, version_table: str, active_schema: str) -> RuntimeError:
+    """Distinguish DNS, network, auth, SSL, and missing-migration-table errors without leaking secrets."""
+    from sqlalchemy.exc import InterfaceError, OperationalError
+
+    target = _redact_engine_target(eng)
+    msg = str(exc).lower()
+
+    if isinstance(exc, (OperationalError, InterfaceError)):
+        if any(
+            token in msg
+            for token in (
+                "could not translate host name",
+                "name or service not known",
+                "no such host is known",
+                "nodename nor servname provided",
+                "getaddrinfo failed",
+            )
+        ):
+            return RuntimeError(
+                f"Database DNS resolution failed for {target}: "
+                "verify DATABASE_URL hostname (e.g. IPv4 pooler endpoint vs IPv6-only direct host) and DNS connectivity."
+            )
+        if any(
+            token in msg
+            for token in (
+                "password authentication failed",
+                "authentication failed",
+                "no pg_hba.conf entry",
+                "role ",
+            )
+        ):
+            return RuntimeError(
+                f"Database authentication failed for {target}: verify database username and password."
+            )
+        if any(token in msg for token in ("ssl", "tls", "certificate", "channel_binding")):
+            return RuntimeError(
+                f"Database SSL/TLS connection failed for {target}: verify sslmode and TLS configuration."
+            )
+        if any(
+            token in msg
+            for token in (
+                "could not connect to server",
+                "connection refused",
+                "connection timed out",
+                "timeout expired",
+                "network is unreachable",
+                "no route to host",
+            )
+        ):
+            return RuntimeError(
+                f"Database network connection failed for {target}: verify host, port, firewall, and database availability."
+            )
+        if "does not exist" in msg or "no such table" in msg:
+            return RuntimeError(
+                f"Schema migration required: {version_table} does not exist in schema '{active_schema}'. "
+                "Run Alembic migrations before starting FastAPI."
+            )
+        return RuntimeError(f"Database connection failed for {target} ({type(exc).__name__}).")
+
+    if "does not exist" in msg or "no such table" in msg or "undefinedtable" in type(exc).__name__.lower():
+        return RuntimeError(
+            f"Schema migration required: {version_table} does not exist in schema '{active_schema}'. "
+            "Run Alembic migrations before starting FastAPI."
+        )
+
+    return RuntimeError(
+        f"Schema migration required: unable to read {version_table} in schema '{active_schema}' ({type(exc).__name__})."
+    )
 
 
 def verify_alembic_schema(
@@ -129,9 +210,7 @@ def verify_alembic_schema(
                 active_schema = conn.execute(text("SELECT pg_catalog.current_schema()")).scalar() or "public"
             rows = conn.execute(text(f"SELECT version_num FROM {version_table}")).fetchall()
     except Exception as exc:
-        raise RuntimeError(
-            f"Schema migration required: unable to read {version_table} in schema '{active_schema}' ({type(exc).__name__})."
-        ) from exc
+        raise _classify_schema_check_error(exc, eng, version_table, active_schema) from exc
 
     live_revisions = {str(r[0]).strip() for r in rows if r and r[0]}
     if not live_revisions:

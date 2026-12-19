@@ -30,6 +30,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 
 # Copy backend application source
 COPY . .
+RUN chmod +x /app/migrate.sh /app/start.sh
 
 EXPOSE 5000
 

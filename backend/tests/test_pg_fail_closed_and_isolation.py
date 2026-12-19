@@ -230,6 +230,26 @@ class TestOfflineDialectAndSchemaIsolationGuards:
             pg_helper.build_pg_isolated_engine(pooler_url, schema_name="test_p3_0123456789ab", environment="development")
         _assert_no_secret_leak(str(exc_hlp.value))
 
+    def test_resolve_target_schema_from_env_without_silent_public_fallback(self, monkeypatch):
+        monkeypatch.delenv("TARGET_SCHEMA", raising=False)
+        monkeypatch.delenv("ALLOW_PUBLIC_SCHEMA_MIGRATION", raising=False)
+        monkeypatch.setattr(alembic_env.settings, "TARGET_SCHEMA", None)
+        monkeypatch.setattr(alembic_env.settings, "ALLOW_PUBLIC_SCHEMA_MIGRATION", False)
+
+        with pytest.raises(RuntimeError, match="Explicit target_schema is required"):
+            alembic_env.resolve_target_schema()
+
+        monkeypatch.setenv("TARGET_SCHEMA", "public")
+        with pytest.raises(RuntimeError, match="ALLOW_PUBLIC_SCHEMA_MIGRATION"):
+            alembic_env.resolve_target_schema()
+
+        monkeypatch.setenv("ALLOW_PUBLIC_SCHEMA_MIGRATION", "true")
+        assert alembic_env.resolve_target_schema() == "public"
+
+        monkeypatch.setenv("TARGET_SCHEMA", "test_p3_0123456789ab")
+        monkeypatch.delenv("ALLOW_PUBLIC_SCHEMA_MIGRATION", raising=False)
+        assert alembic_env.resolve_target_schema() == "test_p3_0123456789ab"
+
     def test_cleanup_aborts_on_invalid_execution_context(self):
         ctx = pg_helper.ActiveRunContext(
             schema_name="test_p3_0123456789ab",

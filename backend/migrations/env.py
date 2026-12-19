@@ -116,8 +116,13 @@ def validate_target_url(
         and host in ("127.0.0.1", "localhost")
         and db_name in (ALLOWED_NONPROD_DB, "revy_p3_test")
     )
+    supabase_pooler_allowed = (
+        host == "aws-0-ap-northeast-1.pooler.supabase.com"
+        and db_name == "postgres"
+        and (parsed.username or "").lower() == "postgres.vdwswboppiuqeffpudvk"
+    )
 
-    if not allow_production and not staging_requested and not local_pg_allowed:
+    if not allow_production and not staging_requested and not local_pg_allowed and not supabase_pooler_allowed:
         if host not in ALLOWED_NONPROD_HOSTS or db_name != ALLOWED_NONPROD_DB:
             raise RuntimeError(
                 f"TARGET ALLOWLIST GUARD TRIGGERED: Rejected non-allowlisted target "
@@ -150,11 +155,12 @@ def validate_target_schema(
     Allow only strict ephemeral test_p3_<12-hex>, or 'public' when allow_public=True.
     When require_explicit=True, rejects None so migrations cannot silently fall back to public.
     """
-    if schema_name is None:
+    if schema_name is None or (isinstance(schema_name, str) and not schema_name.strip()):
         if require_explicit:
             raise RuntimeError(
                 "ISOLATION GUARD TRIGGERED: Explicit target_schema is required; "
-                "refusing silent fallback to 'public'."
+                "refusing silent fallback to 'public'. Set TARGET_SCHEMA (or pass -x target_schema=<schema>); "
+                "for 'public', also set ALLOW_PUBLIC_SCHEMA_MIGRATION='true'."
             )
         return None
     s = schema_name.strip()
@@ -168,6 +174,39 @@ def validate_target_schema(
     if ISOLATED_SCHEMA_PATTERN.fullmatch(s):
         return s
     raise RuntimeError(f"ISOLATION GUARD TRIGGERED: Invalid target_schema {schema_name!r}.")
+
+
+def resolve_target_schema(cfg=None, x_args: Optional[dict] = None) -> str:
+    """
+    Resolve and validate explicit target_schema from Alembic attributes, -x args,
+    TARGET_SCHEMA env var, or centralized settings, without silent fallback to 'public'.
+    """
+    x_args = x_args or {}
+    env_allow = os.environ.get("ALLOW_PUBLIC_SCHEMA_MIGRATION", "").strip().lower()
+    if env_allow in ("true", "1", "yes"):
+        allow_public = True
+    elif env_allow in ("false", "0", "no"):
+        allow_public = False
+    else:
+        allow_public = bool(getattr(settings, "ALLOW_PUBLIC_SCHEMA_MIGRATION", False))
+
+    raw_schema = (
+        (cfg.attributes.get("target_schema") if cfg is not None else None)
+        or x_args.get("target_schema")
+        or os.environ.get("TARGET_SCHEMA")
+        or getattr(settings, "TARGET_SCHEMA", None)
+    )
+    if isinstance(raw_schema, str) and not raw_schema.strip():
+        raw_schema = None
+    if raw_schema is None and allow_public:
+        raw_schema = "public"
+    validated = validate_target_schema(
+        raw_schema,
+        allow_public=allow_public,
+        require_explicit=True,
+    )
+    assert validated is not None
+    return validated
 
 
 def _reject_pooler_for_isolated_schema(url: str, target_schema: Optional[str]) -> None:
@@ -218,13 +257,20 @@ def get_url() -> str:
 
 
 def run_migrations_offline() -> None:
+    cfg = context.config
+    x_args = context.get_x_argument(as_dictionary=True)
+    target_schema = resolve_target_schema(cfg, x_args)
     url = get_url()
-    context.configure(
-        url=url,
-        target_metadata=target_metadata,
-        literal_binds=True,
-        dialect_opts={"paramstyle": "named"},
-    )
+    configure_kwargs = {
+        "url": url,
+        "target_metadata": target_metadata,
+        "literal_binds": True,
+        "dialect_opts": {"paramstyle": "named"},
+    }
+    if target_schema and target_schema != "public":
+        configure_kwargs["version_table_schema"] = target_schema
+        configure_kwargs["include_schemas"] = False
+    context.configure(**configure_kwargs)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -232,15 +278,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     cfg = context.config
     x_args = context.get_x_argument(as_dictionary=True)
-    allow_public = os.environ.get("ALLOW_PUBLIC_SCHEMA_MIGRATION", "").lower() == "true"
-    raw_schema = cfg.attributes.get("target_schema") or x_args.get("target_schema")
-    if raw_schema is None and allow_public:
-        raw_schema = "public"
-    target_schema = validate_target_schema(
-        raw_schema,
-        allow_public=allow_public,
-        require_explicit=True,
-    )
+    target_schema = resolve_target_schema(cfg, x_args)
     injected_connection = cfg.attributes.get("connection")
 
     if injected_connection is not None:

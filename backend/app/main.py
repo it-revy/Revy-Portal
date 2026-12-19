@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
     if os.getenv("TESTING") != "1":
         settings.validate_production_security()
     if engine.dialect.name == "postgresql" and os.getenv("TESTING") != "1":
-        revs = verify_alembic_schema(engine)
+        revs = verify_alembic_schema(engine, target_schema=settings.TARGET_SCHEMA)
         logger.info(f"Verified PostgreSQL Alembic schema revision(s): {revs}")
     elif engine.dialect.name == "sqlite":
         init_db()

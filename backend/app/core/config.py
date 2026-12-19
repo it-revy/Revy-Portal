@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     #           MIGRATION_DATABASE_URL = revy_migration_owner Alembic connection)
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/breakfast_db"
     MIGRATION_DATABASE_URL: Optional[str] = None
+    TARGET_SCHEMA: Optional[str] = None
+    ALLOW_PUBLIC_SCHEMA_MIGRATION: bool = False
     
     # SQLite fallback for test / local environment without PostgreSQL daemon running
     FALLBACK_SQLITE_URL: str = "sqlite:///./breakfast.db"
@@ -41,6 +43,14 @@ class Settings(BaseSettings):
         "https://break-fast-management.vercel.app",
         "https://breakfast-management.onrender.com",
     ]
+
+    @field_validator("TARGET_SCHEMA", mode="before")
+    @classmethod
+    def normalize_target_schema(cls, v: Optional[str]) -> Optional[str]:
+        if isinstance(v, str):
+            stripped = v.strip()
+            return stripped or None
+        return v
 
     @field_validator("DATABASE_URL", "MIGRATION_DATABASE_URL", mode="before")
     @classmethod
