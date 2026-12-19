@@ -87,7 +87,7 @@ def test_create_lead_without_account_or_contact_fk(setup_crm_stage4_environment)
 
     assert created_lead["leadSource"] == "Inbound Call"
     assert created_lead["rating"] == "Hot"
-    assert created_lead["clientStatus"] == "New"
+    assert "clientStatus" not in created_lead
 
     assert created_lead["description"] == "Client wants to install a 50 TPD CBG plant."
     assert created_lead["industry"] == "Distilleries"

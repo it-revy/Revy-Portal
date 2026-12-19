@@ -28,10 +28,10 @@ import { useAuth } from '../../../context/AuthContext';
 import crmService from '../../../services/crmService';
 import OpportunityStageModal from './OpportunityStageModal';
 import QuotationCatalogueSelector from '../../../components/crm/QuotationCatalogueSelector';
+import CurrencySelect from '../../../components/crm/CurrencySelect';
 
 const STAGES = ['Enquiry', 'Qualify', 'Develop', 'Propose/Offer', 'Negotiate', 'Close'];
 const BUSINESS_AREAS = ['Biogas', 'WWT'];
-const APPROVED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
 
 export default function OpportunityDetailModal({
   isOpen,
@@ -59,6 +59,7 @@ export default function OpportunityDetailModal({
   const [isEditing, setIsEditing] = useState(false);
   const [editFormData, setEditFormData] = useState({
     name: '',
+    currencyId: '',
     currency: 'INR',
     estimatedValue: '',
     estimatedValueChangeReason: '',
@@ -142,6 +143,7 @@ export default function OpportunityDetailModal({
         setOpportunity(opp);
         setEditFormData({
           name: opp.name || '',
+          currencyId: opp.currencyId || '',
           currency: opp.currency || 'INR',
           estimatedValue: opp.estimatedValue !== null && opp.estimatedValue !== undefined ? opp.estimatedValue : '',
           estimatedValueChangeReason: '',
@@ -240,6 +242,7 @@ export default function OpportunityDetailModal({
     try {
       const payload = {
         name: editFormData.name.trim(),
+        currencyId: editFormData.currencyId || null,
         currency: editFormData.currency || 'INR',
         estimatedValue: editFormData.estimatedValue ? Number(editFormData.estimatedValue) : null,
         estimatedValueChangeReason: editFormData.estimatedValueChangeReason ? editFormData.estimatedValueChangeReason.trim() : undefined,
@@ -883,20 +886,19 @@ export default function OpportunityDetailModal({
                         />
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr 1fr', gap: '1rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
                         <div>
                           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
                             Currency
                           </label>
-                          <select
+                          <CurrencySelect
+                            currencyId={editFormData.currencyId}
+                            currency={editFormData.currency}
                             className="form-control"
-                            value={editFormData.currency}
-                            onChange={(e) => setEditFormData({ ...editFormData, currency: e.target.value })}
-                          >
-                            {APPROVED_CURRENCIES.map(curr => (
-                              <option key={curr} value={curr}>{curr}</option>
-                            ))}
-                          </select>
+                            onChange={({ currencyId, currency }) =>
+                              setEditFormData({ ...editFormData, currencyId, currency })
+                            }
+                          />
                         </div>
 
                         <div>
@@ -1041,6 +1043,15 @@ export default function OpportunityDetailModal({
                           </span>
                           <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--accent-primary)', marginTop: '0.2rem' }}>
                             {opportunity.stage}
+                          </div>
+                        </div>
+
+                        <div style={{ background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                          <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                            Client Relationship
+                          </span>
+                          <div style={{ fontSize: '0.95rem', fontWeight: 600, color: opportunity.clientStatus === 'New' ? '#15803d' : '#0369a1', marginTop: '0.2rem' }}>
+                            {opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || '—'))}
                           </div>
                         </div>
 

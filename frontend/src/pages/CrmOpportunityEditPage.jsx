@@ -24,6 +24,7 @@ import crmService from '../services/crmService';
 import { invoiceService } from '../services/invoiceService';
 import StatusBadge from '../components/ui/StatusBadge';
 import { PageHeader, Button } from '../components/ui';
+import CurrencySelect from '../components/crm/CurrencySelect';
 
 const CANONICAL_STAGES = [
   'Enquiry',
@@ -49,8 +50,6 @@ const BUSINESS_AREAS = [
   'Biogas',
   'WWT'
 ];
-
-const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 
 export default function CrmOpportunityEditPage() {
   const { id } = useParams();
@@ -91,7 +90,9 @@ export default function CrmOpportunityEditPage() {
     actualCloseDate: '',
     businessArea: 'Biogas',
     estimatedValue: '',
+    currencyId: '',
     currency: 'INR',
+    clientStatus: '',
     expectedCloseDate: '',
     assignedToUserId: '',
     subStatus: '',
@@ -220,7 +221,9 @@ export default function CrmOpportunityEditPage() {
             actualCloseDate: opp.actualCloseDate ? opp.actualCloseDate.slice(0, 10) : '',
             businessArea: opp.businessArea || 'Biogas',
             estimatedValue: opp.estimatedValue !== null && opp.estimatedValue !== undefined ? String(opp.estimatedValue) : '',
+            currencyId: opp.currencyId || '',
             currency: opp.currency || 'INR',
+            clientStatus: opp.clientStatus || '',
             expectedCloseDate: opp.expectedCloseDate ? opp.expectedCloseDate.slice(0, 10) : '',
             assignedToUserId: opp.assignedToUserId || opp.assigned_to_user_id || '',
             subStatus: opp.subStatus || opp.sub_status || '',
@@ -393,6 +396,7 @@ export default function CrmOpportunityEditPage() {
           : null,
         businessArea: formData.businessArea || null,
         estimatedValue: formData.estimatedValue !== '' ? Number(formData.estimatedValue) : null,
+        currencyId: formData.currencyId || null,
         currency: formData.currency,
         expectedCloseDate: formData.expectedCloseDate ? `${formData.expectedCloseDate}T00:00:00` : null,
         assignedToUserId: formData.assignedToUserId || null,
@@ -684,20 +688,17 @@ export default function CrmOpportunityEditPage() {
               {/* Estimated Value & Currency */}
               <div>
                 <label className="form-label" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                  Estimated Commercial Value (&ge; 0)
+                  Currency & Estimated Commercial Value (&ge; 0)
                 </label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <select
-                    name="currency"
-                    className="form-control"
-                    value={formData.currency}
-                    onChange={handleChange}
-                    style={{ width: '90px' }}
-                  >
-                    {CURRENCIES.map(curr => (
-                      <option key={curr} value={curr}>{curr}</option>
-                    ))}
-                  </select>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', alignItems: 'start' }}>
+                  <CurrencySelect
+                    currencyId={formData.currencyId}
+                    currency={formData.currency}
+                    onChange={({ currencyId, currency }) => {
+                      setFormData(prev => ({ ...prev, currencyId, currency }));
+                      setIsDirty(true);
+                    }}
+                  />
                   <input
                     type="number"
                     name="estimatedValue"
@@ -707,7 +708,7 @@ export default function CrmOpportunityEditPage() {
                     value={formData.estimatedValue}
                     onChange={handleChange}
                     placeholder="0.00"
-                    style={{ flex: 1 }}
+                    style={{ width: '100%' }}
                   />
                 </div>
                 {fieldErrors.estimatedValue && (
@@ -715,6 +716,28 @@ export default function CrmOpportunityEditPage() {
                     {fieldErrors.estimatedValue}
                   </div>
                 )}
+              </div>
+
+              {/* Client Relationship Status (Read-only, auto-determined) */}
+              <div>
+                <label className="form-label" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  Client Relationship Status
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  readOnly
+                  disabled
+                  value={
+                    formData.clientStatus === 'New'
+                      ? 'New – First time enquiry'
+                      : (formData.clientStatus === 'Existing' ? 'Existing' : 'Not specified')
+                  }
+                  style={{ background: '#f8fafc', color: 'var(--text-primary)', cursor: 'not-allowed' }}
+                />
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
+                  Automatically determined from the Account and cannot be edited manually.
+                </span>
               </div>
 
               {/* Expected Close Date */}

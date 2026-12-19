@@ -460,6 +460,21 @@ def update_currency(
     }
 
 
+@router.delete("/currencies/{currency_id}")
+def delete_currency(
+    currency_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(require_catalogue_admin)
+):
+    service = CatalogueService(db)
+    service.delete_currency(current_user, currency_id, request)
+    return {
+        "success": True,
+        "message": "Currency deleted successfully."
+    }
+
+
 # Tax Configurations
 @router.get("/tax-configurations")
 def list_tax_configurations(

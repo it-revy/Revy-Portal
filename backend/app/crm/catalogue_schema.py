@@ -255,20 +255,75 @@ class TestingMethodResponse(CamelResponseModel):
 
 
 class CurrencyCreate(BaseModel):
-    code: str = Field(..., max_length=10)
-    name: str = Field(..., max_length=50)
-    symbol: str = Field("₹", max_length=10)
-    exchangeRate: Decimal = Field(default=Decimal("1.0"), gt=0)
+    code: str = Field(..., min_length=1, max_length=10)
+    name: str = Field(..., min_length=1, max_length=100)
+    symbol: str = Field(..., min_length=1, max_length=10)
+    exchangeRate: Decimal = Field(..., gt=0)
     isDefault: bool = False
     isActive: bool = True
 
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, v: str) -> str:
+        clean = (v or "").strip().upper()
+        if not clean:
+            raise ValueError("Currency Code is required.")
+        return clean
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        clean = (v or "").strip()
+        if not clean:
+            raise ValueError("Currency Name is required.")
+        return clean
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, v: str) -> str:
+        clean = (v or "").strip()
+        if not clean:
+            raise ValueError("Currency Symbol is required.")
+        return clean
+
 
 class CurrencyUpdate(BaseModel):
-    name: Optional[str] = None
-    symbol: Optional[str] = None
+    code: Optional[str] = Field(default=None, min_length=1, max_length=10)
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    symbol: Optional[str] = Field(default=None, min_length=1, max_length=10)
     exchangeRate: Optional[Decimal] = Field(default=None, gt=0)
     isDefault: Optional[bool] = None
     isActive: Optional[bool] = None
+
+    @field_validator("code")
+    @classmethod
+    def validate_code(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip().upper()
+        if not clean:
+            raise ValueError("Currency Code cannot be empty.")
+        return clean
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if not clean:
+            raise ValueError("Currency Name cannot be empty.")
+        return clean
+
+    @field_validator("symbol")
+    @classmethod
+    def validate_symbol(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        clean = v.strip()
+        if not clean:
+            raise ValueError("Currency Symbol cannot be empty.")
+        return clean
 
 
 class CurrencyResponse(CamelResponseModel):

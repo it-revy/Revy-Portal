@@ -178,6 +178,10 @@ class Opportunity(Base):
             "stage IN ('Enquiry', 'Offer', 'Negotiation', 'PI Issued', 'Supply', 'Payment', 'Dormant')",
             name="ck_crm_opportunities_stage"
         ),
+        CheckConstraint(
+            "client_status IS NULL OR client_status IN ('New', 'Existing')",
+            name="ck_crm_opportunities_client_status"
+        ),
     )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -189,6 +193,7 @@ class Opportunity(Base):
 
     status = Column(String(50), nullable=False, default="Open", index=True)  # Open, Won, Lost
     stage = Column(String(50), nullable=False, default="Enquiry", index=True)  # Enquiry, Offer, Negotiation, PI Issued, Supply, Payment, Dormant
+    client_status = Column(String(50), nullable=True)  # New (First time enquiry) or Existing; auto-determined from Account
     loss_reason = Column(Text, nullable=True)
     won_reason = Column(Text, nullable=True)
     closed_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
@@ -263,18 +268,24 @@ class Lead(Base):
     lead_name = Column(String(255), nullable=True, index=True)  # Topic / Lead Name (Optional)
 
     # Section 1 - Lead-owned Contact Information
+    contact_person_name = Column(String(200), nullable=True)
     first_name = Column(String(100), nullable=True)
     last_name = Column(String(100), nullable=True)
-    job_title = Column(String(100), nullable=True)
-    business_phone = Column(String(50), nullable=True)
+    job_title = Column(String(100), nullable=True)  # Designation
+    business_phone = Column(String(50), nullable=True)  # Company Phone
     mobile_phone = Column(String(50), nullable=True)
+    alternate_mobile = Column(String(50), nullable=True)
     contact_email = Column(String(255), nullable=True, index=True)
 
     # Section 2 - Lead-owned Company Information
     company_name = Column(String(255), nullable=True, index=True)
     company_email = Column(String(255), nullable=True)
     website_link = Column(String(255), nullable=True)  # Company website
-    location = Column(String(255), nullable=True)  # Client Location
+    location = Column(String(255), nullable=True)  # Address / Client Location
+    city = Column(String(100), nullable=True)
+    state = Column(String(100), nullable=True)
+    country = Column(String(100), nullable=True)
+    postal_code = Column(String(30), nullable=True)
     site_name = Column(String(255), nullable=True)
     communication_channel = Column(String(50), nullable=True, default="Email")
     connected_date = Column(Date, nullable=True, index=True)  # Client connection date
@@ -282,12 +293,12 @@ class Lead(Base):
     # Section 3 - Additional Lead Information
     lead_source = Column(String(50), nullable=False, default="Website")  # Canonical 12 options
     rating = Column(String(50), nullable=True)  # Hot, Warm, Cold
-    client_status = Column(String(50), nullable=False, default="New")  # New or Existing (client relationship)
 
     # Section 4 - Description & Business Information
     description = Column(Text, nullable=True)
     industry = Column(String(100), nullable=True)
     number_of_employees = Column(Integer, nullable=True)
+    currency_id = Column(String(36), ForeignKey("crm_currencies.id", ondelete="RESTRICT"), nullable=True, index=True)
     currency = Column(String(10), nullable=False, default="INR")
     business_area = Column(String(50), nullable=False, default="Biogas")  # "Biogas", "WWT"
     requirement_type = Column(String(50), nullable=True)  # Preserved for backward-compatibility
@@ -339,6 +350,7 @@ class Lead(Base):
 
     account = relationship("Account", back_populates="leads")
     contact = relationship("Contact", back_populates="leads")  # Primary Contact
+    currency_rel = relationship("Currency", foreign_keys=[currency_id])
     additional_contacts = relationship(
         "Contact",
         secondary=lead_additional_contacts,

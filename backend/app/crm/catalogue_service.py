@@ -493,6 +493,13 @@ class CatalogueService:
         curr = self.db.query(Currency).filter(Currency.id == currency_id).first()
         if not curr:
             raise NotFoundError(f"Currency '{currency_id}' not found.")
+        if payload.code is not None:
+            new_code = payload.code.strip().upper()
+            if new_code != curr.code:
+                existing = self.db.query(Currency).filter(Currency.code == new_code, Currency.id != curr.id).first()
+                if existing:
+                    raise ConflictError(f"Currency '{new_code}' already exists.")
+                curr.code = new_code
         if payload.name is not None:
             curr.name = payload.name.strip()
         if payload.symbol is not None:
@@ -511,6 +518,37 @@ class CatalogueService:
         self.db.refresh(curr)
         self._audit(actor, "CRM_CATALOGUE_CURRENCY_UPDATED", "Currency", curr.id, {"code": curr.code}, request)
         return curr
+
+    def delete_currency(self, actor: CurrentUser, currency_id: str, request: Any = None) -> None:
+        from app.crm.model import Lead, Opportunity
+
+        curr = self.db.query(Currency).filter(Currency.id == currency_id).first()
+        if not curr:
+            raise NotFoundError(f"Currency '{currency_id}' not found.")
+
+        lead_ref = self.db.query(Lead.id).filter(Lead.currency_id == curr.id).first()
+        if lead_ref:
+            raise ValidationError(
+                f"Cannot delete currency '{curr.code}' because it is already referenced by existing Leads."
+            )
+
+        opp_ref = self.db.query(Opportunity.id).filter(Opportunity.currency_id == curr.id).first()
+        if opp_ref:
+            raise ValidationError(
+                f"Cannot delete currency '{curr.code}' because it is already referenced by existing Opportunities."
+            )
+
+        svc_ref = self.db.query(Service.id).filter(Service.currency_id == curr.id).first()
+        pkg_ref = self.db.query(Package.id).filter(Package.currency_id == curr.id).first()
+        if svc_ref or pkg_ref:
+            raise ValidationError(
+                f"Cannot delete currency '{curr.code}' because it is already referenced by existing Catalogue items."
+            )
+
+        code = curr.code
+        self.db.delete(curr)
+        self.db.commit()
+        self._audit(actor, "CRM_CATALOGUE_CURRENCY_DELETED", "Currency", currency_id, {"code": code}, request)
 
     # Tax Configurations
     def list_tax_configurations(self, include_inactive: bool = False) -> List[TaxConfiguration]:

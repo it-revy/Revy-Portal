@@ -21,5 +21,6 @@
 
 1. **Live PostgreSQL Migration & Trigger Verification (`RUN_PG_INTEGRATION_TESTS=1`):**
    - Must be run in an isolated staging/test PostgreSQL database before production deployment to verify `e4f5a6b7c8d9`, `c2d3e4f5a6b7`, `f5a6b7c8d9e0`, and `e6f7a8b9c0d1` triggers, `SECURITY DEFINER` functions, `revy_app_user` role grants, and `verify_alembic_schema()`.
-2. **Pre-existing Frontend Technical Debt (Non-blocking for DB migration):**
-   - `CrmOpportunityEditPage.jsx` still contains links to retired `/crm/opportunities/:id/quotations` and `/crm/proforma-invoices/:id` routes, and `PackagesPage.jsx` links to unregistered `/crm/catalogue/packages/:id/edit`.
+   2. **Pre-existing Frontend Technical Debt (Non-blocking for DB migration):**
+      - `CrmOpportunityEditPage.jsx` still contains links to retired `/crm/opportunities/:id/quotations` and `/crm/proforma-invoices/:id` routes, and `PackagesPage.jsx` links to unregistered `/crm/catalogue/packages/:id/edit`.
+      

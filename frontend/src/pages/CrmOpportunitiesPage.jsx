@@ -951,6 +951,7 @@ export default function CrmOpportunitiesPage() {
                   <th style={{ minWidth: '160px' }}>Primary Contact</th>
                   <th style={{ width: '110px' }}>Stage</th>
                   <th style={{ width: '130px' }}>Outcome</th>
+                  <th style={{ width: '160px' }}>Client Relationship</th>
                   <th style={{ width: '130px' }}>Commercial Value</th>
                   <th style={{ width: '130px' }}>Owner</th>
                   <th style={{ width: '110px' }}>Close Date</th>
@@ -960,7 +961,7 @@ export default function CrmOpportunitiesPage() {
               <tbody>
                 {opportunities.length === 0 ? (
                   <tr>
-                    <td colSpan={10} style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
+                    <td colSpan={11} style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
                       <Briefcase size={36} color="#cbd5e1" style={{ margin: '0 auto 0.75rem', display: 'block' }} />
                       <h4 style={{ margin: '0 0 0.35rem', color: 'var(--text-primary)', fontSize: '1rem' }}>No Opportunities Found</h4>
                       <p style={{ margin: 0, fontSize: '0.85rem' }}>
@@ -1046,6 +1047,24 @@ export default function CrmOpportunitiesPage() {
 
                       <td>
                         {getOutcomeBadge(opp)}
+                      </td>
+
+                      <td>
+                        {opp.clientStatus ? (
+                          <span style={{
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: opp.clientStatus === 'New' ? '#dcfce7' : '#e0f2fe',
+                            color: opp.clientStatus === 'New' ? '#15803d' : '#0369a1',
+                            fontWeight: 600,
+                            fontSize: '0.725rem',
+                            whiteSpace: 'nowrap'
+                          }}>
+                            {opp.clientStatusLabel || (opp.clientStatus === 'New' ? 'New – First time enquiry' : opp.clientStatus)}
+                          </span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>—</span>
+                        )}
                       </td>
 
                       <td style={{ whiteSpace: 'nowrap', fontWeight: 600, fontSize: '0.875rem' }}>

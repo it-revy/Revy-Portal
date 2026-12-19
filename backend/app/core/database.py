@@ -80,15 +80,27 @@ def init_db():
     Base.metadata.create_all(bind=engine)
 
 
-def verify_alembic_schema(target_engine=None, script_location: str = None):
+def verify_alembic_schema(
+    target_engine=None,
+    script_location: str = None,
+    target_schema: str = None,
+    allow_multiple_heads: bool = True,
+):
     """
     Read-only startup check verifying that live alembic_version revisions match
     all expected Alembic graph heads (supports single-head and multi-head graphs).
     Never executes DDL or migrations.
     """
+    import re
     from alembic.config import Config
     from alembic.script import ScriptDirectory
     from sqlalchemy import text
+
+    if target_schema is not None:
+        clean_schema = str(target_schema).strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", clean_schema):
+            raise RuntimeError(f"Invalid target schema {target_schema!r}.")
+        target_schema = clean_schema
 
     eng = target_engine or engine
     backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -101,27 +113,46 @@ def verify_alembic_schema(target_engine=None, script_location: str = None):
     expected_heads = set(script_dir.get_heads())
     if not expected_heads:
         raise RuntimeError("Alembic revision graph has no heads.")
+    if not allow_multiple_heads and len(expected_heads) > 1:
+        raise RuntimeError(
+            f"Alembic revision graph has disconnected branches / multiple heads: {sorted(expected_heads)}."
+        )
+
+    known_revisions = {rev.revision for rev in script_dir.walk_revisions()}
+
+    version_table = f'"{target_schema}".alembic_version' if (target_schema and eng.dialect.name == "postgresql") else "alembic_version"
+    active_schema = target_schema or ("public" if eng.dialect.name == "postgresql" else "main")
 
     try:
         with eng.connect() as conn:
-            rows = conn.execute(text("SELECT version_num FROM alembic_version")).fetchall()
+            if eng.dialect.name == "postgresql" and not target_schema:
+                active_schema = conn.execute(text("SELECT pg_catalog.current_schema()")).scalar() or "public"
+            rows = conn.execute(text(f"SELECT version_num FROM {version_table}")).fetchall()
     except Exception as exc:
         raise RuntimeError(
-            f"Schema migration required: unable to read alembic_version ({type(exc).__name__})."
+            f"Schema migration required: unable to read {version_table} in schema '{active_schema}' ({type(exc).__name__})."
         ) from exc
 
     live_revisions = {str(r[0]).strip() for r in rows if r and r[0]}
     if not live_revisions:
         raise RuntimeError(
-            "Schema migration required: alembic_version table is empty. Run Alembic migrations before starting FastAPI."
+            f"Schema migration required: {version_table} table is empty in schema '{active_schema}'. "
+            "Run Alembic migrations before starting FastAPI."
         )
 
+    unknown = live_revisions - known_revisions
     missing = expected_heads - live_revisions
     extra = live_revisions - expected_heads
     if missing or extra:
+        details = []
+        if unknown:
+            details.append(f"unknown revision(s): {sorted(unknown)}")
+        if missing:
+            details.append(f"missing head(s): {sorted(missing)}")
+        detail_suffix = f" ({'; '.join(details)})" if details else ""
         raise RuntimeError(
             f"Schema migration required: database revisions {sorted(live_revisions)} do not match "
-            f"expected Alembic head(s) {sorted(expected_heads)}."
+            f"expected Alembic head(s) {sorted(expected_heads)} in schema '{active_schema}'{detail_suffix}."
         )
 
     return sorted(live_revisions)

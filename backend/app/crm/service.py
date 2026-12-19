@@ -2224,6 +2224,22 @@ class CrmService:
         # Lead Title is optional per Section 4
         clean_title = payload.leadName.strip() if payload.leadName and payload.leadName.strip() else None
 
+        lead_curr_obj = self._resolve_opportunity_currency(
+            getattr(payload, "currencyId", None),
+            payload.currency,
+        )
+
+        # Resolve Lead-owned contact person name + first/last name
+        raw_person_name = (getattr(payload, "contactPersonName", None) or "").strip() or None
+        raw_first = payload.firstName.strip() if payload.firstName else None
+        raw_last = payload.lastName.strip() if payload.lastName else None
+        if raw_person_name and not (raw_first or raw_last):
+            parts = raw_person_name.split(maxsplit=1)
+            raw_first = parts[0]
+            raw_last = parts[1] if len(parts) > 1 else None
+        elif not raw_person_name and (raw_first or raw_last):
+            raw_person_name = f"{raw_first or ''} {raw_last or ''}".strip() or None
+
         lead = None
         for attempt in range(5):
             lead_code = get_next_sequence_id(self.db, "LEAD", "LEAD", commit=False)
@@ -2247,15 +2263,21 @@ class CrmService:
                 next_follow_up_action=payload.nextFollowUpAction.strip() if payload.nextFollowUpAction else None,
                 website_link=payload.websiteLink.strip() if payload.websiteLink else None,
                 location=payload.location.strip() if payload.location else None,
+                city=payload.city.strip() if getattr(payload, "city", None) else None,
+                state=payload.state.strip() if getattr(payload, "state", None) else None,
+                country=payload.country.strip() if getattr(payload, "country", None) else None,
+                postal_code=payload.postalCode.strip() if getattr(payload, "postalCode", None) else None,
                 site_name=payload.siteName.strip() if payload.siteName else None,
                 created_by_id=str(actor.id) if actor.id else None,
 
                 # Direct Section 1 Contact Fields
-                first_name=payload.firstName.strip() if payload.firstName else None,
-                last_name=payload.lastName.strip() if payload.lastName else None,
+                contact_person_name=raw_person_name,
+                first_name=raw_first,
+                last_name=raw_last,
                 job_title=payload.jobTitle.strip() if payload.jobTitle else None,
                 business_phone=payload.businessPhone.strip() if payload.businessPhone else None,
                 mobile_phone=payload.mobilePhone.strip() if payload.mobilePhone else None,
+                alternate_mobile=payload.alternateMobile.strip() if getattr(payload, "alternateMobile", None) else None,
                 contact_email=payload.contactEmail.strip().lower() if payload.contactEmail else None,
 
                 # Direct Section 2 Company Fields
@@ -2264,11 +2286,11 @@ class CrmService:
 
                 # Section 3 & 4 Fields
                 rating=payload.rating,
-                client_status=payload.clientStatus or "New",
                 description=payload.description.strip() if payload.description else None,
                 industry=payload.industry.strip() if payload.industry else None,
                 number_of_employees=payload.numberOfEmployees,
-                currency=payload.currency or "INR",
+                currency_id=lead_curr_obj.id if lead_curr_obj else None,
+                currency=lead_curr_obj.code if lead_curr_obj else (payload.currency or "INR"),
 
                 # Section 5 Contact Method
                 preferred_contact_method=payload.preferredContactMethod
@@ -2481,16 +2503,26 @@ class CrmService:
                 self.db.add(LeadContactMethod(lead_id=lead.id, contact_method=cm))
 
         # Direct Section 1 Contact Fields
+        if "contactPersonName" in payload.model_fields_set:
+            lead.contact_person_name = payload.contactPersonName.strip() if payload.contactPersonName else None
+            if lead.contact_person_name and "firstName" not in payload.model_fields_set and "lastName" not in payload.model_fields_set:
+                parts = lead.contact_person_name.split(maxsplit=1)
+                lead.first_name = parts[0]
+                lead.last_name = parts[1] if len(parts) > 1 else None
         if "firstName" in payload.model_fields_set:
             lead.first_name = payload.firstName.strip() if payload.firstName else None
         if "lastName" in payload.model_fields_set:
             lead.last_name = payload.lastName.strip() if payload.lastName else None
+        if ("firstName" in payload.model_fields_set or "lastName" in payload.model_fields_set) and "contactPersonName" not in payload.model_fields_set:
+            lead.contact_person_name = f"{lead.first_name or ''} {lead.last_name or ''}".strip() or None
         if "jobTitle" in payload.model_fields_set:
             lead.job_title = payload.jobTitle.strip() if payload.jobTitle else None
         if "businessPhone" in payload.model_fields_set:
             lead.business_phone = payload.businessPhone.strip() if payload.businessPhone else None
         if "mobilePhone" in payload.model_fields_set:
             lead.mobile_phone = payload.mobilePhone.strip() if payload.mobilePhone else None
+        if "alternateMobile" in payload.model_fields_set:
+            lead.alternate_mobile = payload.alternateMobile.strip() if payload.alternateMobile else None
         if "contactEmail" in payload.model_fields_set:
             lead.contact_email = payload.contactEmail.strip().lower() if payload.contactEmail else None
 
@@ -2499,20 +2531,31 @@ class CrmService:
             lead.company_name = payload.companyName.strip() if payload.companyName else None
         if "companyEmail" in payload.model_fields_set:
             lead.company_email = payload.companyEmail.strip().lower() if payload.companyEmail else None
+        if "city" in payload.model_fields_set:
+            lead.city = payload.city.strip() if payload.city else None
+        if "state" in payload.model_fields_set:
+            lead.state = payload.state.strip() if payload.state else None
+        if "country" in payload.model_fields_set:
+            lead.country = payload.country.strip() if payload.country else None
+        if "postalCode" in payload.model_fields_set:
+            lead.postal_code = payload.postalCode.strip() if payload.postalCode else None
 
         # Section 3 & 4 Fields
         if "rating" in payload.model_fields_set:
             lead.rating = payload.rating
-        if "clientStatus" in payload.model_fields_set:
-            lead.client_status = payload.clientStatus or "New"
         if "description" in payload.model_fields_set:
             lead.description = payload.description.strip() if payload.description else None
         if "industry" in payload.model_fields_set:
             lead.industry = payload.industry.strip() if payload.industry else None
         if "numberOfEmployees" in payload.model_fields_set:
             lead.number_of_employees = payload.numberOfEmployees
-        if "currency" in payload.model_fields_set:
-            lead.currency = payload.currency or "INR"
+        if "currencyId" in payload.model_fields_set or "currency" in payload.model_fields_set:
+            curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                payload.currency,
+            )
+            lead.currency_id = curr_obj.id if curr_obj else None
+            lead.currency = curr_obj.code if curr_obj else ((payload.currency or "INR").strip().upper())
         if "preferredContactMethod" in payload.model_fields_set:
             lead.preferred_contact_method = payload.preferredContactMethod
 
@@ -2966,10 +3009,12 @@ class CrmService:
                     "accountName": c_acc_name,
                 })
 
-        # Resolved contact display name & details
-        contact_name = lead.contact.name if lead.contact else None
+        # Resolved contact display name & details (Lead-owned first)
+        contact_name = getattr(lead, "contact_person_name", None)
         if not contact_name and (lead.first_name or lead.last_name):
             contact_name = f"{lead.first_name or ''} {lead.last_name or ''}".strip() or None
+        if not contact_name and lead.contact:
+            contact_name = lead.contact.name
 
         # Resolved company display name
         company_name = lead.company_name or (lead.account.name if lead.account else None)
@@ -3036,16 +3081,25 @@ class CrmService:
             "lastConnectedDate": _iso_utc(lead.last_connected_date),
             "websiteLink": lead.website_link,
             "location": lead.location,
+            "address": lead.location,
+            "city": getattr(lead, "city", None),
+            "state": getattr(lead, "state", None),
+            "country": getattr(lead, "country", None),
+            "postalCode": getattr(lead, "postal_code", None),
             "siteName": lead.site_name,
             "createdAt": _iso_utc(lead.created_at),
             "updatedAt": _iso_utc(lead.updated_at),
 
             # Section 1 Direct Contact Fields
+            "contactPersonName": contact_name,
             "firstName": lead.first_name,
             "lastName": lead.last_name,
             "jobTitle": lead.job_title,
+            "designation": lead.job_title,
             "businessPhone": lead.business_phone,
+            "companyPhone": lead.business_phone,
             "mobilePhone": lead.mobile_phone,
+            "alternateMobile": getattr(lead, "alternate_mobile", None),
             "contactEmail": lead.contact_email,
 
             # Section 2 Direct Company Fields
@@ -3054,11 +3108,14 @@ class CrmService:
 
             # Section 3 & 4 Fields
             "rating": lead.rating,
-            "clientStatus": lead.client_status or "New",
             "description": lead.description,
             "industry": lead.industry,
             "numberOfEmployees": lead.number_of_employees,
-            "currency": lead.currency or "INR",
+            "currencyId": lead.currency_id,
+            "currency": lead.currency_rel.code if getattr(lead, "currency_rel", None) else (lead.currency or "INR"),
+            "currencyName": lead.currency_rel.name if getattr(lead, "currency_rel", None) else None,
+            "currencySymbol": lead.currency_rel.symbol if getattr(lead, "currency_rel", None) else None,
+            "exchangeRate": float(lead.currency_rel.exchange_rate) if (getattr(lead, "currency_rel", None) and lead.currency_rel.exchange_rate is not None) else None,
 
             # Section 5 Contact Methods
             "contactMethods": contact_methods,
@@ -3255,6 +3312,12 @@ class CrmService:
             "originatingLeadNumber": opp.originating_lead.lead_id if opp.originating_lead else None,
             "status": opp.status or "Open",
             "stage": opp.stage or "Enquiry",
+            "clientStatus": opp.client_status,
+            "clientStatusLabel": (
+                "New – First time enquiry"
+                if opp.client_status == "New"
+                else ("Existing" if opp.client_status == "Existing" else None)
+            ),
             "lossReason": opp.loss_reason,
             "wonReason": opp.won_reason,
             "closedById": opp.closed_by_id,
@@ -3579,6 +3642,7 @@ class CrmService:
         try:
             # 1. Resolve Account
             account = None
+            account_was_created = False
             if payload.account:
                 acc_action = (payload.account.action or "create").strip().lower()
                 if acc_action == "reuse":
@@ -3656,6 +3720,7 @@ class CrmService:
                         )
                         self.db.add(account)
                         self.db.flush()
+                        account_was_created = True
                 else:
                     raise ValidationError(f"Invalid account action '{payload.account.action}'. Must be 'reuse' or 'create'.")
             else:
@@ -3685,6 +3750,7 @@ class CrmService:
                         )
                         self.db.add(account)
                         self.db.flush()
+                        account_was_created = True
 
             if not account:
                 raise ValidationError("Company / Account information is required to qualify this Lead into an Opportunity.")
@@ -3838,10 +3904,14 @@ class CrmService:
             if not existing_opp:
                 existing_opp = self.db.query(Opportunity).filter(Opportunity.originating_lead_id == lead.id).first()
 
+            derived_client_status = "New" if account_was_created else "Existing"
+
             if existing_opp:
                 opportunity = existing_opp
                 opportunity.account_id = account.id
                 opportunity.contact_id = contact.id
+                if not opportunity.client_status:
+                    opportunity.client_status = derived_client_status
                 if payload.opportunityName:
                     opportunity.name = payload.opportunityName.strip()
                 if payload.opportunityDescription:
@@ -3856,7 +3926,7 @@ class CrmService:
 
                 raw_ba = (lead.business_area or "Biogas").strip()
                 opp_ba = "WWT" if raw_ba.lower() in ("wwt", "waste water", "wastewater", "wastewater treatment (wwt)") else "Biogas"
-                curr_obj = self._resolve_opportunity_currency(None, lead.currency or "INR")
+                curr_obj = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
 
                 opportunity = Opportunity(
                     opportunity_id=opp_code,
@@ -3866,6 +3936,7 @@ class CrmService:
                     originating_lead_id=lead.id,
                     status="Open",
                     stage="Enquiry",
+                    client_status=derived_client_status,
                     business_area=opp_ba,
                     currency_id=curr_obj.id if curr_obj else None,
                     currency=curr_obj.code if curr_obj else (lead.currency or "INR"),
@@ -3909,10 +3980,6 @@ class CrmService:
             lead.converted_at = now_utc
             lead.converted_by_id = actor_user_id
             lead.updated_by_id = actor_user_id
-
-            # Optional client relationship update
-            if payload.clientStatus and payload.clientStatus in ("New", "Existing"):
-                lead.client_status = payload.clientStatus
 
             self.db.commit()
 
@@ -4389,6 +4456,7 @@ class CrmService:
             originating_lead_id=lead.id if lead else None,
             status=raw_status,
             stage=raw_stage,
+            client_status="Existing",
             loss_reason=payload.lossReason.strip() if (raw_status == "Lost" and payload.lossReason) else None,
             sub_status=sub_status_val,
             business_area=clean_ba,

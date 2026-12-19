@@ -28,6 +28,9 @@ def setup_test_database():
             contact_id_col = next((c for c in res if c[1] == 'contact_id'), None)
             if contact_id_col and contact_id_col[3] == 1:
                 needs_lead_recreate = True
+            client_status_col = next((c for c in res if c[1] == 'client_status'), None)
+            if client_status_col and client_status_col[3] == 1:
+                needs_lead_recreate = True
 
             table_sql_row = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE type='table' AND name='leads'").fetchone()
             if table_sql_row and "'Qualified'" not in (table_sql_row[0] or ""):
@@ -82,6 +85,9 @@ def setup_test_database():
             if opp_cols and not any(c[1] == 'currency_id' for c in opp_cols):
                 conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN currency_id VARCHAR(36)")
                 conn.commit()
+            if opp_cols and not any(c[1] == 'client_status' for c in opp_cols):
+                conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN client_status VARCHAR(50)")
+                conn.commit()
 
             curr_cols = conn.exec_driver_sql("PRAGMA table_info(crm_currencies)").fetchall()
             if curr_cols and not any(c[1] == 'exchange_rate' for c in curr_cols):
@@ -92,6 +98,20 @@ def setup_test_database():
             if lead_cols and not any(c[1] == 'legacy_lifecycle_status' for c in lead_cols):
                 conn.exec_driver_sql("ALTER TABLE leads ADD COLUMN legacy_lifecycle_status VARCHAR(50)")
                 conn.commit()
+            if lead_cols and not any(c[1] == 'currency_id' for c in lead_cols):
+                conn.exec_driver_sql("ALTER TABLE leads ADD COLUMN currency_id VARCHAR(36)")
+                conn.commit()
+            for new_col, col_def in (
+                ('contact_person_name', 'VARCHAR(200)'),
+                ('alternate_mobile', 'VARCHAR(50)'),
+                ('city', 'VARCHAR(100)'),
+                ('state', 'VARCHAR(100)'),
+                ('country', 'VARCHAR(100)'),
+                ('postal_code', 'VARCHAR(30)'),
+            ):
+                if lead_cols and not any(c[1] == new_col for c in lead_cols):
+                    conn.exec_driver_sql(f"ALTER TABLE leads ADD COLUMN {new_col} {col_def}")
+                    conn.commit()
 
             comm_cols = conn.exec_driver_sql("PRAGMA table_info(lead_communications)").fetchall()
             if comm_cols and not any(c[1] == 'opportunity_id' for c in comm_cols):

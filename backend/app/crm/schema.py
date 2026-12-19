@@ -624,17 +624,26 @@ class LeadCreate(BaseModel):
     leadName: Optional[str] = None
 
     # Section 1 - Contact
+    contactPersonName: Optional[str] = None
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     jobTitle: Optional[str] = None
+    designation: Optional[str] = None
     businessPhone: Optional[str] = None
+    companyPhone: Optional[str] = None
     mobilePhone: Optional[str] = None
+    alternateMobile: Optional[str] = None
     contactEmail: Optional[str] = None
 
     # Section 2 - Company
     companyName: Optional[str] = None
     websiteLink: Optional[str] = None
     location: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postalCode: Optional[str] = None
     siteName: Optional[str] = None
     communicationChannel: Optional[str] = "Email"
     connectedDate: Optional[py_date] = None
@@ -643,13 +652,13 @@ class LeadCreate(BaseModel):
     # Section 3 - Additional Lead Information
     leadSource: Optional[str] = "Website"
     rating: Optional[str] = None
-    clientStatus: Optional[str] = "New"
     assignedToUserId: Optional[str] = None
 
     # Section 4 - Description & Business Information
     description: Optional[str] = None
     industry: Optional[str] = None
     numberOfEmployees: Optional[int] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
     businessArea: Optional[str] = "Biogas"
     requirementTypes: Optional[List[str]] = None
@@ -683,10 +692,16 @@ class LeadCreate(BaseModel):
                 data["websiteLink"] = data["website"]
             if "clientLocation" in data and not data.get("location"):
                 data["location"] = data["clientLocation"]
+            if "address" in data and not data.get("location"):
+                data["location"] = data["address"]
+            if "companyPhone" in data and not data.get("businessPhone"):
+                data["businessPhone"] = data["companyPhone"]
+            if "designation" in data and not data.get("jobTitle"):
+                data["jobTitle"] = data["designation"]
+            if "mobile" in data and not data.get("mobilePhone"):
+                data["mobilePhone"] = data["mobile"]
             if "email" in data and not data.get("contactEmail"):
                 data["contactEmail"] = data["email"]
-            if "status" in data and data["status"] in ("New", "Existing") and not data.get("clientStatus"):
-                data["clientStatus"] = data["status"]
 
             # Lead title optional: empty string becomes None
             if "leadName" in data and data["leadName"] is not None:
@@ -776,16 +791,6 @@ class LeadCreate(BaseModel):
             raise ValueError(f"Invalid rating '{v}'. Must be one of: {sorted(ALLOWED_RATINGS)}")
         return clean
 
-    @field_validator("clientStatus")
-    @classmethod
-    def validate_client_status(cls, v: Optional[str]) -> str:
-        if not v:
-            return "New"
-        clean = v.strip()
-        if clean not in ALLOWED_CLIENT_STATUSES:
-            raise ValueError(f"Invalid clientStatus '{v}'. Must be 'New' or 'Existing'.")
-        return clean
-
     @field_validator("numberOfEmployees")
     @classmethod
     def validate_num_employees(cls, v: Optional[int]) -> Optional[int]:
@@ -829,17 +834,26 @@ class LeadUpdate(BaseModel):
     disqualificationReason: Optional[str] = None
 
     # Section 1 - Contact
+    contactPersonName: Optional[str] = None
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     jobTitle: Optional[str] = None
+    designation: Optional[str] = None
     businessPhone: Optional[str] = None
+    companyPhone: Optional[str] = None
     mobilePhone: Optional[str] = None
+    alternateMobile: Optional[str] = None
     contactEmail: Optional[str] = None
 
     # Section 2 - Company
     companyName: Optional[str] = None
     websiteLink: Optional[str] = None
     location: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postalCode: Optional[str] = None
     siteName: Optional[str] = None
     communicationChannel: Optional[str] = None
     connectedDate: Optional[py_date] = None
@@ -848,13 +862,13 @@ class LeadUpdate(BaseModel):
     # Section 3 - Additional Lead Information
     leadSource: Optional[str] = None
     rating: Optional[str] = None
-    clientStatus: Optional[str] = None
     assignedToUserId: Optional[str] = None
 
     # Section 4 - Description & Business Information
     description: Optional[str] = None
     industry: Optional[str] = None
     numberOfEmployees: Optional[int] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = None
     businessArea: Optional[str] = None
     requirementTypes: Optional[List[str]] = None
@@ -886,10 +900,16 @@ class LeadUpdate(BaseModel):
                 data["websiteLink"] = data["website"]
             if "clientLocation" in data and not data.get("location"):
                 data["location"] = data["clientLocation"]
+            if "address" in data and not data.get("location"):
+                data["location"] = data["address"]
+            if "companyPhone" in data and not data.get("businessPhone"):
+                data["businessPhone"] = data["companyPhone"]
+            if "designation" in data and not data.get("jobTitle"):
+                data["jobTitle"] = data["designation"]
+            if "mobile" in data and not data.get("mobilePhone"):
+                data["mobilePhone"] = data["mobile"]
             if "email" in data and not data.get("contactEmail"):
                 data["contactEmail"] = data["email"]
-            if "status" in data and data["status"] in ("New", "Existing") and not data.get("clientStatus"):
-                data["clientStatus"] = data["status"]
 
             if "leadName" in data and data["leadName"] is not None:
                 cleaned = str(data["leadName"]).strip()
@@ -954,16 +974,6 @@ class LeadUpdate(BaseModel):
         clean = v.strip()
         if clean not in ALLOWED_RATINGS:
             raise ValueError(f"Invalid rating '{v}'. Must be one of: {sorted(ALLOWED_RATINGS)}")
-        return clean
-
-    @field_validator("clientStatus")
-    @classmethod
-    def validate_client_status(cls, v: Optional[str]) -> Optional[str]:
-        if not v:
-            return None
-        clean = v.strip()
-        if clean not in ALLOWED_CLIENT_STATUSES:
-            raise ValueError(f"Invalid clientStatus '{v}'. Must be 'New' or 'Existing'.")
         return clean
 
     @field_validator("numberOfEmployees")
@@ -1066,25 +1076,37 @@ class LeadItem(BaseModel):
     updatedAt: Optional[str] = None
 
     # Section 1 Direct Contact Fields
+    contactPersonName: Optional[str] = None
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     jobTitle: Optional[str] = None
+    designation: Optional[str] = None
     businessPhone: Optional[str] = None
+    companyPhone: Optional[str] = None
     mobilePhone: Optional[str] = None
+    alternateMobile: Optional[str] = None
     contactEmail: Optional[str] = None
 
     # Section 2 Direct Company Fields
     companyName: Optional[str] = None
     companyEmail: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postalCode: Optional[str] = None
     disqualificationReason: Optional[str] = None
 
     # Section 3 & 4 Fields
     rating: Optional[str] = None
-    clientStatus: Optional[str] = "New"
     description: Optional[str] = None
     industry: Optional[str] = None
     numberOfEmployees: Optional[int] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
+    currencyName: Optional[str] = None
+    currencySymbol: Optional[str] = None
+    exchangeRate: Optional[float] = None
 
     # Section 5 Contact Methods
     contactMethods: List[str] = []
@@ -1313,6 +1335,8 @@ class OpportunityItem(BaseModel):
     originatingLeadNumber: Optional[str] = None
     status: str = "Open"
     stage: str = "Qualify"
+    clientStatus: Optional[str] = None
+    clientStatusLabel: Optional[str] = None
     lossReason: Optional[str] = None
     wonReason: Optional[str] = None
     closedById: Optional[str] = None
@@ -1607,7 +1631,6 @@ class LeadQualifyRequest(BaseModel):
     opportunityDescription: Optional[str] = None
     estimatedValue: Optional[float] = None
     assignedToUserId: Optional[str] = None
-    clientStatus: Optional[str] = None
 
 
 class LeadQualifyResponse(BaseModel):

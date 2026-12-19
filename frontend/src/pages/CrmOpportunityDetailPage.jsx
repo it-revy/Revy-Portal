@@ -987,6 +987,18 @@ export default function CrmOpportunityDetailPage() {
                 </div>
 
                 <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Client Relationship Status (Read-only)</label>
+                  <input
+                    type="text"
+                    className="crm-input"
+                    readOnly
+                    disabled
+                    value={opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || 'Not specified'))}
+                    style={{ background: '#f8fafc', cursor: 'not-allowed' }}
+                  />
+                </div>
+
+                <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Description / Technical Scope</label>
                   <textarea
                     className="crm-input"
@@ -1015,6 +1027,20 @@ export default function CrmOpportunityDetailPage() {
                     </span>
                     <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--accent-primary)', marginTop: '0.2rem' }}>
                       {opportunity.currency || 'INR'} {Number(opportunity.estimatedValue || 0).toLocaleString()}
+                      {opportunity.currencyName ? (
+                        <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)', marginLeft: '6px' }}>
+                          ({opportunity.currencyName})
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                      Client Relationship
+                    </span>
+                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: opportunity.clientStatus === 'New' ? '#15803d' : '#0369a1', marginTop: '0.2rem' }}>
+                      {opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || '—'))}
                     </div>
                   </div>
 
