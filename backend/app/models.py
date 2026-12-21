@@ -69,6 +69,14 @@ from app.crm.model import (
     ProformaInvoiceItem
 )
 
+from app.mis.model import (
+    MisUserProfile,
+    MisRecord,
+    MisActivity,
+    MisHistory,
+    MisAbsence
+)
+
 __all__ = [
     "Base",
     "Role",
@@ -133,5 +141,10 @@ __all__ = [
     "PackageVersion",
     "PackageComponent",
     "PackageAddOnConfiguration",
-    "OpportunityQuotationItem"
+    "OpportunityQuotationItem",
+    "MisUserProfile",
+    "MisRecord",
+    "MisActivity",
+    "MisHistory",
+    "MisAbsence"
 ]

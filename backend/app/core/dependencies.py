@@ -8,7 +8,7 @@ from app.users.model import User
 from app.roles.model import Role, Permission
 
 ALL_SYSTEM_MODULES = ["MIS", "BMS", "CRM", "LMS", "IMS", "LEAVE", "USERS", "DWR", "REPORTS"]
-ACTIVE_SYSTEM_MODULES = ["BMS", "USERS", "CRM"]
+ACTIVE_SYSTEM_MODULES = ["MIS", "BMS", "USERS", "CRM"]
 
 class CurrentUser:
     def __init__(
@@ -209,7 +209,10 @@ def get_current_user(
         "LMS_ADMIN", "LMS Admin",
         "IMS_ADMIN", "IMS Admin",
         "LEAVE_ADMIN", "Leave Management Admin",
+        "MIS_MANAGER", "MIS Manager",
         "MIS_ADMIN", "MIS Admin",
+        "MIS_DEPT_ADMIN", "MIS Department Admin",
+        "MIS_EMPLOYEE", "MIS Employee",
         "DWR_ADMIN", "DWR Admin",
         "REPORTS_ADMIN", "Reports Admin",
         "BMS_EMPLOYEE", "BMS Employee", "EMPLOYEE"

@@ -37,6 +37,15 @@ import CollateralPage from './pages/crm/collateral/CollateralPage';
 import InvoiceDetailPage from './pages/crm/collateral/InvoiceDetailPage';
 import CompanyInvoiceConfigPage from './pages/crm/settings/CompanyInvoiceConfigPage';
 
+// MIS Module Pages
+import MisLayout from './layouts/MisLayout';
+import MisDailyEntryPage from './pages/mis/MisDailyEntryPage';
+import MisMyHistoryPage from './pages/mis/MisMyHistoryPage';
+import MisReviewPage from './pages/mis/MisReviewPage';
+import MisConsolidatedReportPage from './pages/mis/MisConsolidatedReportPage';
+import MisAuditHistoryPage from './pages/mis/MisAuditHistoryPage';
+import MisTeamPage from './pages/mis/MisTeamPage';
+
 function AppRoutes() {
   const { user, hasPermission, hasRole, hasModuleAccess, loading } = useAuth();
 
@@ -367,9 +376,69 @@ function AppRoutes() {
       />
 
       {/* ========================================================================= */}
-      {/* 5. FUTURE MODULE PLACEHOLDERS (Disabled / Coming Soon)                     */}
+      {/* 5. MIS (Management Information System) MODULE                             */}
       {/* ========================================================================= */}
-      <Route path="/mis/*" element={<Navigate to="/portal" replace />} />
+      <Route path="/mis" element={<Navigate to="/mis/daily" replace />} />
+      <Route
+        path="/mis/daily"
+        element={
+          <MisLayout>
+            <MisDailyEntryPage />
+          </MisLayout>
+        }
+      />
+      <Route
+        path="/mis/my-history"
+        element={
+          <MisLayout>
+            <MisMyHistoryPage />
+          </MisLayout>
+        }
+      />
+      <Route
+        path="/mis/department"
+        element={
+          <MisLayout>
+            <MisReviewPage />
+          </MisLayout>
+        }
+      />
+      <Route
+        path="/mis/manager"
+        element={
+          <MisLayout requireManagerTier>
+            <MisReviewPage />
+          </MisLayout>
+        }
+      />
+      <Route
+        path="/mis/report"
+        element={
+          <MisLayout requireSeniorTier>
+            <MisConsolidatedReportPage />
+          </MisLayout>
+        }
+      />
+      <Route
+        path="/mis/audit-history"
+        element={
+          <MisLayout requireManagerTier>
+            <MisAuditHistoryPage />
+          </MisLayout>
+        }
+      />
+      <Route
+        path="/mis/team"
+        element={
+          <MisLayout requireManagerTier>
+            <MisTeamPage />
+          </MisLayout>
+        }
+      />
+
+      {/* ========================================================================= */}
+      {/* 6. FUTURE MODULE PLACEHOLDERS (Disabled / Coming Soon)                     */}
+      {/* ========================================================================= */}
       <Route path="/lms/*" element={<Navigate to="/portal" replace />} />
       <Route path="/ims/*" element={<Navigate to="/portal" replace />} />
       <Route path="/leave-management/*" element={<Navigate to="/portal" replace />} />

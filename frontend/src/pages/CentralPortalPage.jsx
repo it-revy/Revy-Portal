@@ -40,9 +40,9 @@ export const PORTAL_SERVICES = [
     name: 'MIS',
     subtitle: 'Management Information System',
     title: 'Management Information System',
-    description: 'Executive analytics, operational metrics, cross-department dashboards, and high-level enterprise KPIs.',
+    description: 'Daily planned activities, progress tracking, department reviews, reopening & MIS history.',
     icon: BarChart3,
-    isClickable: false,
+    isClickable: true,
     accentColor: '#4f46e5',
     category: 'Analytics & Management'
   },
@@ -173,6 +173,30 @@ export default function CentralPortalPage() {
       return;
     }
 
+    // 1.5. MIS (Management Information System)
+    if (mod.id === 'mis' || mod.code === 'MIS') {
+      const canAccessMis = hasModuleAccess('MIS') ||
+                           hasRole('MIS_EMPLOYEE') ||
+                           hasRole('MIS_DEPT_ADMIN') ||
+                           hasRole('MIS_MANAGER') ||
+                           hasRole('MIS_ADMIN') ||
+                           hasRole('IT_ADMIN') ||
+                           hasRole('DIRECTOR') ||
+                           hasPermission('mis.own.view') ||
+                           hasPermission('*');
+      if (canAccessMis) {
+        navigate('/mis/daily');
+      } else {
+        setInactiveModal({
+          name: mod.name,
+          title: mod.title,
+          isPermissionDenied: true,
+          message: 'Your current account does not have membership in the MIS module. Please contact your Manager or IT Administrator.'
+        });
+      }
+      return;
+    }
+
     // 2. BMS (Breakfast Management System)
     if (mod.code === 'BMS') {
       if (hasModuleAccess('BMS') || hasRole('IT_ADMIN') || hasRole('DIRECTOR') || hasPermission('*')) {
@@ -298,7 +322,7 @@ export default function CentralPortalPage() {
             <div className="portal-stats-row">
               <span className="portal-stat-badge active-stat">
                 <span className="stat-dot green"></span>
-                Active: BMS, CRM & User Management
+                Active: MIS, BMS, CRM &amp; User Management
               </span>
               <span className="portal-stat-badge pending-stat">
                 <span className="stat-dot amber"></span>
@@ -315,7 +339,17 @@ export default function CentralPortalPage() {
 
               // Access check for clickable services
               let hasAccess = false;
-              if (mod.code === 'BMS') {
+              if (mod.code === 'MIS') {
+                hasAccess = hasModuleAccess('MIS') ||
+                            hasRole('MIS_EMPLOYEE') ||
+                            hasRole('MIS_DEPT_ADMIN') ||
+                            hasRole('MIS_MANAGER') ||
+                            hasRole('MIS_ADMIN') ||
+                            hasRole('IT_ADMIN') ||
+                            hasRole('DIRECTOR') ||
+                            hasPermission('mis.own.view') ||
+                            hasPermission('*');
+              } else if (mod.code === 'BMS') {
                 hasAccess = hasModuleAccess('BMS') || hasRole('IT_ADMIN') || hasPermission('*');
               } else if (mod.code === 'USERS') {
                 hasAccess = canManageUsers;

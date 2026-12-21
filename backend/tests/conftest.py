@@ -209,6 +209,11 @@ def setup_test_database():
                 conn.exec_driver_sql("DROP TABLE IF EXISTS crm_services")
                 conn.exec_driver_sql("DROP TABLE IF EXISTS crm_service_subcategories")
                 conn.commit()
+
+            mis_cols = conn.exec_driver_sql("PRAGMA table_info(mis_records)").fetchall()
+            if mis_cols and not any(c[1] == 'status_remarks_submitted_at' for c in mis_cols):
+                conn.exec_driver_sql("ALTER TABLE mis_records ADD COLUMN status_remarks_submitted_at DATETIME")
+                conn.commit()
         except Exception:
             pass
     init_db()

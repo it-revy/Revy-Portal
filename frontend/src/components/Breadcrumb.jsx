@@ -39,6 +39,7 @@ const Breadcrumb = () => {
   // Determine Module Identity
   const isUserMgmt = path.startsWith('/user-management') || path.startsWith('/users');
   const isCRM = path.startsWith('/crm');
+  const isMIS = path.startsWith('/mis');
 
   let crumbs = [];
 
@@ -80,6 +81,26 @@ const Breadcrumb = () => {
         crumbs.push({ label: second.charAt(0).toUpperCase() + second.slice(1).replace(/-/g, ' '), isCurrent: true });
       }
     }
+  } else if (isMIS) {
+    crumbs.push({
+      label: "MIS",
+      to: "/mis/daily"
+    });
+    const segments = path.split('/').filter(Boolean);
+    const second = segments[1] || 'daily';
+    const MIS_PAGES = {
+      daily: "Daily MIS Entry",
+      'my-history': "My MIS History",
+      department: "All Department MIS",
+      manager: "All Department MIS",
+      report: "Daily Plan Report",
+      'audit-history': "MIS History",
+      team: "MIS Team & Depts"
+    };
+    crumbs.push({
+      label: MIS_PAGES[second] || second.replace(/-/g, ' '),
+      isCurrent: true
+    });
   } else if (isUserMgmt) {
     // 2. Module: User Management
     crumbs.push({

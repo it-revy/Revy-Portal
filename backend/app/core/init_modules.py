@@ -29,8 +29,8 @@ def ensure_modules_and_memberships():
             {
                 "code": "MIS",
                 "name": "MIS",
-                "description": "Management Information System — Executive analytics and corporate KPIs.",
-                "is_active": False,
+                "description": "Management Information System — Daily Work Plan, Activity Tracking, Department Review & 45-Day Audit Log.",
+                "is_active": True,
                 "is_open_to_all": False
             },
             {
@@ -111,7 +111,10 @@ def ensure_modules_and_memberships():
 
         roles_data = [
             # --- MIS Roles ---
-            {"module_code": "MIS", "code": "MIS_ADMIN", "name": "MIS Admin", "description": "Full administrative access to MIS."},
+            {"module_code": "MIS", "code": "MIS_MANAGER", "name": "MIS Manager", "description": "Common Manager access across Lab, IT, and Admin departments, Admin MIS review, reopening, and 45-day audit history."},
+            {"module_code": "MIS", "code": "MIS_DEPT_ADMIN", "name": "MIS Department Admin", "description": "Department Admin access for own MIS plus reviewing and reopening junior employees within their own department."},
+            {"module_code": "MIS", "code": "MIS_EMPLOYEE", "name": "MIS Employee", "description": "Employee access to fill, submit, update same-day status/remarks, and resubmit reopened own MIS."},
+            {"module_code": "MIS", "code": "MIS_ADMIN", "name": "MIS Admin", "description": "Administrative configuration and cross-department visibility for MIS."},
 
             # --- BMS Roles ---
             {"module_code": "BMS", "code": "BMS_ADMIN", "name": "BMS Admin", "description": "Full access to BMS operations, daily entry, employees, money, reports, and settings."},
@@ -279,6 +282,52 @@ def ensure_modules_and_memberships():
                 all_perms[c] for c in ["crm.dashboard.view", "crm.lead.view", "crm.account.view", "crm.contact.view"]
                 if c in all_perms
             ]
+
+        # MIS Module Roles Permissions
+        mis_emp_role = roles_by_module_and_code.get(("MIS", "MIS_EMPLOYEE"))
+        if mis_emp_role:
+            mis_emp_role.permissions = [
+                all_perms[c] for c in ["mis.own.view", "mis.own.create", "mis.own.edit"]
+                if c in all_perms
+            ]
+
+        mis_dept_admin_role = roles_by_module_and_code.get(("MIS", "MIS_DEPT_ADMIN"))
+        if mis_dept_admin_role:
+            mis_dept_admin_role.permissions = [
+                all_perms[c] for c in [
+                    "mis.own.view", "mis.own.create", "mis.own.edit",
+                    "mis.dept.view", "mis.dept.reopen"
+                ] if c in all_perms
+            ]
+
+        mis_manager_role = roles_by_module_and_code.get(("MIS", "MIS_MANAGER"))
+        if mis_manager_role:
+            mis_manager_role.permissions = [p for p in all_perms.values() if p.module == "MIS"]
+
+        mis_admin_role = roles_by_module_and_code.get(("MIS", "MIS_ADMIN"))
+        if mis_admin_role:
+            mis_admin_role.permissions = [p for p in all_perms.values() if p.module == "MIS"]
+
+        # Ensure the 3 core MIS Departments (Lab, IT, Admin) exist cleanly in departments table
+        from app.employees.model import Department
+        existing_depts_by_code = {d.code.upper(): d for d in db.query(Department).all() if d.code}
+        existing_depts_by_name = {d.name.strip().lower(): d for d in db.query(Department).all()}
+        mis_departments = [
+            ("LAB", "Lab", "Laboratory & Research Operations"),
+            ("IT", "IT", "Information Technology & Portal Engineering"),
+            ("ADMIN", "Admin", "Administration, Operations & Support"),
+        ]
+        for d_code, d_name, d_desc in mis_departments:
+            d_obj = existing_depts_by_code.get(d_code) or existing_depts_by_name.get(d_name.lower())
+            if not d_obj:
+                d_obj = Department(code=d_code, name=d_name, description=d_desc)
+                db.add(d_obj)
+                db.flush()
+            else:
+                if not d_obj.code:
+                    d_obj.code = d_code
+                if not d_obj.description:
+                    d_obj.description = d_desc
 
         # 4. Migrate users & memberships
         bms_mod = modules_by_code.get("BMS")

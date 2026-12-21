@@ -132,11 +132,11 @@ def health_check():
 from app.crm.router import router as crm_router
 from app.crm.catalogue_router import router as catalogue_router
 from app.crm.invoice_router import router as invoice_router
+from app.mis.router import router as mis_router
 from app.modules.services_router import (
     lms_router,
     ims_router,
     leave_router,
-    mis_router,
     dwr_router
 )
 

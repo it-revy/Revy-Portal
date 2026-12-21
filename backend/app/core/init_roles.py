@@ -89,6 +89,17 @@ def ensure_roles_and_permissions():
             ("crm.user.manage", "Manage CRM User Hub Access and Roles", "CRM"),
             ("crm.catalogue.manage", "Manage Product and Service Catalogue Masters, Pricing and Packages", "CRM"),
             ("crm.catalogue.view", "View Active Services, Packages, and Use in Quotations", "CRM"),
+            # --- MIS Module Permissions ---
+            ("mis.own.view", "View Own MIS Records", "MIS"),
+            ("mis.own.create", "Create and Submit Own MIS", "MIS"),
+            ("mis.own.edit", "Edit Own MIS (Within Policy Rules)", "MIS"),
+            ("mis.dept.view", "View Own Department Employees MIS", "MIS"),
+            ("mis.dept.reopen", "Reopen Own Department Employees MIS", "MIS"),
+            ("mis.all.view", "View All Departments MIS and Admin MIS", "MIS"),
+            ("mis.admin.reopen", "Reopen Department Admin MIS", "MIS"),
+            ("mis.history.view", "View 45-Day MIS Audit & Edit History", "MIS"),
+            ("mis.absence.manage", "Mark Employee Absences in Daily MIS", "MIS"),
+            ("mis.user.manage", "Manage MIS Department Assignments & Roles", "MIS"),
         ]
 
         for code, name, mod in standard_permissions:

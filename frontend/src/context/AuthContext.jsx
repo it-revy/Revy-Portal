@@ -14,7 +14,10 @@ const ROLE_PRIORITY = [
   'LMS_ADMIN', 'LMS Admin',
   'IMS_ADMIN', 'IMS Admin',
   'LEAVE_ADMIN', 'Leave Management Admin',
+  'MIS_MANAGER', 'MIS Manager',
   'MIS_ADMIN', 'MIS Admin',
+  'MIS_DEPT_ADMIN', 'MIS Department Admin',
+  'MIS_EMPLOYEE', 'MIS Employee',
   'DWR_ADMIN', 'DWR Admin',
   'REPORTS_ADMIN', 'Reports Admin',
   'BMS_EMPLOYEE', 'BMS Employee', 'EMPLOYEE'
