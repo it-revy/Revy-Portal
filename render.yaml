@@ -1,11 +1,14 @@
 services:
   - type: web
     name: revy-portal-backend
+    plan: free
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
-    preDeployCommand: sh /app/migrate.sh
+    # NOTE: Render Free does NOT support preDeployCommand.
+    # Run database migrations manually from Windows (backend/scripts/run_migration.ps1)
+    # against MIGRATION_DATABASE_URL BEFORE deploying new code to Render Free.
     envVars:
       - key: ENVIRONMENT
         value: production
@@ -16,10 +19,6 @@ services:
       - key: ALLOW_PUBLIC_SCHEMA_MIGRATION
         value: "true"
       - key: DATABASE_URL
-        sync: false
-      - key: MIGRATION_DATABASE_URL
-        sync: false
-      - key: ALLOW_PRODUCTION_MIGRATIONS
         sync: false
       - key: JWT_SECRET
         sync: false
