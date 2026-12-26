@@ -26,6 +26,8 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     status = Column(String(20), default="active", nullable=False)
     manager_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    department = Column(String(100), nullable=True)
+    user_role = Column(String(50), nullable=True)
     force_password_change = Column(Boolean, default=False, nullable=False)
     is_hard_deleted = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

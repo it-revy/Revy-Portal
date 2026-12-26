@@ -41,6 +41,8 @@ class UserService:
             "managerId": user.manager_id,
             "managerName": manager.name if manager else None,
             "managerUsername": manager.username if manager else None,
+            "department": user.department,
+            "userRole": user.user_role,
             "roles": roles,
             "modules": modules,
             "hasBmsEmployee": bool(emp and not emp.is_hard_deleted),
@@ -161,6 +163,9 @@ class UserService:
         if force_pwd is None:
             force_pwd = is_temporary_initial
 
+        department_val = (data.get("department") or "").strip() or None
+        user_role_val = (data.get("userRole") or "").strip() or None
+
         user = User(
             name=name,
             username=username,
@@ -169,6 +174,8 @@ class UserService:
             password_hash=password_hash,
             status=status_val,
             manager_id=manager_id,
+            department=department_val,
+            user_role=user_role_val,
             force_password_change=bool(force_pwd),
             is_hard_deleted=False
         )
@@ -275,6 +282,20 @@ class UserService:
                 user.status = new_status
                 if new_status == "inactive" and user.employee:
                     user.employee.status = "inactive"
+
+        if "department" in data:
+            new_dept = (data["department"] or "").strip() or None
+            if new_dept != user.department:
+                changes.append(f"Department: {user.department} -> {new_dept}")
+                user.department = new_dept
+                if user.employee and new_dept:
+                    user.employee.department = new_dept
+
+        if "userRole" in data:
+            new_user_role = (data["userRole"] or "").strip() or None
+            if new_user_role != user.user_role:
+                changes.append(f"User Role: {user.user_role} -> {new_user_role}")
+                user.user_role = new_user_role
 
         if "roles" in data and isinstance(data["roles"], list):
             if current_user:

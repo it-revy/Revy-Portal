@@ -140,7 +140,7 @@ export default function MisConsolidatedReportPage({ misContext }) {
                 value={departmentFilter}
                 onChange={e => setDepartmentFilter(e.target.value)}
                 options={[
-                  { value: 'ALL', label: 'All Departments (Lab, IT, Admin)' },
+                  { value: 'ALL', label: 'All' },
                   { value: 'LAB', label: 'Lab' },
                   { value: 'IT', label: 'IT' },
                   { value: 'ADMIN', label: 'Admin' }

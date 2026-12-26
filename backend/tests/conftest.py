@@ -214,6 +214,14 @@ def setup_test_database():
             if mis_cols and not any(c[1] == 'status_remarks_submitted_at' for c in mis_cols):
                 conn.exec_driver_sql("ALTER TABLE mis_records ADD COLUMN status_remarks_submitted_at DATETIME")
                 conn.commit()
+
+            user_cols = conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()
+            if user_cols:
+                if not any(c[1] == 'department' for c in user_cols):
+                    conn.exec_driver_sql("ALTER TABLE users ADD COLUMN department VARCHAR(100)")
+                if not any(c[1] == 'user_role' for c in user_cols):
+                    conn.exec_driver_sql("ALTER TABLE users ADD COLUMN user_role VARCHAR(50)")
+                conn.commit()
         except Exception:
             pass
     init_db()

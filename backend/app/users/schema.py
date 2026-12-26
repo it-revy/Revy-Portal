@@ -23,6 +23,8 @@ class UserResponse(BaseModel):
     managerId: Optional[str] = None
     managerName: Optional[str] = None
     managerUsername: Optional[str] = None
+    department: Optional[str] = None
+    userRole: Optional[str] = None
     roles: List[str] = []
     modules: List[UserModuleSummary] = []
     hasBmsEmployee: bool = False
@@ -37,6 +39,8 @@ class CreateUserRequest(BaseModel):
     phone: Optional[str] = ""
     password: Optional[str] = None
     managerId: Optional[str] = None
+    department: Optional[str] = None
+    userRole: Optional[str] = None
     status: Optional[str] = "active"
     roles: Optional[List[str]] = []
 
@@ -46,6 +50,8 @@ class UpdateUserRequest(BaseModel):
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
     managerId: Optional[str] = None
+    department: Optional[str] = None
+    userRole: Optional[str] = None
     status: Optional[str] = None
     roles: Optional[List[str]] = None
 

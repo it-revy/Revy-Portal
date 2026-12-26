@@ -63,6 +63,8 @@ const UserManagementPage = () => {
     phone: '',
     password: '',
     managerId: '',
+    department: '',
+    userRole: '',
     status: 'active',
     roles: ['EMPLOYEE']
   });
@@ -140,6 +142,8 @@ const UserManagementPage = () => {
       phone: '',
       password: '',
       managerId: '',
+      department: '',
+      userRole: '',
       status: 'active',
       roles: []
     });
@@ -162,6 +166,8 @@ const UserManagementPage = () => {
       phone: u.phone || '',
       password: '',
       managerId: u.managerId || '',
+      department: u.department || '',
+      userRole: u.userRole || '',
       status: u.status,
       roles: u.roles || []
     });
@@ -185,7 +191,12 @@ const UserManagementPage = () => {
     setError(null);
     try {
       if (modalMode === 'CREATE') {
-        const payload = { ...formData, forcePasswordChange: true };
+        const payload = {
+          ...formData,
+          department: formData.department || null,
+          userRole: formData.userRole || null,
+          forcePasswordChange: true
+        };
         if (!payload.password) delete payload.password;
         if (!payload.managerId) payload.managerId = null;
         await userService.createUser(payload);
@@ -197,6 +208,8 @@ const UserManagementPage = () => {
           email: formData.email,
           phone: formData.phone,
           managerId: formData.managerId || null,
+          department: formData.department || null,
+          userRole: formData.userRole || null,
           status: formData.status,
           roles: formData.roles
         };
@@ -744,6 +757,34 @@ const UserManagementPage = () => {
                   >
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+                <div>
+                  <label className="form-label">Department</label>
+                  <select
+                    className="form-select"
+                    value={formData.department || ''}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                  >
+                    <option value="">No Department</option>
+                    <option value="Lab">Lab</option>
+                    <option value="IT">IT</option>
+                    <option value="Admin">Admin</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Role</label>
+                  <select
+                    className="form-select"
+                    value={formData.userRole || ''}
+                    onChange={(e) => setFormData({ ...formData, userRole: e.target.value })}
+                  >
+                    <option value="">No Role</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Employee">Employee</option>
                   </select>
                 </div>
               </div>
