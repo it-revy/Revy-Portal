@@ -120,8 +120,11 @@ describe('CRM Lead Qualification, Opportunity Details & Quotation Selector Fixes
     assert.doesNotMatch(oppDetail, /<span>Account Details<\/span>/, 'Account Details card must be removed');
     assert.doesNotMatch(oppDetail, /<span>Originating Lead Context<\/span>/, 'Originating Lead Context card must be removed');
 
-    // Check Section D: Editable Contacts (Primary + Optional Additional Contacts)
-    assert.match(oppDetail, /<span>Contacts<\/span>/, 'Must render Contacts section');
+    // Check Account & Contact Information cards
+    assert.match(oppDetail, /<span>Account Information<\/span>/, 'Must render Account Information section');
+    assert.match(oppDetail, /<span>Contact Information<\/span>/, 'Must render Contact Information section');
+    assert.match(oppDetail, /Quotations \(/, 'Must render Quotations tab');
+    assert.match(oppDetail, /New Quote/, 'Must provide New Quote action');
     assert.match(oppDetail, /Edit Contacts/, 'Must allow editing Primary and Additional Contacts');
     assert.match(oppDetail, /Additional Contacts/, 'Must render Additional Contacts section');
     assert.match(oppDetail, /opportunity\.contact\.name/, 'Must display linked Contact Name');
@@ -144,7 +147,8 @@ describe('CRM Lead Qualification, Opportunity Details & Quotation Selector Fixes
     assert.match(oppDetail, /min="1"/, 'Opportunity Item Quantity input must enforce min="1"');
     assert.match(oppDetail, /step="1"/, 'Opportunity Item Quantity input must enforce step="1"');
     assert.match(oppDetail, /Quantity must be a whole number greater than zero\./, 'Opportunity Item form must display integer quantity validation message');
-    assert.doesNotMatch(oppDetail, /quotationService/, 'Opportunity Details must not couple Opportunity Items to quotationService');
+    assert.match(oppDetail, /quotationService\.listQuotations/, 'Opportunity Details Quotations tab must fetch quotations via quotationService');
+    assert.match(oppDetail, /quotationService\.listPriceLists/, 'Opportunity Details must load Price Lists via quotationService');
     assert.doesNotMatch(oppDetail, /Quotations & Commercial Invoicing/, 'Must not render retired Quotations & Commercial Invoicing panel');
     assert.doesNotMatch(oppDetail, /Create Draft Quotation/, 'Must not render retired Create Draft Quotation button');
     assert.doesNotMatch(oppDetail, /No Active Quotation/, 'Must not render retired No Active Quotation panel');

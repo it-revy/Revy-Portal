@@ -6,7 +6,7 @@ from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta, date
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import Request
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload, load_only, noload
 from sqlalchemy import func, or_, and_, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
@@ -808,6 +808,9 @@ class CrmService:
             "gstNumber": a.gst_number,
             "panNumber": a.pan_number,
             "parentAccountId": a.parent_account_id,
+            "currencyId": a.currency_id,
+            "currency": a.currency or "INR",
+            "currencySymbol": a.currency_rel.symbol if getattr(a, "currency_rel", None) else None,
             "createdById": a.created_by_id,
             "updatedById": a.updated_by_id,
             "isActive": a.is_active,
@@ -1260,6 +1263,15 @@ class CrmService:
             if not parent_acc:
                 raise NotFoundError(f"Parent account '{payload.parentAccountId}' not found.")
 
+        acc_curr_obj = None
+        if getattr(payload, "currencyId", None) or getattr(payload, "currency", None):
+            acc_curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                getattr(payload, "currency", None),
+            )
+        else:
+            acc_curr_obj = self._resolve_opportunity_currency(None, "INR")
+
         account = Account(
             account_id=account_code,
             name=payload.name.strip(),
@@ -1278,6 +1290,8 @@ class CrmService:
             gst_number=payload.gstNumber.strip() if payload.gstNumber else None,
             pan_number=payload.panNumber.strip() if payload.panNumber else None,
             parent_account_id=parent_acc.id if parent_acc else None,
+            currency_id=acc_curr_obj.id if acc_curr_obj else None,
+            currency=acc_curr_obj.code if acc_curr_obj else (getattr(payload, "currency", None) or "INR"),
             address_reconciliation_status="VERIFIED" if payload.reconciliationConfirmed else "NOT_REVIEWED",
             address_reconciled_at=datetime.now(timezone.utc) if payload.reconciliationConfirmed else None,
             address_reconciled_by_id=str(actor.id) if (payload.reconciliationConfirmed and actor.id) else None,
@@ -1406,6 +1420,13 @@ class CrmService:
             acc.gst_number = payload.gstNumber.strip() if payload.gstNumber else None
         if payload.panNumber is not None:
             acc.pan_number = payload.panNumber.strip() if payload.panNumber else None
+        if getattr(payload, "currencyId", None) is not None or getattr(payload, "currency", None) is not None:
+            acc_curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                getattr(payload, "currency", None),
+            )
+            acc.currency_id = acc_curr_obj.id if acc_curr_obj else None
+            acc.currency = acc_curr_obj.code if acc_curr_obj else (payload.currency or acc.currency)
         old_parent_id = acc.parent_account_id
         parent_changed = False
         address_synced_from_parent = False
@@ -2906,9 +2927,10 @@ class CrmService:
             .options(
                 joinedload(Lead.account),
                 joinedload(Lead.contact).joinedload(Contact.account),
-                joinedload(Lead.assigned_to),
-                joinedload(Lead.created_by),
-                joinedload(Lead.qualified_by),
+                joinedload(Lead.currency_rel),
+                joinedload(Lead.assigned_to).options(load_only(User.id, User.name, User.username, User.email), noload("*")),
+                joinedload(Lead.created_by).options(load_only(User.id, User.name, User.username), noload("*")),
+                joinedload(Lead.qualified_by).options(load_only(User.id, User.name, User.username), noload("*")),
                 joinedload(Lead.opportunity).joinedload(Opportunity.account),
                 joinedload(Lead.opportunity).joinedload(Opportunity.contact),
                 selectinload(Lead.opportunities).joinedload(Opportunity.account),
@@ -3246,7 +3268,9 @@ class CrmService:
                 "panNumber": getattr(opp.account, "pan_number", None),
                 "city": opp.account.city,
                 "state": opp.account.state,
-                "country": opp.account.country
+                "country": opp.account.country,
+                "currencyId": opp.account.currency_id,
+                "currency": opp.account.currency
             }
 
         contact_obj = None
@@ -3307,6 +3331,8 @@ class CrmService:
             "additionalContacts": additional_contacts_list,
             "account": account_obj,
             "contact": contact_obj,
+            "priceListId": opp.price_list_id,
+            "priceListName": opp.price_list.name if getattr(opp, "price_list", None) else None,
             "originatingLead": orig_lead_obj,
             "originatingLeadId": opp.originating_lead_id,
             "originatingLeadNumber": opp.originating_lead.lead_id if opp.originating_lead else None,
@@ -3703,6 +3729,7 @@ class CrmService:
                         email = (payload.account.email or lead.company_email or "").strip().lower() or None
                         address = (payload.account.address or lead.location or "").strip() or None
                         acc_biz_area = getattr(payload.account, "businessArea", None) or lead.business_area or "Biogas"
+                        lead_curr = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
 
                         account = Account(
                             account_id=account_code,
@@ -3714,6 +3741,8 @@ class CrmService:
                             email=email,
                             address=address,
                             business_area=acc_biz_area,
+                            currency_id=lead_curr.id if lead_curr else None,
+                            currency=lead_curr.code if lead_curr else (lead.currency or "INR"),
                             created_by_id=actor_user_id,
                             updated_by_id=actor_user_id,
                             is_active=True
@@ -3734,6 +3763,7 @@ class CrmService:
                         account = existing_acc
                     else:
                         account_code = get_next_sequence_id(self.db, "ACCOUNT", "ACC", commit=False)
+                        lead_curr = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
                         account = Account(
                             account_id=account_code,
                             name=acc_name,
@@ -3744,6 +3774,8 @@ class CrmService:
                             email=lead.company_email,
                             address=lead.location,
                             business_area=lead.business_area or "Biogas",
+                            currency_id=lead_curr.id if lead_curr else None,
+                            currency=lead_curr.code if lead_curr else (lead.currency or "INR"),
                             created_by_id=actor_user_id,
                             updated_by_id=actor_user_id,
                             is_active=True
@@ -3926,7 +3958,15 @@ class CrmService:
 
                 raw_ba = (lead.business_area or "Biogas").strip()
                 opp_ba = "WWT" if raw_ba.lower() in ("wwt", "waste water", "wastewater", "wastewater treatment (wwt)") else "Biogas"
-                curr_obj = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
+                # Existing Account currency takes precedence over Lead currency
+                if account and not account.currency_id and not account.currency and (lead.currency_id or lead.currency):
+                    lead_curr_fallback = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
+                    account.currency_id = lead_curr_fallback.id if lead_curr_fallback else None
+                    account.currency = lead_curr_fallback.code if lead_curr_fallback else (lead.currency or "INR")
+
+                opp_curr_id = (account.currency_id if account else None) or lead.currency_id
+                opp_curr_code = (account.currency if account else None) or lead.currency or "INR"
+                curr_obj = self._resolve_opportunity_currency(opp_curr_id, opp_curr_code)
 
                 opportunity = Opportunity(
                     opportunity_id=opp_code,
@@ -3939,7 +3979,7 @@ class CrmService:
                     client_status=derived_client_status,
                     business_area=opp_ba,
                     currency_id=curr_obj.id if curr_obj else None,
-                    currency=curr_obj.code if curr_obj else (lead.currency or "INR"),
+                    currency=curr_obj.code if curr_obj else opp_curr_code,
                     estimated_value=payload.estimatedValue,
                     description=payload.opportunityDescription or lead.description,
                     requirement_summary=lead.requirement_summary,
@@ -4278,26 +4318,37 @@ class CrmService:
                 )
             )
 
-        total_count = base_query.count()
         opps = (
             base_query
             .options(
                 joinedload(Opportunity.account),
-                joinedload(Opportunity.contact),
-                joinedload(Opportunity.originating_lead),
-                joinedload(Opportunity.assigned_to),
-                joinedload(Opportunity.created_by),
-                selectinload(Opportunity.milestones),
-                selectinload(Opportunity.consulting_engagements),
-                selectinload(Opportunity.sample_submissions),
-                selectinload(Opportunity.product_transactions),
-                selectinload(Opportunity.quotations)
+                joinedload(Opportunity.contact).noload(Contact.account),
+                joinedload(Opportunity.currency_rel),
+                joinedload(Opportunity.price_list),
+                joinedload(Opportunity.originating_lead).options(
+                    load_only(
+                        Lead.id, Lead.lead_id, Lead.lead_name, Lead.lead_source, Lead.lifecycle_status, Lead.business_area
+                    ),
+                    noload("*"),
+                ),
+                joinedload(Opportunity.assigned_to).options(load_only(User.id, User.name, User.username), noload("*")),
+                joinedload(Opportunity.created_by).options(load_only(User.id, User.name, User.username), noload("*")),
+                noload(Opportunity.additional_contacts),
+                noload(Opportunity.milestones),
+                noload(Opportunity.consulting_engagements),
+                noload(Opportunity.sample_submissions),
+                noload(Opportunity.product_transactions),
+                selectinload(Opportunity.quotations),
             )
             .order_by(Opportunity.created_at.desc())
             .offset(offset)
             .limit(limit)
             .all()
         )
+        if offset == 0 and len(opps) < limit:
+            total_count = len(opps)
+        else:
+            total_count = base_query.count()
         return [self._format_opportunity(o) for o in opps], total_count
 
     def get_opportunity(self, opp_id: str) -> Dict[str, Any]:
@@ -4435,10 +4486,14 @@ class CrmService:
         if clean_ba not in ("Biogas", "WWT"):
             raise ValidationError(f"Invalid businessArea '{payload.businessArea}'. Permitted values are: Biogas, WWT.")
 
-        curr_obj = self._resolve_opportunity_currency(
-            getattr(payload, "currencyId", None),
-            payload.currency,
-        )
+        # Account currency takes precedence for new Opportunities linked to an Account
+        if account and (account.currency_id or account.currency):
+            curr_obj = self._resolve_opportunity_currency(account.currency_id, account.currency)
+        else:
+            curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                payload.currency,
+            )
         add_contacts = self._resolve_additional_contacts(
             getattr(payload, "additionalContactIds", None),
             contact.id if contact else None,
@@ -4447,6 +4502,19 @@ class CrmService:
         act_dt = getattr(payload, "actualCloseDate", None)
         if act_dt and not isinstance(act_dt, datetime):
             act_dt = datetime.combine(act_dt, datetime.min.time(), tzinfo=timezone.utc)
+
+        opp_curr_code = curr_obj.code if curr_obj else (payload.currency or "INR")
+        selected_price_list_id = None
+        if getattr(payload, "priceListId", None) and str(payload.priceListId).strip():
+            from app.crm.quotation_model import PriceList
+            pl = self.db.query(PriceList).filter(PriceList.id == payload.priceListId.strip()).first()
+            if not pl or not pl.is_active:
+                raise ValidationError("Selected Price List is inactive or does not exist.")
+            if pl.currency and pl.currency.strip().upper() != opp_curr_code.strip().upper():
+                raise ValidationError(
+                    f"Selected Price List currency ({pl.currency}) does not match Opportunity/Account currency ({opp_curr_code})."
+                )
+            selected_price_list_id = pl.id
 
         opp = Opportunity(
             opportunity_id=opp_code,
@@ -4463,7 +4531,8 @@ class CrmService:
             expected_close_date=exp_dt,
             actual_close_date=act_dt,
             currency_id=curr_obj.id if curr_obj else None,
-            currency=curr_obj.code if curr_obj else (payload.currency or "INR"),
+            currency=opp_curr_code,
+            price_list_id=selected_price_list_id,
             estimated_value=payload.estimatedValue,
             description=payload.description,
             requirement_summary=payload.requirementSummary,
@@ -4574,55 +4643,56 @@ class CrmService:
 
     def get_pipeline_summary(self, actor: CurrentUser) -> Dict[str, Any]:
         stages = OPPORTUNITY_STAGES
-        stage_metrics = []
-        for stg in stages:
-            row = self.db.query(
-                func.count(Opportunity.id),
-                func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-            ).filter(
-                Opportunity.stage == stg,
-                Opportunity.status == "Open"
-            ).first()
-            cnt = row[0] or 0
-            val = float(Decimal(str(row[1] or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
-            stage_metrics.append({"stage": stg, "count": cnt, "totalValue": val})
-
-        open_val_row = self.db.query(
+        stage_rows = self.db.query(
+            Opportunity.stage,
+            func.count(Opportunity.id),
             func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
         ).filter(
             Opportunity.status == "Open"
-        ).first()
-        total_open_value = float(Decimal(str(open_val_row[0] or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        ).group_by(Opportunity.stage).all()
 
-        # Currency-grouped values
-        open_currencies = self.db.query(
+        stage_map = {
+            stg: (
+                int(cnt or 0),
+                float(Decimal(str(val or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            )
+            for stg, cnt, val in stage_rows
+        }
+        stage_metrics = [
+            {
+                "stage": stg,
+                "count": stage_map.get(stg, (0, 0.0))[0],
+                "totalValue": stage_map.get(stg, (0, 0.0))[1],
+            }
+            for stg in stages
+        ]
+
+        status_curr_rows = self.db.query(
+            Opportunity.status,
             Opportunity.currency,
+            func.count(Opportunity.id),
             func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-        ).filter(
-            Opportunity.status == "Open"
-        ).group_by(Opportunity.currency).all()
-        open_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in open_currencies}
+        ).group_by(Opportunity.status, Opportunity.currency).all()
 
-        won_currencies = self.db.query(
-            Opportunity.currency,
-            func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-        ).filter(
-            Opportunity.status == "Won"
-        ).group_by(Opportunity.currency).all()
-        won_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in won_currencies}
+        total_open_value = 0.0
+        open_by_currency: Dict[str, float] = {}
+        won_by_currency: Dict[str, float] = {}
+        lost_by_currency: Dict[str, float] = {}
+        status_counts = {"Open": 0, "Won": 0, "Lost": 0}
 
-        lost_currencies = self.db.query(
-            Opportunity.currency,
-            func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-        ).filter(
-            Opportunity.status == "Lost"
-        ).group_by(Opportunity.currency).all()
-        lost_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in lost_currencies}
-
-        status_counts = {}
-        for st in ["Open", "Won", "Lost"]:
-            c = self.db.query(func.count(Opportunity.id)).filter(Opportunity.status == st).scalar() or 0
-            status_counts[st] = c
+        for st, curr, cnt, val in status_curr_rows:
+            st_key = st or "Open"
+            curr_key = curr or "INR"
+            c_int = int(cnt or 0)
+            v_flt = float(Decimal(str(val or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            status_counts[st_key] = status_counts.get(st_key, 0) + c_int
+            if st_key == "Open":
+                total_open_value = float(Decimal(str(total_open_value + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                open_by_currency[curr_key] = float(Decimal(str(open_by_currency.get(curr_key, 0.0) + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            elif st_key == "Won":
+                won_by_currency[curr_key] = float(Decimal(str(won_by_currency.get(curr_key, 0.0) + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            elif st_key == "Lost":
+                lost_by_currency[curr_key] = float(Decimal(str(lost_by_currency.get(curr_key, 0.0) + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
         total_count = sum(status_counts.values())
 
@@ -4806,6 +4876,22 @@ class CrmService:
                 changes["currency"] = {"old": opp.currency, "new": new_code}
                 opp.currency = new_code
                 opp.currency_id = new_curr_id
+
+        if "priceListId" in payload.model_fields_set:
+            new_pl_id = payload.priceListId.strip() if payload.priceListId and str(payload.priceListId).strip() else None
+            if new_pl_id:
+                from app.crm.quotation_model import PriceList
+                pl = self.db.query(PriceList).filter(PriceList.id == new_pl_id).first()
+                if not pl or not pl.is_active:
+                    raise ValidationError("Selected Price List is inactive or does not exist.")
+                opp_curr = (opp.account.currency if opp.account and opp.account.currency else None) or opp.currency or "INR"
+                if pl.currency and pl.currency.strip().upper() != opp_curr.strip().upper():
+                    raise ValidationError(
+                        f"Selected Price List currency ({pl.currency}) does not match Account/Opportunity currency ({opp_curr})."
+                    )
+            if new_pl_id != opp.price_list_id:
+                changes["price_list_id"] = {"old": opp.price_list_id, "new": new_pl_id}
+                opp.price_list_id = new_pl_id
 
         if payload.estimatedValue is not None:
             if payload.estimatedValue < 0:

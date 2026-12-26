@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   Briefcase,
   Building,
@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   FileText,
+  FileCheck,
   DollarSign,
   Tag,
   Mail,
@@ -28,6 +29,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import crmService from '../services/crmService';
 import catalogueService from '../services/catalogueService';
+import quotationService from '../services/quotationService';
 import { PageHeader, Button } from '../components/ui';
 
 const BUSINESS_AREAS = ['Biogas', 'WWT'];
@@ -35,6 +37,7 @@ const BUSINESS_AREAS = ['Biogas', 'WWT'];
 export default function CrmOpportunityDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { hasPermission } = useAuth();
 
   const [opportunity, setOpportunity] = useState(null);
@@ -53,6 +56,7 @@ export default function CrmOpportunityDetailPage() {
     name: '',
     currencyId: '',
     currency: 'INR',
+    priceListId: '',
     estimatedValue: '',
     expectedCloseDate: '',
     actualCloseDate: '',
@@ -62,9 +66,11 @@ export default function CrmOpportunityDetailPage() {
     requirementTypes: []
   });
 
-  // Currency Master lookup state
+  // Currency Master & Price List lookup state
   const [currencies, setCurrencies] = useState([]);
   const [currencySearch, setCurrencySearch] = useState('');
+  const [availablePriceLists, setAvailablePriceLists] = useState([]);
+  const [selectedPriceListDetail, setSelectedPriceListDetail] = useState(null);
 
   // Contact Management state (Primary Contact + Optional Additional Contacts)
   const [isEditingContacts, setIsEditingContacts] = useState(false);
@@ -75,8 +81,16 @@ export default function CrmOpportunityDetailPage() {
   const [pendingAdditionalContactId, setPendingAdditionalContactId] = useState('');
   const [savingContacts, setSavingContacts] = useState(false);
 
-  // Active Tab: 'details' | 'items'
-  const [activeTab, setActiveTab] = useState('details');
+  // Active Tab: 'details' | 'items' | 'quotations'
+  const initialTab = ['details', 'items', 'quotations'].includes(searchParams.get('tab'))
+    ? searchParams.get('tab')
+    : 'details';
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  // Quotations Subgrid State
+  const [opportunityQuotations, setOpportunityQuotations] = useState([]);
+  const [loadingQuotations, setLoadingQuotations] = useState(false);
+  const [quotationsError, setQuotationsError] = useState(null);
 
   // Independent Opportunity Items State (strictly separate from Quotation Items)
   const [opportunityItems, setOpportunityItems] = useState([]);
@@ -163,6 +177,7 @@ export default function CrmOpportunityDetailPage() {
           name: opp.name || '',
           currencyId: opp.currencyId || '',
           currency: opp.currency || 'INR',
+          priceListId: opp.priceListId || '',
           estimatedValue: opp.estimatedValue != null ? String(opp.estimatedValue) : '',
           expectedCloseDate: opp.expectedCloseDate ? opp.expectedCloseDate.slice(0, 10) : '',
           actualCloseDate: opp.actualCloseDate ? opp.actualCloseDate.slice(0, 10) : '',
@@ -198,6 +213,69 @@ export default function CrmOpportunityDetailPage() {
       setLoadingItems(false);
     }
   }, [id]);
+
+  // Fetch Quotations linked to this Opportunity
+  const fetchOpportunityQuotations = useCallback(async () => {
+    const targetOppId = opportunity?.id || id;
+    if (!targetOppId) return;
+    setLoadingQuotations(true);
+    setQuotationsError(null);
+    try {
+      const res = await quotationService.listQuotations({ opportunityId: targetOppId, limit: 100 });
+      setOpportunityQuotations(res.data?.quotations || []);
+    } catch (err) {
+      console.error('Failed to load opportunity quotations:', err);
+      setQuotationsError(err.response?.data?.message || err.response?.data?.detail || err.message || 'Failed to load quotations.');
+      setOpportunityQuotations([]);
+    } finally {
+      setLoadingQuotations(false);
+    }
+  }, [opportunity?.id, id]);
+
+  useEffect(() => {
+    if (opportunity?.id) {
+      fetchOpportunityQuotations();
+    }
+  }, [opportunity?.id, fetchOpportunityQuotations]);
+
+  // Load active & valid Price Lists matching Opportunity/Account currency
+  useEffect(() => {
+    const targetCurrency = (opportunity?.account?.currency || editFormData.currency || opportunity?.currency || 'INR').toUpperCase();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    let cancelled = false;
+    async function loadPriceListsForOpp() {
+      try {
+        const res = await quotationService.listPriceLists(true, { currency: targetCurrency, validOn: todayIso });
+        if (!cancelled && res.data?.success) {
+          setAvailablePriceLists(res.data.price_lists || []);
+        }
+      } catch (err) {
+        console.warn('Failed to load Price Lists for Opportunity:', err);
+      }
+    }
+    loadPriceListsForOpp();
+    return () => { cancelled = true; };
+  }, [opportunity?.account?.currency, opportunity?.currency, editFormData.currency]);
+
+  // Load full details of the selected Opportunity Price List (for Add Item pricing)
+  useEffect(() => {
+    const plId = opportunity?.priceListId;
+    if (!plId) {
+      setSelectedPriceListDetail(null);
+      return;
+    }
+    let cancelled = false;
+    quotationService.getPriceList(plId)
+      .then((res) => {
+        if (!cancelled && res.data?.price_list) {
+          setSelectedPriceListDetail(res.data.price_list);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedPriceListDetail(null);
+      });
+    return () => { cancelled = true; };
+  }, [opportunity?.priceListId]);
 
   // Fetch active Service Master options for Add Item modal
   const fetchActiveServices = useCallback(async () => {
@@ -410,6 +488,7 @@ export default function CrmOpportunityDetailPage() {
         name: editFormData.name.trim(),
         currencyId: editFormData.currencyId || null,
         currency: editFormData.currency,
+        priceListId: editFormData.priceListId || null,
         estimatedValue: editFormData.estimatedValue !== '' ? Number(editFormData.estimatedValue) : null,
         expectedCloseDate: editFormData.expectedCloseDate || null,
         actualCloseDate: editFormData.actualCloseDate || null,
@@ -673,24 +752,32 @@ export default function CrmOpportunityDetailPage() {
 
       {/* A. Opportunity Header */}
       <PageHeader
+        style={{
+          paddingBottom: '1rem',
+          marginBottom: '1.25rem',
+          borderBottom: '1px solid #e2e8f0',
+          alignItems: 'flex-start',
+          gap: '1rem'
+        }}
         title={opportunity.name}
-        subtitle={`Opportunity ID: ${opportunity.opportunityId || opportunity.id} • Created on ${formatDateTime(opportunity.createdAt)}`}
-        breadcrumbs={[
-          { label: 'CRM', to: '/crm/dashboard' },
-          { label: 'Opportunities', to: '/crm/opportunities' },
-          { label: opportunity.opportunityId || opportunity.id }
-        ]}
-        actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            {/* Sales Stage Badge */}
+        subtitle={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+            <span style={{ fontWeight: 600, color: 'var(--color-text-primary, #0f172a)' }}>
+              {opportunity.opportunityId || opportunity.id}
+            </span>
+            <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <Clock size={13} />
+              <span>Created {formatDateTime(opportunity.createdAt)}</span>
+            </span>
+            <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
             <span
               style={{
                 ...stageStyle,
-                padding: '4px 10px',
-                borderRadius: '6px',
-                fontSize: '0.825rem',
-                fontWeight: 700,
-                letterSpacing: '0.02em',
+                padding: '2px 8px',
+                borderRadius: '4px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px'
@@ -698,8 +785,6 @@ export default function CrmOpportunityDetailPage() {
             >
               Stage: {opportunity.stage || 'Enquiry'}
             </span>
-
-            {/* Status Badge */}
             <span
               className={`status-badge ${opportunity.status === 'Won'
                 ? 'success'
@@ -710,35 +795,48 @@ export default function CrmOpportunityDetailPage() {
             >
               {opportunity.status || 'Open'}
             </span>
-
-            {/* Owner Tag */}
             {opportunity.assignedToName && (
-              <span style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#f8fafc', padding: '4px 8px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
-                <User size={13} />
-                <span>{opportunity.assignedToName}</span>
-              </span>
+              <>
+                <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <User size={13} />
+                  <span>{opportunity.assignedToName}</span>
+                </span>
+              </>
             )}
-
-            {/* Edit Overview Action */}
-            {canEdit && (
-              <Button
-                variant="secondary"
-                size="md"
-                icon={Edit}
-                onClick={() => setIsEditing(!isEditing)}
-              >
-                {isEditing ? 'Cancel Edit' : 'Edit Overview'}
-              </Button>
-            )}
-
+          </span>
+        }
+        breadcrumbs={[
+          { label: 'CRM', to: '/crm/dashboard' },
+          { label: 'Opportunities', to: '/crm/opportunities' },
+          { label: opportunity.opportunityId || opportunity.id }
+        ]}
+        actions={
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: '0.5rem',
+              flexWrap: 'wrap'
+            }}
+          >
             {/* Automated Stage Business Transition Actions */}
             {opportunity?.stage === 'PI Issued' && (
               <Button
-                variant="primary"
-                size="md"
+                variant="success"
+                size="sm"
                 icon={CheckCircle2}
                 onClick={handleConfirmOrder}
                 title="Confirm client order and initiate supply execution"
+                style={{
+                  background: '#16a34a',
+                  borderColor: '#16a34a',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  borderRadius: '8px',
+                  boxShadow: '0 1px 2px rgba(22, 163, 74, 0.2)'
+                }}
               >
                 Confirm Order & Supply
               </Button>
@@ -747,45 +845,77 @@ export default function CrmOpportunityDetailPage() {
             {opportunity?.stage === 'Supply' && (
               <Button
                 variant="primary"
-                size="md"
+                size="sm"
                 icon={DollarSign}
                 onClick={handleTrackPayment}
                 title="Commence payment collection and outstanding tracking"
+                style={{ fontWeight: 600, borderRadius: '8px' }}
               >
                 Track Payment
-              </Button>
-            )}
-
-            {opportunity?.stage !== 'Dormant' && (
-              <Button
-                variant="secondary"
-                size="md"
-                icon={Clock}
-                onClick={handleMarkDormant}
-                title="Mark opportunity inactive or put on hold"
-              >
-                Mark Dormant
               </Button>
             )}
 
             {opportunity?.stage === 'Dormant' && (
               <Button
                 variant="primary"
-                size="md"
+                size="sm"
                 icon={RefreshCw}
                 onClick={handleReactivate}
                 title="Reactivate dormant opportunity"
+                style={{ fontWeight: 600, borderRadius: '8px' }}
               >
                 Reactivate
+              </Button>
+            )}
+
+            {/* Edit Overview Action */}
+            {canEdit && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Edit}
+                onClick={() => setIsEditing(!isEditing)}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
+              >
+                {isEditing ? 'Cancel Edit' : 'Edit Overview'}
+              </Button>
+            )}
+
+            {opportunity?.stage !== 'Dormant' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Clock}
+                onClick={handleMarkDormant}
+                title="Mark opportunity inactive or put on hold"
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
+              >
+                Mark Dormant
               </Button>
             )}
 
             {/* Back Action */}
             <Button
               variant="secondary"
-              size="md"
+              size="sm"
               icon={ArrowLeft}
               onClick={() => navigate('/crm/opportunities')}
+              style={{
+                background: '#ffffff',
+                borderColor: '#cbd5e1',
+                color: '#0f172a',
+                borderRadius: '8px'
+              }}
             >
               Opportunities
             </Button>
@@ -854,551 +984,742 @@ export default function CrmOpportunityDetailPage() {
             Items ({opportunityItems.length})
           </span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'quotations'}
+          onClick={() => {
+            setActiveTab('quotations');
+            setSearchParams({ tab: 'quotations' }, { replace: true });
+          }}
+          style={{
+            padding: '0.65rem 1.25rem',
+            border: 'none',
+            borderBottom: activeTab === 'quotations' ? '2px solid var(--accent-primary)' : '2px solid transparent',
+            marginBottom: '-2px',
+            background: 'transparent',
+            color: activeTab === 'quotations' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+            fontWeight: activeTab === 'quotations' ? 700 : 500,
+            fontSize: '0.9rem',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+          }}
+        >
+          <FileCheck size={16} />
+          <span>
+            Quotations ({opportunityQuotations.length})
+          </span>
+        </button>
       </div>
 
       {/* TAB 1: OPPORTUNITY DETAILS */}
       {activeTab === 'details' && (
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.5rem', alignItems: 'start', marginTop: '0.5rem' }}>
-        {/* Left Column: Details, Log Interaction */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.5rem', alignItems: 'start', marginTop: '0.5rem' }}>
+          {/* Left Column: Details, Log Interaction */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
-          {/* B. Opportunity Details & Scope Panel */}
-          <div className="glass-panel" style={{ padding: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Briefcase size={18} color="var(--accent-primary)" />
-                <span>Opportunity Details & Scope</span>
-              </h3>
-              {canEdit && !isEditing && (
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(true)}
-                  style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.825rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                >
-                  <Edit size={13} />
-                  <span>Edit Details</span>
-                </button>
-              )}
-            </div>
-
-            {isEditing ? (
-              <form onSubmit={handleSaveOverview} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Opportunity Title *</label>
-                  <input
-                    type="text"
-                    className="crm-input"
-                    value={editFormData.name}
-                    onChange={e => setEditFormData({ ...editFormData, name: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Business Area *</label>
-                    <select
-                      className="crm-select"
-                      value={editFormData.businessArea}
-                      onChange={e => setEditFormData({ ...editFormData, businessArea: e.target.value })}
-                      required
-                    >
-                      {BUSINESS_AREAS.map(a => (
-                        <option key={a} value={a}>{a}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Expected Close Date</label>
-                    <input
-                      type="date"
-                      className="crm-input"
-                      value={editFormData.expectedCloseDate}
-                      onChange={e => setEditFormData({ ...editFormData, expectedCloseDate: e.target.value })}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Actual Close Date</label>
-                    <input
-                      type="date"
-                      className="crm-input"
-                      value={editFormData.actualCloseDate}
-                      onChange={e => setEditFormData({ ...editFormData, actualCloseDate: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.8fr', gap: '1rem' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Currency (Currency Master)</label>
-                    <input
-                      type="text"
-                      className="crm-input"
-                      style={{ marginBottom: '0.4rem' }}
-                      placeholder="Search currency code or name..."
-                      value={currencySearch}
-                      onChange={e => setCurrencySearch(e.target.value)}
-                    />
-                    <select
-                      className="crm-select"
-                      value={editFormData.currencyId || editFormData.currency}
-                      onChange={e => {
-                        const val = e.target.value;
-                        const matched = currencies.find(c => c.id === val || c.code === val);
-                        if (matched) {
-                          setEditFormData({ ...editFormData, currencyId: matched.id, currency: matched.code });
-                        } else {
-                          setEditFormData({ ...editFormData, currencyId: '', currency: val });
-                        }
-                      }}
-                    >
-                      {currencies.length === 0 ? (
-                        <option value={editFormData.currency || 'INR'}>{editFormData.currency || 'INR'}</option>
-                      ) : (
-                        currencies
-                          .filter(c => {
-                            const q = currencySearch.trim().toLowerCase();
-                            if (!q) return true;
-                            return (c.code || '').toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(q);
-                          })
-                          .map(c => (
-                            <option key={c.id} value={c.id}>
-                              {c.code} — {c.name} ({c.symbol})
-                            </option>
-                          ))
-                      )}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Estimated Deal Value</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      className="crm-input"
-                      placeholder="0.00"
-                      value={editFormData.estimatedValue}
-                      onChange={e => setEditFormData({ ...editFormData, estimatedValue: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Client Relationship Status (Read-only)</label>
-                  <input
-                    type="text"
-                    className="crm-input"
-                    readOnly
-                    disabled
-                    value={opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || 'Not specified'))}
-                    style={{ background: '#f8fafc', cursor: 'not-allowed' }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Description / Technical Scope</label>
-                  <textarea
-                    className="crm-input"
-                    rows={3}
-                    value={editFormData.description}
-                    onChange={e => setEditFormData({ ...editFormData, description: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-                  <Button type="button" variant="secondary" onClick={handleCancelOverview} disabled={savingOverview}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" variant="primary" disabled={savingOverview}>
-                    {savingOverview ? 'Saving...' : 'Save Changes'}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-                {/* 2-column key metrics */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                      Estimated Value
-                    </span>
-                    <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--accent-primary)', marginTop: '0.2rem' }}>
-                      {opportunity.currency || 'INR'} {Number(opportunity.estimatedValue || 0).toLocaleString()}
-                      {opportunity.currencyName ? (
-                        <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)', marginLeft: '6px' }}>
-                          ({opportunity.currencyName})
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                      Client Relationship
-                    </span>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: opportunity.clientStatus === 'New' ? '#15803d' : '#0369a1', marginTop: '0.2rem' }}>
-                      {opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || '—'))}
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                      Expected Close Date
-                    </span>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-                      {formatDateOnly(opportunity.expectedCloseDate)}
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                      Actual Close Date
-                    </span>
-                    <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
-                      {formatDateOnly(opportunity.actualCloseDate)}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Attributes Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9' }}>
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      Business Area
-                    </label>
-                    <div style={{ marginTop: '0.25rem' }}>
-                      <span style={{
-                        padding: '3px 8px',
-                        borderRadius: '4px',
-                        fontSize: '0.825rem',
-                        fontWeight: 600,
-                        background: opportunity.businessArea === 'Biogas' ? '#fef3c7' : '#e0f2fe',
-                        color: opportunity.businessArea === 'Biogas' ? '#b45309' : '#0369a1'
-                      }}>
-                        {opportunity.businessArea || 'Biogas'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      Requirement Types
-                    </label>
-                    <div style={{ marginTop: '0.25rem', display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                      {(opportunity.requirementTypes && opportunity.requirementTypes.length > 0 ? opportunity.requirementTypes : ['Consulting']).map((type, idx) => (
-                        <span
-                          key={idx}
-                          style={{
-                            padding: '2px 7px',
-                            borderRadius: '4px',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            background: '#f1f5f9',
-                            color: '#334155',
-                            border: '1px solid #cbd5e1'
-                          }}
-                        >
-                          {type}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      Opportunity Source
-                    </label>
-                    <div style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
-                      {opportunity.originatingLead?.leadSource || opportunity.opportunitySource || 'Qualified Lead'}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      Owner / Assigned To
-                    </label>
-                    <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
-                      {opportunity.assignedToName || 'Unassigned'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Scope & Description */}
-                <div>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                    Scope of Work & Technical Description
-                  </label>
-                  <div style={{
-                    marginTop: '0.35rem',
-                    padding: '0.85rem 1rem',
-                    background: '#f8fafc',
-                    borderRadius: '8px',
-                    border: '1px solid #e2e8f0',
-                    fontSize: '0.875rem',
-                    color: opportunity.description || opportunity.requirementSummary ? '#1e293b' : 'var(--text-muted)',
-                    lineHeight: 1.6,
-                    whiteSpace: 'pre-wrap'
-                  }}>
-                    {opportunity.description || opportunity.requirementSummary || 'No detailed scope of work recorded for this opportunity.'}
-                  </div>
-                </div>
-
-                {/* Closed Reason (if Won or Lost) */}
-                {(opportunity.status === 'Won' || opportunity.status === 'Lost') && (
-                  <div style={{
-                    padding: '0.85rem 1rem',
-                    borderRadius: '8px',
-                    background: opportunity.status === 'Won' ? '#f0fdf4' : '#fef2f2',
-                    border: `1px solid ${opportunity.status === 'Won' ? '#bbf7d0' : '#fecaca'}`,
-                    color: opportunity.status === 'Won' ? '#166534' : '#991b1b',
-                    fontSize: '0.85rem'
-                  }}>
-                    <strong>{opportunity.status === 'Won' ? 'Won Reason:' : 'Loss Reason:'}</strong>{' '}
-                    <span>{opportunity.wonReason || opportunity.lossReason || 'No specific reason documented.'}</span>
-                  </div>
-                )}
-
-                {/* Metadata Timestamps */}
-                <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
-                  <span>Created: {formatDateTime(opportunity.createdAt)}</span>
-                  <span>Updated: {formatDateTime(opportunity.updatedAt)}</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* E. Log Interaction & Interaction History Panel */}
-          <div className="glass-panel" style={{ padding: '1.5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div>
+            {/* B. Opportunity Details & Scope Panel */}
+            <div className="glass-panel" style={{ padding: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Clock size={18} color="var(--accent-primary)" />
-                  <span>Interaction History & Touchpoints</span>
+                  <Briefcase size={18} color="var(--accent-primary)" />
+                  <span>Opportunity Details & Scope</span>
                 </h3>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                  Chronological record of client calls, meetings, technical discussions, and proposals.
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={Plus}
-                  onClick={() => setIsCommModalOpen(true)}
-                >
-                  Log Interaction
-                </Button>
-              </div>
-            </div>
-
-            {/* Channel Filters */}
-            <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-              {['ALL', 'PHONE', 'EMAIL', 'MEETING', 'SITE_VISIT', 'WHATSAPP', 'NOTE'].map(ch => (
-                <button
-                  key={ch}
-                  type="button"
-                  onClick={() => setCommChannelFilter(ch)}
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: '4px',
-                    fontSize: '0.75rem',
-                    border: '1px solid',
-                    borderColor: commChannelFilter === ch ? 'var(--accent-primary)' : '#e2e8f0',
-                    background: commChannelFilter === ch ? '#eff6ff' : '#ffffff',
-                    color: commChannelFilter === ch ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    fontWeight: commChannelFilter === ch ? 700 : 500,
-                    cursor: 'pointer'
-                  }}
-                >
-                  {ch === 'ALL' ? 'All Channels' : ch.replace('_', ' ')}
-                </button>
-              ))}
-            </div>
-
-            {/* Communications Timeline */}
-            {loadingComms ? (
-              <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-                Loading interaction records...
-              </div>
-            ) : filteredCommunications.length === 0 ? (
-              <div style={{ padding: '2rem', textAlign: 'center', background: '#f8fafc', border: '1px dashed #e2e8f0', borderRadius: '8px' }}>
-                <MessageSquare size={28} color="#94a3b8" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
-                <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>No Interactions Logged</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  Click &quot;Log Interaction&quot; to record calls, emails, or on-site visits with this client.
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {filteredCommunications.map((comm) => (
-                  <div
-                    key={comm.id}
-                    style={{
-                      padding: '0.85rem 1rem',
-                      background: comm.isLeadHistory ? '#fbfcfe' : '#ffffff',
-                      border: `1px solid ${comm.isLeadHistory ? '#e2e8f0' : '#cbd5e1'}`,
-                      borderLeft: `4px solid ${comm.isLeadHistory ? '#94a3b8' : 'var(--accent-primary)'}`,
-                      borderRadius: '6px'
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <span style={{
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          background: '#f1f5f9',
-                          color: '#334155'
-                        }}>
-                          {comm.communicationChannel || 'NOTE'}
-                        </span>
-                        {comm.isLeadHistory && (
-                          <span style={{
-                            padding: '1px 5px',
-                            borderRadius: '3px',
-                            fontSize: '0.68rem',
-                            fontWeight: 600,
-                            background: '#fef3c7',
-                            color: '#b45309'
-                          }}>
-                            Lead History
-                          </span>
-                        )}
-                        <span style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
-                          {comm.subject || `${comm.communicationChannel} Interaction`}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        {formatDateTime(comm.communicationDate || comm.createdAt)}
-                      </span>
-                    </div>
-
-                    <div style={{ fontSize: '0.85rem', color: '#334155', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                      {comm.summary || comm.notes || 'No description provided.'}
-                    </div>
-
-                    {(comm.outcome || comm.nextFollowUpDate) && (
-                      <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', paddingTop: '0.4rem', borderTop: '1px dashed #f1f5f9', fontSize: '0.75rem' }}>
-                        {comm.outcome && (
-                          <span style={{ color: '#0369a1', fontWeight: 600 }}>
-                            Outcome: {comm.outcome}
-                          </span>
-                        )}
-                        {comm.nextFollowUpDate && (
-                          <span style={{ color: '#b45309', fontWeight: 500 }}>
-                            Next Follow-up: {formatDateOnly(comm.nextFollowUpDate)}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Contacts, Stage History */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-
-          {/* D. Contacts Panel (Editable Primary Contact + Optional Additional Contacts) */}
-          <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
-              <h4 style={{
-                margin: 0,
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                color: 'var(--text-primary)'
-              }}>
-                <User size={16} color="var(--accent-primary)" />
-                <span>Contacts</span>
-              </h4>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                {canEdit && !isEditingContacts && (
+                {canEdit && !isEditing && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedPrimaryContactId(opportunity.contactId || '');
-                      setSelectedAdditionalContactIds(opportunity.additionalContactIds || []);
-                      setContactSearch('');
-                      setPendingAdditionalContactId('');
-                      setIsEditingContacts(true);
-                    }}
-                    style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    onClick={() => setIsEditing(true)}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.825rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                   >
-                    <Edit size={12} />
-                    <span>Edit Contacts</span>
+                    <Edit size={13} />
+                    <span>Edit Details</span>
                   </button>
                 )}
               </div>
-            </div>
 
-            {isEditingContacts ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
-                    Search Contacts
-                  </label>
-                  <input
-                    type="text"
-                    className="crm-input"
-                    placeholder="Filter contacts by name or email..."
-                    value={contactSearch}
-                    onChange={(e) => setContactSearch(e.target.value)}
-                  />
-                </div>
+              {isEditing ? (
+                <form onSubmit={handleSaveOverview} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Opportunity Title *</label>
+                    <input
+                      type="text"
+                      className="crm-input"
+                      value={editFormData.name}
+                      onChange={e => setEditFormData({ ...editFormData, name: e.target.value })}
+                      required
+                    />
+                  </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
-                    Primary Contact
-                  </label>
-                  <select
-                    className="crm-select"
-                    value={selectedPrimaryContactId}
-                    onChange={(e) => {
-                      const nextPrimary = e.target.value;
-                      setSelectedPrimaryContactId(nextPrimary);
-                      setSelectedAdditionalContactIds((prev) => prev.filter((cid) => cid !== nextPrimary));
-                    }}
-                  >
-                    <option value="">-- None Selected --</option>
-                    {allContacts
-                      .filter((c) => {
-                        const q = contactSearch.trim().toLowerCase();
-                        if (!q) return true;
-                        return (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q);
-                      })
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} {c.email ? `(${c.email})` : ''}
-                        </option>
-                      ))}
-                  </select>
-                </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Business Area *</label>
+                      <select
+                        className="crm-select"
+                        value={editFormData.businessArea}
+                        onChange={e => setEditFormData({ ...editFormData, businessArea: e.target.value })}
+                        required
+                      >
+                        {BUSINESS_AREAS.map(a => (
+                          <option key={a} value={a}>{a}</option>
+                        ))}
+                      </select>
+                    </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
-                    Additional Contacts (Optional)
-                  </label>
-                  <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Expected Close Date</label>
+                      <input
+                        type="date"
+                        className="crm-input"
+                        value={editFormData.expectedCloseDate}
+                        onChange={e => setEditFormData({ ...editFormData, expectedCloseDate: e.target.value })}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Actual Close Date</label>
+                      <input
+                        type="date"
+                        className="crm-input"
+                        value={editFormData.actualCloseDate}
+                        onChange={e => setEditFormData({ ...editFormData, actualCloseDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.8fr', gap: '1rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Currency (Currency Master)</label>
+                      <input
+                        type="text"
+                        className="crm-input"
+                        style={{ marginBottom: '0.4rem' }}
+                        placeholder="Search currency code or name..."
+                        value={currencySearch}
+                        onChange={e => setCurrencySearch(e.target.value)}
+                      />
+                      <select
+                        className="crm-select"
+                        value={editFormData.currencyId || editFormData.currency}
+                        onChange={e => {
+                          const val = e.target.value;
+                          const matched = currencies.find(c => c.id === val || c.code === val);
+                          if (matched) {
+                            setEditFormData({ ...editFormData, currencyId: matched.id, currency: matched.code });
+                          } else {
+                            setEditFormData({ ...editFormData, currencyId: '', currency: val });
+                          }
+                        }}
+                      >
+                        {currencies.length === 0 ? (
+                          <option value={editFormData.currency || 'INR'}>{editFormData.currency || 'INR'}</option>
+                        ) : (
+                          currencies
+                            .filter(c => {
+                              const q = currencySearch.trim().toLowerCase();
+                              if (!q) return true;
+                              return (c.code || '').toLowerCase().includes(q) || (c.name || '').toLowerCase().includes(q);
+                            })
+                            .map(c => (
+                              <option key={c.id} value={c.id}>
+                                {c.code} — {c.name} ({c.symbol})
+                              </option>
+                            ))
+                        )}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Estimated Deal Value</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="crm-input"
+                        placeholder="0.00"
+                        value={editFormData.estimatedValue}
+                        onChange={e => setEditFormData({ ...editFormData, estimatedValue: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                      Applicable Price List ({opportunity.account?.currency || editFormData.currency || 'INR'})
+                    </label>
                     <select
                       className="crm-select"
-                      value={pendingAdditionalContactId}
-                      onChange={(e) => setPendingAdditionalContactId(e.target.value)}
+                      value={editFormData.priceListId}
+                      onChange={e => setEditFormData({ ...editFormData, priceListId: e.target.value })}
                     >
-                      <option value="">-- Select Additional Contact --</option>
+                      <option value="">-- None Selected --</option>
+                      {availablePriceLists.map(pl => (
+                        <option key={pl.id} value={pl.id}>
+                          {pl.name} ({pl.currency}{pl.start_date || pl.end_date ? ` • ${pl.start_date || '—'} to ${pl.end_date || '—'}` : ''})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Client Relationship Status (Read-only)</label>
+                    <input
+                      type="text"
+                      className="crm-input"
+                      readOnly
+                      disabled
+                      value={opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || 'Not specified'))}
+                      style={{ background: '#f8fafc', cursor: 'not-allowed' }}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Description / Technical Scope</label>
+                    <textarea
+                      className="crm-input"
+                      rows={3}
+                      value={editFormData.description}
+                      onChange={e => setEditFormData({ ...editFormData, description: e.target.value })}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+                    <Button type="button" variant="secondary" onClick={handleCancelOverview} disabled={savingOverview}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" variant="primary" disabled={savingOverview}>
+                      {savingOverview ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  {/* 2-column key metrics */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        Estimated Value
+                      </span>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--accent-primary)', marginTop: '0.2rem' }}>
+                        {opportunity.currency || 'INR'} {Number(opportunity.estimatedValue || 0).toLocaleString()}
+                        {opportunity.currencyName ? (
+                          <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text-muted)', marginLeft: '6px' }}>
+                            ({opportunity.currencyName})
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        Client Relationship
+                      </span>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 600, color: opportunity.clientStatus === 'New' ? '#15803d' : '#0369a1', marginTop: '0.2rem' }}>
+                        {opportunity.clientStatusLabel || (opportunity.clientStatus === 'New' ? 'New – First time enquiry' : (opportunity.clientStatus || '—'))}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        Expected Close Date
+                      </span>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                        {formatDateOnly(opportunity.expectedCloseDate)}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        Actual Close Date
+                      </span>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                        {formatDateOnly(opportunity.actualCloseDate)}
+                      </div>
+                    </div>
+
+                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
+                        Price List
+                      </span>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+                        {opportunity.priceListName || <span style={{ color: 'var(--text-muted)', fontWeight: 400, fontSize: '0.9rem' }}>Not selected</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Attributes Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9' }}>
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Business Area
+                      </label>
+                      <div style={{ marginTop: '0.25rem' }}>
+                        <span style={{
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          fontSize: '0.825rem',
+                          fontWeight: 600,
+                          background: opportunity.businessArea === 'Biogas' ? '#fef3c7' : '#e0f2fe',
+                          color: opportunity.businessArea === 'Biogas' ? '#b45309' : '#0369a1'
+                        }}>
+                          {opportunity.businessArea || 'Biogas'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Requirement Types
+                      </label>
+                      <div style={{ marginTop: '0.25rem', display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                        {(opportunity.requirementTypes && opportunity.requirementTypes.length > 0 ? opportunity.requirementTypes : ['Consulting']).map((type, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: '4px',
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                              background: '#f1f5f9',
+                              color: '#334155',
+                              border: '1px solid #cbd5e1'
+                            }}
+                          >
+                            {type}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Opportunity Source
+                      </label>
+                      <div style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
+                        {opportunity.originatingLead?.leadSource || opportunity.opportunitySource || 'Qualified Lead'}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Owner / Assigned To
+                      </label>
+                      <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '0.25rem' }}>
+                        {opportunity.assignedToName || 'Unassigned'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Scope & Description */}
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                      Scope of Work & Technical Description
+                    </label>
+                    <div style={{
+                      marginTop: '0.35rem',
+                      padding: '0.85rem 1rem',
+                      background: '#f8fafc',
+                      borderRadius: '8px',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '0.875rem',
+                      color: opportunity.description || opportunity.requirementSummary ? '#1e293b' : 'var(--text-muted)',
+                      lineHeight: 1.6,
+                      whiteSpace: 'pre-wrap'
+                    }}>
+                      {opportunity.description || opportunity.requirementSummary || 'No detailed scope of work recorded for this opportunity.'}
+                    </div>
+                  </div>
+
+                  {/* Closed Reason (if Won or Lost) */}
+                  {(opportunity.status === 'Won' || opportunity.status === 'Lost') && (
+                    <div style={{
+                      padding: '0.85rem 1rem',
+                      borderRadius: '8px',
+                      background: opportunity.status === 'Won' ? '#f0fdf4' : '#fef2f2',
+                      border: `1px solid ${opportunity.status === 'Won' ? '#bbf7d0' : '#fecaca'}`,
+                      color: opportunity.status === 'Won' ? '#166534' : '#991b1b',
+                      fontSize: '0.85rem'
+                    }}>
+                      <strong>{opportunity.status === 'Won' ? 'Won Reason:' : 'Loss Reason:'}</strong>{' '}
+                      <span>{opportunity.wonReason || opportunity.lossReason || 'No specific reason documented.'}</span>
+                    </div>
+                  )}
+
+                  {/* Metadata Timestamps */}
+                  <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
+                    <span>Created: {formatDateTime(opportunity.createdAt)}</span>
+                    <span>Updated: {formatDateTime(opportunity.updatedAt)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* E. Log Interaction & Interaction History Panel */}
+            <div className="glass-panel" style={{ padding: '1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <Clock size={18} color="var(--accent-primary)" />
+                    <span>Interaction History & Touchpoints</span>
+                  </h3>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    Chronological record of client calls, meetings, technical discussions, and proposals.
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={Plus}
+                    onClick={() => setIsCommModalOpen(true)}
+                  >
+                    Log Interaction
+                  </Button>
+                </div>
+              </div>
+
+              {/* Channel Filters */}
+              <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+                {['ALL', 'PHONE', 'EMAIL', 'MEETING', 'SITE_VISIT', 'WHATSAPP', 'NOTE'].map(ch => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => setCommChannelFilter(ch)}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      fontSize: '0.75rem',
+                      border: '1px solid',
+                      borderColor: commChannelFilter === ch ? 'var(--accent-primary)' : '#e2e8f0',
+                      background: commChannelFilter === ch ? '#eff6ff' : '#ffffff',
+                      color: commChannelFilter === ch ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                      fontWeight: commChannelFilter === ch ? 700 : 500,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {ch === 'ALL' ? 'All Channels' : ch.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
+
+              {/* Communications Timeline */}
+              {loadingComms ? (
+                <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  Loading interaction records...
+                </div>
+              ) : filteredCommunications.length === 0 ? (
+                <div style={{ padding: '2rem', textAlign: 'center', background: '#f8fafc', border: '1px dashed #e2e8f0', borderRadius: '8px' }}>
+                  <MessageSquare size={28} color="#94a3b8" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
+                  <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>No Interactions Logged</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Click &quot;Log Interaction&quot; to record calls, emails, or on-site visits with this client.
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {filteredCommunications.map((comm) => (
+                    <div
+                      key={comm.id}
+                      style={{
+                        padding: '0.85rem 1rem',
+                        background: comm.isLeadHistory ? '#fbfcfe' : '#ffffff',
+                        border: `1px solid ${comm.isLeadHistory ? '#e2e8f0' : '#cbd5e1'}`,
+                        borderLeft: `4px solid ${comm.isLeadHistory ? '#94a3b8' : 'var(--accent-primary)'}`,
+                        borderRadius: '6px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.35rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <span style={{
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            background: '#f1f5f9',
+                            color: '#334155'
+                          }}>
+                            {comm.communicationChannel || 'NOTE'}
+                          </span>
+                          {comm.isLeadHistory && (
+                            <span style={{
+                              padding: '1px 5px',
+                              borderRadius: '3px',
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              background: '#fef3c7',
+                              color: '#b45309'
+                            }}>
+                              Lead History
+                            </span>
+                          )}
+                          <span style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                            {comm.subject || `${comm.communicationChannel} Interaction`}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {formatDateTime(comm.communicationDate || comm.createdAt)}
+                        </span>
+                      </div>
+
+                      <div style={{ fontSize: '0.85rem', color: '#334155', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                        {comm.summary || comm.notes || 'No description provided.'}
+                      </div>
+
+                      {(comm.outcome || comm.nextFollowUpDate) && (
+                        <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', paddingTop: '0.4rem', borderTop: '1px dashed #f1f5f9', fontSize: '0.75rem' }}>
+                          {comm.outcome && (
+                            <span style={{ color: '#0369a1', fontWeight: 600 }}>
+                              Outcome: {comm.outcome}
+                            </span>
+                          )}
+                          {comm.nextFollowUpDate && (
+                            <span style={{ color: '#b45309', fontWeight: 500 }}>
+                              Next Follow-up: {formatDateOnly(comm.nextFollowUpDate)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Account, Contacts, Stage History */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+
+            {/* Account Information Card (Retrieved from Account relationship) */}
+            <div className="glass-panel" style={{ padding: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                <h4 style={{
+                  margin: 0,
+                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  color: 'var(--text-primary)'
+                }}>
+                  <Building size={16} color="var(--accent-primary)" />
+                  <span>Account Information</span>
+                </h4>
+                {opportunity.account?.name && (
+                  <Link
+                    to={`/crm/accounts?search=${encodeURIComponent(opportunity.account.name)}`}
+                    style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none', fontWeight: 600 }}
+                  >
+                    <span>Open</span>
+                    <ExternalLink size={10} />
+                  </Link>
+                )}
+              </div>
+
+              {opportunity.account ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div>
+                    <Link
+                      to={`/crm/accounts?search=${encodeURIComponent(opportunity.account.name)}`}
+                      style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.3, textDecoration: 'none' }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--accent-primary)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = '#0f172a'; }}
+                    >
+                      {opportunity.account.name}
+                    </Link>
+                    {opportunity.account.accountId && (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                        Account ID: <span style={{ fontWeight: 600, color: '#334155' }}>{opportunity.account.accountId}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.55rem',
+                    borderTop: '1px solid #f1f5f9',
+                    paddingTop: '0.75rem',
+                    marginTop: '0.25rem'
+                  }}>
+                    {opportunity.account.siteName && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                        <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                          <Building size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                          Site Name:
+                        </span>
+                        <span style={{ color: '#0369a1', fontWeight: 600, wordBreak: 'break-word' }}>
+                          {opportunity.account.siteName}
+                        </span>
+                      </div>
+                    )}
+
+                    {opportunity.account.industry && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                        <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                          <Briefcase size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                          Industry:
+                        </span>
+                        <span style={{ color: '#1e293b', fontWeight: 500, wordBreak: 'break-word' }}>
+                          {opportunity.account.industry}
+                        </span>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                        <Globe size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                        Website:
+                      </span>
+                      <div style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        {opportunity.account.website ? (
+                          <a
+                            href={opportunity.account.website.startsWith('http') ? opportunity.account.website : `https://${opportunity.account.website}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                            onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                          >
+                            <span>{opportunity.account.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</span>
+                            <ExternalLink size={11} style={{ opacity: 0.7 }} />
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                        <Phone size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                        Phone:
+                      </span>
+                      <div style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        {opportunity.account.phone ? (
+                          <a
+                            href={`tel:${opportunity.account.phone}`}
+                            style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
+                            onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                          >
+                            {opportunity.account.phone}
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                        <Mail size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                        Email:
+                      </span>
+                      <div style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                        {opportunity.account.email ? (
+                          <a
+                            href={`mailto:${opportunity.account.email}`}
+                            style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
+                            onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                          >
+                            {opportunity.account.email}
+                          </a>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {(opportunity.account.address || opportunity.account.city || opportunity.account.state || opportunity.account.country) && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                        <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                          <MapPin size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                          Address:
+                        </span>
+                        <span style={{ color: '#1e293b', fontWeight: 500, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                          {[opportunity.account.address, opportunity.account.city, opportunity.account.state, opportunity.account.country].filter(Boolean).join(', ')}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
+                  No parent company account linked to this opportunity.
+                </div>
+              )}
+            </div>
+
+            {/* D. Contacts Panel (Retrieved from Contact relationship, with Editable Primary + Optional Additional Contacts) */}
+            <div className="glass-panel" style={{ padding: '1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+                <h4 style={{
+                  margin: 0,
+                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  color: 'var(--text-primary)'
+                }}>
+                  <User size={16} color="var(--accent-primary)" />
+                  <span>Contact Information</span>
+                </h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  {canEdit && !isEditingContacts && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPrimaryContactId(opportunity.contactId || '');
+                        setSelectedAdditionalContactIds(opportunity.additionalContactIds || []);
+                        setContactSearch('');
+                        setPendingAdditionalContactId('');
+                        setIsEditingContacts(true);
+                      }}
+                      style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <Edit size={12} />
+                      <span>Edit Contacts</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {isEditingContacts ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
+                      Search Contacts
+                    </label>
+                    <input
+                      type="text"
+                      className="crm-input"
+                      placeholder="Filter contacts by name or email..."
+                      value={contactSearch}
+                      onChange={(e) => setContactSearch(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
+                      Primary Contact
+                    </label>
+                    <select
+                      className="crm-select"
+                      value={selectedPrimaryContactId}
+                      onChange={(e) => {
+                        const nextPrimary = e.target.value;
+                        setSelectedPrimaryContactId(nextPrimary);
+                        setSelectedAdditionalContactIds((prev) => prev.filter((cid) => cid !== nextPrimary));
+                      }}
+                    >
+                      <option value="">-- None Selected --</option>
                       {allContacts
                         .filter((c) => {
-                          if (c.id === selectedPrimaryContactId) return false;
-                          if (selectedAdditionalContactIds.includes(c.id)) return false;
                           const q = contactSearch.trim().toLowerCase();
                           if (!q) return true;
                           return (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q);
@@ -1409,228 +1730,301 @@ export default function CrmOpportunityDetailPage() {
                           </option>
                         ))}
                     </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>
+                      Additional Contacts (Optional)
+                    </label>
+                    <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                      <select
+                        className="crm-select"
+                        value={pendingAdditionalContactId}
+                        onChange={(e) => setPendingAdditionalContactId(e.target.value)}
+                      >
+                        <option value="">-- Select Additional Contact --</option>
+                        {allContacts
+                          .filter((c) => {
+                            if (c.id === selectedPrimaryContactId) return false;
+                            if (selectedAdditionalContactIds.includes(c.id)) return false;
+                            const q = contactSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            return (c.name || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q);
+                          })
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} {c.email ? `(${c.email})` : ''}
+                            </option>
+                          ))}
+                      </select>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        icon={Plus}
+                        disabled={!pendingAdditionalContactId}
+                        onClick={() => {
+                          if (!pendingAdditionalContactId) return;
+                          if (pendingAdditionalContactId === selectedPrimaryContactId) return;
+                          setSelectedAdditionalContactIds((prev) =>
+                            prev.includes(pendingAdditionalContactId) ? prev : [...prev, pendingAdditionalContactId]
+                          );
+                          setPendingAdditionalContactId('');
+                        }}
+                      >
+                        Add
+                      </Button>
+                    </div>
+
+                    {selectedAdditionalContactIds.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                        {selectedAdditionalContactIds.map((cid) => {
+                          const cObj = allContacts.find((c) => c.id === cid) || (opportunity.additionalContacts || []).find((c) => c.id === cid);
+                          return (
+                            <div
+                              key={cid}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                padding: '0.4rem 0.65rem',
+                                background: '#f8fafc',
+                                border: '1px solid var(--border-color)',
+                                borderRadius: '6px',
+                                fontSize: '0.8rem'
+                              }}
+                            >
+                              <span>{cObj?.name || cid}</span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedAdditionalContactIds((prev) => prev.filter((idVal) => idVal !== cid))}
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--danger-text)', fontWeight: 700 }}
+                                title="Remove additional contact"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
                     <Button
                       type="button"
                       variant="secondary"
                       size="sm"
-                      icon={Plus}
-                      disabled={!pendingAdditionalContactId}
-                      onClick={() => {
-                        if (!pendingAdditionalContactId) return;
-                        if (pendingAdditionalContactId === selectedPrimaryContactId) return;
-                        setSelectedAdditionalContactIds((prev) =>
-                          prev.includes(pendingAdditionalContactId) ? prev : [...prev, pendingAdditionalContactId]
-                        );
-                        setPendingAdditionalContactId('');
-                      }}
+                      onClick={() => setIsEditingContacts(false)}
+                      disabled={savingContacts}
                     >
-                      Add
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={handleSaveContacts}
+                      disabled={savingContacts}
+                    >
+                      {savingContacts ? 'Saving...' : 'Save Contacts'}
                     </Button>
                   </div>
-
-                  {selectedAdditionalContactIds.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                      {selectedAdditionalContactIds.map((cid) => {
-                        const cObj = allContacts.find((c) => c.id === cid) || (opportunity.additionalContacts || []).find((c) => c.id === cid);
-                        return (
-                          <div
-                            key={cid}
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              padding: '0.4rem 0.65rem',
-                              background: '#f8fafc',
-                              border: '1px solid var(--border-color)',
-                              borderRadius: '6px',
-                              fontSize: '0.8rem'
-                            }}
-                          >
-                            <span>{cObj?.name || cid}</span>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAdditionalContactIds((prev) => prev.filter((idVal) => idVal !== cid))}
-                              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--danger-text)', fontWeight: 700 }}
-                              title="Remove additional contact"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setIsEditingContacts(false)}
-                    disabled={savingContacts}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={handleSaveContacts}
-                    disabled={savingContacts}
-                  >
-                    {savingContacts ? 'Saving...' : 'Save Contacts'}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                {/* Primary Contact */}
-                <div>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-                    Primary Contact
-                  </div>
-                  {opportunity.contact ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                  {/* Primary Contact (Retrieved from Contact relationship) */}
+                  <div>
+                    {opportunity.contact ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                         <div>
-                          <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
-                            {opportunity.contact.name}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <Link
+                              to={`/crm/contacts?search=${encodeURIComponent(opportunity.contact.name)}`}
+                              style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.3, textDecoration: 'none' }}
+                              onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--accent-primary)'; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.color = '#0f172a'; }}
+                            >
+                              {opportunity.contact.name}
+                            </Link>
+                            <Link
+                              to={`/crm/contacts?search=${encodeURIComponent(opportunity.contact.name)}`}
+                              style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none', fontWeight: 600 }}
+                            >
+                              <span>Open</span>
+                              <ExternalLink size={10} />
+                            </Link>
                           </div>
                           {opportunity.contact.designation && (
-                            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500, marginTop: '0.15rem' }}>
                               {opportunity.contact.designation}
                             </div>
                           )}
-                        </div>
-                        <Link
-                          to={`/crm/contacts?search=${encodeURIComponent(opportunity.contact.name)}`}
-                          style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', display: 'inline-flex', alignItems: 'center', gap: '2px', textDecoration: 'none', fontWeight: 600 }}
-                        >
-                          <span>Open</span>
-                          <ExternalLink size={10} />
-                        </Link>
-                      </div>
-                      <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)' }}>
-                        <Mail size={12} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
-                        {opportunity.contact.email ? (
-                          <a href={`mailto:${opportunity.contact.email}`} style={{ color: 'var(--accent-primary)', textDecoration: 'none' }}>
-                            {opportunity.contact.email}
-                          </a>
-                        ) : '—'}
-                      </div>
-                      <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)' }}>
-                        <Phone size={12} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
-                        {opportunity.contact.mobileNumber || opportunity.contact.phone || '—'}
-                      </div>
-                    </div>
-                  ) : (
-                    <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
-                      No primary Contact record linked to this opportunity.
-                    </div>
-                  )}
-                </div>
-
-                {/* Additional Contacts */}
-                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-                    Additional Contacts ({(opportunity.additionalContacts || []).length})
-                  </div>
-                  {(opportunity.additionalContacts || []).length === 0 ? (
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                      No additional contacts associated.
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                      {(opportunity.additionalContacts || []).map((ac) => (
-                        <div key={ac.id} style={{ padding: '0.45rem 0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.82rem' }}>
-                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{ac.name}</div>
-                          {ac.designation && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{ac.designation}</div>}
-                          {(ac.email || ac.mobileNumber) && (
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                              {[ac.email, ac.mobileNumber].filter(Boolean).join(' • ')}
+                          {opportunity.contact.contactId && (
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                              Contact ID: <span style={{ fontWeight: 600, color: '#334155' }}>{opportunity.contact.contactId}</span>
                             </div>
                           )}
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
 
-          {/* H. Automated Stage History Audit Trail */}
-          <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-              <h4 style={{
-                margin: 0,
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                color: 'var(--text-primary)'
-              }}>
-                <Clock size={16} color="var(--accent-primary)" />
-                <span>Stage History ({stageHistory.length})</span>
-              </h4>
-              <button
-                onClick={fetchStageHistory}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
-                title="Refresh stage history"
-              >
-                <RefreshCw size={13} className={loadingHistory ? 'spin' : ''} />
-              </button>
-            </div>
+                        <div style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.55rem',
+                          borderTop: '1px solid #f1f5f9',
+                          paddingTop: '0.75rem',
+                          marginTop: '0.25rem'
+                        }}>
+                          <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                            <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                              <Phone size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                              Mobile:
+                            </span>
+                            <div style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                              {(opportunity.contact.mobileNumber || opportunity.contact.phone) ? (
+                                <a
+                                  href={`tel:${opportunity.contact.mobileNumber || opportunity.contact.phone}`}
+                                  style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
+                                  onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                                  onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                                >
+                                  {opportunity.contact.mobileNumber || opportunity.contact.phone}
+                                </a>
+                              ) : (
+                                <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
+                              )}
+                            </div>
+                          </div>
 
-            {loadingHistory ? (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '0.75rem' }}>
-                Loading stage history...
-              </div>
-            ) : stageHistory.length === 0 ? (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '0.75rem' }}>
-                No stage transitions recorded yet.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                {stageHistory.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      padding: '0.65rem 0.75rem',
-                      background: '#f8fafc',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: '6px',
-                      fontSize: '0.8rem'
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
-                        <span style={{ color: 'var(--text-muted)' }}>{item.previousStage || 'Start'}</span>
-                        <span>&rarr;</span>
-                        <span style={{ color: 'var(--accent-primary)' }}>{item.newStage}</span>
+                          <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                            <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                              <Mail size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                              Email:
+                            </span>
+                            <div style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                              {opportunity.contact.email ? (
+                                <a
+                                  href={`mailto:${opportunity.contact.email}`}
+                                  style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
+                                  onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                                  onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                                >
+                                  {opportunity.contact.email}
+                                </a>
+                              ) : (
+                                <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        {item.createdAt ? formatDateTime(item.createdAt) : ''}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>
-                      <strong>Event:</strong> {item.triggeringEvent}
-                      {item.triggeringUserName && <span> &bull; {item.triggeringUserName}</span>}
-                    </div>
-                    {item.remarks && (
-                      <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)', marginTop: '0.2rem', fontStyle: 'italic' }}>
-                        &ldquo;{item.remarks}&rdquo;
+                    ) : (
+                      <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
+                        No primary Contact record linked to this opportunity.
                       </div>
                     )}
                   </div>
-                ))}
+
+                  {/* Additional Contacts */}
+                  <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
+                      Additional Contacts ({(opportunity.additionalContacts || []).length})
+                    </div>
+                    {(opportunity.additionalContacts || []).length === 0 ? (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                        No additional contacts associated.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                        {(opportunity.additionalContacts || []).map((ac) => (
+                          <div key={ac.id} style={{ padding: '0.45rem 0.65rem', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.82rem' }}>
+                            <div style={{ fontWeight: 600, color: '#0f172a' }}>{ac.name}</div>
+                            {ac.designation && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{ac.designation}</div>}
+                            {(ac.email || ac.mobileNumber) && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                                {[ac.email, ac.mobileNumber].filter(Boolean).join(' • ')}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* H. Automated Stage History Audit Trail */}
+            <div className="glass-panel" style={{ padding: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                <h4 style={{
+                  margin: 0,
+                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  color: 'var(--text-primary)'
+                }}>
+                  <Clock size={16} color="var(--accent-primary)" />
+                  <span>Stage History ({stageHistory.length})</span>
+                </h4>
+                <button
+                  onClick={fetchStageHistory}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+                  title="Refresh stage history"
+                >
+                  <RefreshCw size={13} className={loadingHistory ? 'spin' : ''} />
+                </button>
               </div>
-            )}
+
+              {loadingHistory ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '0.75rem' }}>
+                  Loading stage history...
+                </div>
+              ) : stageHistory.length === 0 ? (
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', padding: '0.75rem' }}>
+                  No stage transitions recorded yet.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  {stageHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: '0.65rem 0.75rem',
+                        background: '#f8fafc',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '6px',
+                        fontSize: '0.8rem'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
+                          <span style={{ color: 'var(--text-muted)' }}>{item.previousStage || 'Start'}</span>
+                          <span>&rarr;</span>
+                          <span style={{ color: 'var(--accent-primary)' }}>{item.newStage}</span>
+                        </div>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          {item.createdAt ? formatDateTime(item.createdAt) : ''}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.725rem', color: 'var(--text-secondary)' }}>
+                        <strong>Event:</strong> {item.triggeringEvent}
+                        {item.triggeringUserName && <span> &bull; {item.triggeringUserName}</span>}
+                      </div>
+                      {item.remarks && (
+                        <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)', marginTop: '0.2rem', fontStyle: 'italic' }}>
+                          &ldquo;{item.remarks}&rdquo;
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
       )}
 
       {/* TAB 2: ITEMS */}
@@ -1707,6 +2101,8 @@ export default function CrmOpportunityDetailPage() {
                     <th>Service Code</th>
                     <th style={{ textAlign: 'right' }}>Quantity</th>
                     <th>Unit</th>
+                    <th style={{ textAlign: 'right' }}>Unit Price</th>
+                    <th style={{ textAlign: 'right' }}>Total</th>
                     <th>Description</th>
                     {canEdit && <th className="sticky-actions-col" style={{ textAlign: 'right' }}>Actions</th>}
                   </tr>
@@ -1718,6 +2114,14 @@ export default function CrmOpportunityDetailPage() {
                       <td style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>{item.service_code}</td>
                       <td style={{ textAlign: 'right', fontWeight: 600 }}>{Number(item.quantity || 0)}</td>
                       <td>{item.billing_unit || '—'}</td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        {item.currency_symbol || item.currency || 'INR'}{' '}
+                        {Number(item.unit_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        {item.currency_symbol || item.currency || 'INR'}{' '}
+                        {Number(item.total_price || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
                       <td>{item.description || '—'}</td>
                       {canEdit && (
                         <td className="sticky-actions-col" style={{ textAlign: 'right' }}>
@@ -1731,6 +2135,142 @@ export default function CrmOpportunityDetailPage() {
                           </button>
                         </td>
                       )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: QUOTATIONS */}
+      {activeTab === 'quotations' && (
+        <div className="glass-panel" style={{ padding: '1.5rem', marginTop: '0.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <FileCheck size={18} color="var(--accent-primary)" />
+                <span>Quotations</span>
+              </h3>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Quotations linked directly to this Opportunity.
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <Button variant="secondary" size="sm" onClick={fetchOpportunityQuotations} disabled={loadingQuotations} icon={RefreshCw}>
+                Refresh
+              </Button>
+              {canEdit && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate(`/crm/quotations/new?opportunityId=${opportunity.id}`)}
+                  icon={Plus}
+                >
+                  New Quote
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {quotationsError && (
+            <div style={{
+              padding: '0.75rem 1rem',
+              background: 'var(--danger-bg)',
+              border: '1px solid var(--danger-border)',
+              borderRadius: '6px',
+              color: 'var(--danger-text)',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontSize: '0.85rem'
+            }}>
+              <AlertCircle size={16} />
+              <span>{quotationsError}</span>
+            </div>
+          )}
+
+          {loadingQuotations ? (
+            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+              Loading quotations...
+            </div>
+          ) : opportunityQuotations.length === 0 ? (
+            <div style={{
+              padding: '2.5rem 1rem',
+              textAlign: 'center',
+              background: '#f8fafc',
+              border: '1px dashed var(--border-color)',
+              borderRadius: '8px',
+            }}>
+              <FileCheck size={32} color="#94a3b8" style={{ margin: '0 auto 0.5rem', display: 'block' }} />
+              <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.95rem', fontWeight: 600 }}>
+                No quotations created for this Opportunity yet.
+              </h4>
+              {canEdit && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => navigate(`/crm/quotations/new?opportunityId=${opportunity.id}`)}
+                  icon={Plus}
+                >
+                  New Quote
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="crm-table-container">
+              <table className="crm-table">
+                <thead>
+                  <tr>
+                    <th>Quotation ID</th>
+                    <th>Quotation Title</th>
+                    <th>Account</th>
+                    <th>Price List</th>
+                    <th>Currency</th>
+                    <th style={{ textAlign: 'right' }}>Total Amount</th>
+                    <th>Created Date</th>
+                    <th>Status</th>
+                    <th className="sticky-actions-col" style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {opportunityQuotations.map((q) => (
+                    <tr key={q.id}>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <Link
+                          to={`/crm/quotations/${q.id}`}
+                          style={{ color: 'var(--accent-primary)', fontWeight: 700, textDecoration: 'none' }}
+                        >
+                          {q.quotation_id}
+                        </Link>
+                      </td>
+                      <td>{q.title || '—'}</td>
+                      <td>{q.account_name || opportunity.account?.name || '—'}</td>
+                      <td>{q.price_list_name || '—'}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {q.currency || 'INR'}{q.currency_symbol ? ` (${q.currency_symbol})` : ''}
+                      </td>
+                      <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        {q.currency_symbol || q.currency || 'INR'}{' '}
+                        {Number(q.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        {formatDateTime(q.created_at)}
+                      </td>
+                      <td>
+                        <span className="status-badge open">{q.status || 'Active'}</span>
+                      </td>
+                      <td className="sticky-actions-col" style={{ textAlign: 'right' }}>
+                        <Link
+                          to={`/crm/quotations/${q.id}`}
+                          className="crm-btn crm-btn-secondary crm-btn-sm"
+                          style={{ textDecoration: 'none' }}
+                        >
+                          Open
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1822,7 +2362,18 @@ export default function CrmOpportunityDetailPage() {
                   required
                 >
                   <option value="">{loadingServices ? 'Loading services...' : '-- Select Service --'}</option>
-                  {serviceOptions
+                  {(selectedPriceListDetail
+                    ? (selectedPriceListDetail.items || [])
+                      .filter((pi) => pi.is_active)
+                      .map((pi) => ({
+                        id: pi.service_id,
+                        serviceCode: pi.service_code,
+                        name: pi.service_name,
+                        billingUnitName: pi.billing_unit,
+                        unitPrice: Number(pi.rate || 0),
+                      }))
+                    : serviceOptions
+                  )
                     .filter((svc) => {
                       const q = serviceSearch.trim().toLowerCase();
                       if (!q) return true;
@@ -1839,9 +2390,15 @@ export default function CrmOpportunityDetailPage() {
               </div>
 
               {addItemForm.serviceId && (() => {
+                const plMatch = selectedPriceListDetail?.items?.find((pi) => pi.service_id === addItemForm.serviceId);
                 const selectedSvc = serviceOptions.find((s) => s.id === addItemForm.serviceId);
-                if (!selectedSvc) return null;
-                const unitLabel = selectedSvc.billingUnitName || selectedSvc.billingUnit?.name || selectedSvc.billingUnit?.code || '—';
+                if (!plMatch && !selectedSvc) return null;
+                const code = plMatch?.service_code || selectedSvc?.serviceCode || selectedSvc?.service_code || '—';
+                const unitLabel = plMatch?.billing_unit || selectedSvc?.billingUnitName || selectedSvc?.billingUnit?.name || selectedSvc?.billingUnit?.code || '—';
+                const unitPrice = plMatch ? Number(plMatch.rate || 0) : Number(selectedSvc?.standardPrice ?? selectedSvc?.standard_price ?? 0);
+                const qty = Number(addItemForm.quantity || 0);
+                const itemTotal = qty > 0 ? qty * unitPrice : 0;
+                const sym = selectedPriceListDetail?.currency_symbol || opportunity.currencySymbol || opportunity.currency || 'INR';
                 return (
                   <div style={{
                     padding: '0.65rem 0.85rem',
@@ -1849,12 +2406,14 @@ export default function CrmOpportunityDetailPage() {
                     border: '1px solid var(--border-color)',
                     borderRadius: '6px',
                     fontSize: '0.8rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: '1rem'
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '0.45rem 1rem'
                   }}>
-                    <span><strong>Code:</strong> {selectedSvc.serviceCode || selectedSvc.service_code}</span>
+                    <span><strong>Code:</strong> {code}</span>
                     <span><strong>Unit:</strong> {unitLabel}</span>
+                    <span><strong>Unit Price:</strong> {sym} {unitPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span><strong>Item Total:</strong> {sym} {itemTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 );
               })()}

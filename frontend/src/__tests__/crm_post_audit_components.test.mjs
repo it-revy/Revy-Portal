@@ -465,6 +465,8 @@ describe('REVY CRM Post-Audit React 19 Component & Contract Tests', () => {
         React.createElement(MemoryRouter, { initialEntries: ['/crm/catalogue/price-lists'] }, React.createElement(AppRoutes))
       )
     );
-    assert.match(plHtml, /Manage CRM Price Lists/);
+    assert.match(plHtml, /Manage time-based Price Lists/);
+    assert.match(plHtml, /Start Date/);
+    assert.match(plHtml, /End Date/);
   });
 });

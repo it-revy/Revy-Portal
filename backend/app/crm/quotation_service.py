@@ -1,9 +1,11 @@
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.crm.model import Opportunity, Account, CrmSequence
-from app.crm.catalogue_model import Service
+from app.crm.catalogue_model import Currency, Service
 from app.crm.quotation_model import PriceList, PriceListItem, Quotation, QuotationItem
 from app.crm.quotation_schema import (
     PriceListCreate,
@@ -41,24 +43,102 @@ class QuotationManagementService:
         self.db.flush()
         return f"QT-{seq.current_value:04d}"
 
+    def _next_price_list_id(self) -> str:
+        entity_key = "PRICE_LIST_MASTER"
+        seq = (
+            self.db.query(CrmSequence)
+            .filter(CrmSequence.entity_name == entity_key)
+            .with_for_update()
+            .first()
+        )
+        if not seq:
+            seq = CrmSequence(entity_name=entity_key, current_value=0)
+            self.db.add(seq)
+            self.db.flush()
+        seq.current_value += 1
+        self.db.flush()
+        return f"PL-{seq.current_value:04d}"
+
+    def _resolve_currency(self, currency_code: Optional[str], currency_id: Optional[str] = None):
+        has_currencies = self.db.query(Currency.id).first() is not None
+        if not has_currencies:
+            code = (currency_code or "INR").strip().upper()
+            return None, code, {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£"}.get(code, "")
+        if currency_id:
+            curr = self.db.query(Currency).filter(Currency.id == currency_id).first()
+        else:
+            code = (currency_code or "INR").strip().upper()
+            curr = self.db.query(Currency).filter(Currency.code == code).first()
+        if not curr:
+            raise ValueError(f"Currency '{currency_code or currency_id}' does not exist in Currency Master.")
+        if not curr.is_active:
+            raise ValueError(f"Currency '{curr.code}' is inactive in Currency Master.")
+        return curr, curr.code, curr.symbol
+
+    def _validate_price_list_dates(
+        self,
+        start_date: Optional[date],
+        end_date: Optional[date],
+        currency_code: str,
+        is_active: bool,
+        exclude_id: Optional[str] = None,
+    ) -> None:
+        if start_date and end_date and end_date < start_date:
+            raise ValueError("End Date cannot be earlier than Start Date.")
+        if not is_active or (start_date is None and end_date is None):
+            return
+        query = self.db.query(PriceList).filter(
+            PriceList.is_active.is_(True),
+            PriceList.currency == currency_code,
+        )
+        if exclude_id:
+            query = query.filter(PriceList.id != exclude_id)
+        for existing in query.all():
+            if start_date and end_date and existing.start_date and existing.end_date:
+                if existing.start_date <= end_date and start_date <= existing.end_date:
+                    raise ValueError(
+                        f"Validity period overlaps with active Price List '{existing.name}' "
+                        f"({existing.start_date} to {existing.end_date}) for currency {currency_code}."
+                    )
+
     # ------------------------------------------------------------------
     # PRICE LIST MASTER
     # ------------------------------------------------------------------
 
-    def list_price_lists(self, active_only: bool = False) -> List[Dict[str, Any]]:
+    def list_price_lists(
+        self,
+        active_only: bool = False,
+        currency: Optional[str] = None,
+        valid_on: Optional[date] = None,
+    ) -> List[Dict[str, Any]]:
         query = (
             self.db.query(PriceList)
-            .options(joinedload(PriceList.items).joinedload(PriceListItem.service))
-            .order_by(PriceList.name.asc())
+            .options(
+                joinedload(PriceList.items).joinedload(PriceListItem.service).joinedload(Service.billing_unit),
+                joinedload(PriceList.currency_rel),
+                joinedload(PriceList.created_by),
+            )
+            .order_by(PriceList.start_date.desc().nullslast(), PriceList.name.asc())
         )
         if active_only:
             query = query.filter(PriceList.is_active.is_(True))
+        if currency and currency.strip():
+            query = query.filter(PriceList.currency == currency.strip().upper())
+        if valid_on is not None:
+            query = query.filter(
+                or_(PriceList.start_date.is_(None), PriceList.start_date <= valid_on),
+                or_(PriceList.end_date.is_(None), PriceList.end_date >= valid_on),
+            )
         return [self._serialize_price_list(pl) for pl in query.all()]
 
     def get_price_list(self, price_list_id: str) -> Dict[str, Any]:
         pl = (
             self.db.query(PriceList)
-            .options(joinedload(PriceList.items).joinedload(PriceListItem.service))
+            .options(
+                joinedload(PriceList.items).joinedload(PriceListItem.service).joinedload(Service.billing_unit),
+                joinedload(PriceList.currency_rel),
+                joinedload(PriceList.created_by),
+            )
             .filter(PriceList.id == price_list_id)
             .first()
         )
@@ -71,9 +151,16 @@ class QuotationManagementService:
         if self.db.query(PriceList).filter(PriceList.name == name).first():
             raise ValueError(f"Price list '{name}' already exists.")
 
+        curr_obj, curr_code, _ = self._resolve_currency(payload.currency, payload.currency_id)
+        self._validate_price_list_dates(payload.start_date, payload.end_date, curr_code, payload.is_active)
+
         pl = PriceList(
+            price_list_id=self._next_price_list_id(),
             name=name,
-            currency=payload.currency.strip().upper(),
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            currency_id=curr_obj.id if curr_obj else None,
+            currency=curr_code,
             is_active=payload.is_active,
             created_by_id=actor_id,
             updated_by_id=actor_id,
@@ -96,10 +183,20 @@ class QuotationManagementService:
             if existing:
                 raise ValueError(f"Price list '{new_name}' already exists.")
             pl.name = new_name
-        if payload.currency is not None:
-            pl.currency = payload.currency.strip().upper()
-        if payload.is_active is not None:
-            pl.is_active = payload.is_active
+
+        next_start = payload.start_date if "start_date" in payload.model_fields_set else pl.start_date
+        next_end = payload.end_date if "end_date" in payload.model_fields_set else pl.end_date
+        next_active = payload.is_active if payload.is_active is not None else pl.is_active
+
+        if payload.currency is not None or payload.currency_id is not None:
+            curr_obj, curr_code, _ = self._resolve_currency(payload.currency or pl.currency, payload.currency_id)
+            pl.currency_id = curr_obj.id if curr_obj else None
+            pl.currency = curr_code
+
+        self._validate_price_list_dates(next_start, next_end, pl.currency, next_active, exclude_id=pl.id)
+        pl.start_date = next_start
+        pl.end_date = next_end
+        pl.is_active = next_active
         pl.updated_by_id = actor_id
 
         if payload.items is not None:
@@ -123,16 +220,30 @@ class QuotationManagementService:
                     price_list_id=pl.id,
                     service_id=item.service_id,
                     rate=item.rate,
+                    description=item.description.strip() if getattr(item, "description", None) else None,
                     is_active=item.is_active,
                 )
             )
 
     def _serialize_price_list(self, pl: PriceList) -> Dict[str, Any]:
+        curr_code = (pl.currency or "INR").strip().upper()
+        curr_symbol = (
+            pl.currency_rel.symbol
+            if getattr(pl, "currency_rel", None)
+            else {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£"}.get(curr_code, "")
+        )
         return {
             "id": pl.id,
+            "price_list_id": pl.price_list_id,
             "name": pl.name,
-            "currency": pl.currency,
+            "start_date": pl.start_date,
+            "end_date": pl.end_date,
+            "currency_id": pl.currency_id,
+            "currency": curr_code,
+            "currency_symbol": curr_symbol,
             "is_active": pl.is_active,
+            "created_by_id": pl.created_by_id,
+            "created_by_name": pl.created_by.name if getattr(pl, "created_by", None) else None,
             "created_at": pl.created_at,
             "updated_at": pl.updated_at,
             "items": [
@@ -143,6 +254,12 @@ class QuotationManagementService:
                     "service_code": it.service.service_code if it.service else None,
                     "service_name": it.service.name if it.service else None,
                     "service_description": it.service.description if it.service else None,
+                    "billing_unit": (
+                        (it.service.billing_unit.name or it.service.billing_unit.code)
+                        if (it.service and getattr(it.service, "billing_unit", None))
+                        else None
+                    ),
+                    "description": it.description,
                     "rate": it.rate,
                     "is_active": it.is_active,
                 }
@@ -210,24 +327,44 @@ class QuotationManagementService:
         if not opp:
             raise ValueError("Referenced Opportunity not found.")
 
+        acc = None
         account_id = payload.account_id or opp.account_id
         if account_id:
             acc = self.db.query(Account).filter(Account.id == account_id).first()
             if not acc:
                 raise ValueError("Referenced Account not found.")
 
+        inherited_currency = (
+            (acc.currency if acc and acc.currency else None)
+            or opp.currency
+            or "INR"
+        ).strip().upper()
+
+        has_currencies = self.db.query(Currency.id).first() is not None
+        if has_currencies:
+            curr_row = self.db.query(Currency).filter(Currency.code == inherited_currency).first()
+            if not curr_row:
+                raise ValueError(f"Currency '{inherited_currency}' does not exist in Currency Master.")
+            if not curr_row.is_active:
+                raise ValueError(f"Currency '{inherited_currency}' is inactive in Currency Master.")
+
         price_list = None
-        currency = opp.currency or "INR"
-        if payload.price_list_id:
+        currency = inherited_currency
+        effective_price_list_id = payload.price_list_id or opp.price_list_id
+        if effective_price_list_id:
             price_list = (
                 self.db.query(PriceList)
                 .options(joinedload(PriceList.items))
-                .filter(PriceList.id == payload.price_list_id)
+                .filter(PriceList.id == effective_price_list_id)
                 .first()
             )
             if not price_list:
                 raise ValueError("Selected Price List not found.")
-            currency = price_list.currency
+            if price_list.currency and price_list.currency.strip().upper() != inherited_currency:
+                raise ValueError(
+                    f"Selected Price List currency ({price_list.currency}) does not match "
+                    f"Account/Opportunity currency ({inherited_currency})."
+                )
 
         quotation_code = self._next_quotation_id()
         q = Quotation(
@@ -352,6 +489,13 @@ class QuotationManagementService:
         return _quantize_2(grand_total)
 
     def _serialize_quotation(self, q: Quotation) -> Dict[str, Any]:
+        curr_code = (q.currency or "INR").strip().upper()
+        curr_row = self.db.query(Currency).filter(Currency.code == curr_code).first()
+        curr_symbol = (
+            curr_row.symbol
+            if curr_row
+            else {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£"}.get(curr_code, "")
+        )
         return {
             "id": q.id,
             "quotation_id": q.quotation_id,
@@ -362,7 +506,9 @@ class QuotationManagementService:
             "account_name": q.account.name if q.account else None,
             "price_list_id": q.price_list_id,
             "price_list_name": q.price_list.name if q.price_list else None,
-            "currency": q.currency,
+            "currency": curr_code,
+            "currency_symbol": curr_symbol,
+            "status": "Active",
             "title": q.title,
             "notes": q.notes,
             "total_amount": q.total_amount,

@@ -7,6 +7,7 @@ from sqlalchemy import (
     Numeric,
     Integer,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     UniqueConstraint,
@@ -25,7 +26,11 @@ class PriceList(Base):
     __tablename__ = "crm_price_lists"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
+    price_list_id = Column(String(50), unique=True, nullable=True, index=True)
     name = Column(String(255), nullable=False, unique=True, index=True)
+    start_date = Column(Date, nullable=True, index=True)
+    end_date = Column(Date, nullable=True, index=True)
+    currency_id = Column(String(36), ForeignKey("crm_currencies.id", ondelete="RESTRICT"), nullable=True, index=True)
     currency = Column(String(10), nullable=False, default="INR")
     is_active = Column(Boolean, nullable=False, default=True, index=True)
 
@@ -35,6 +40,7 @@ class PriceList(Base):
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
 
     items = relationship("PriceListItem", back_populates="price_list", cascade="all, delete-orphan")
+    currency_rel = relationship("Currency", foreign_keys=[currency_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
     updated_by = relationship("User", foreign_keys=[updated_by_id])
 
@@ -50,6 +56,7 @@ class PriceListItem(Base):
     price_list_id = Column(String(36), ForeignKey("crm_price_lists.id", ondelete="CASCADE"), nullable=False, index=True)
     service_id = Column(String(36), ForeignKey("crm_services.id", ondelete="RESTRICT"), nullable=False, index=True)
     rate = Column(Numeric(18, 4), nullable=False, default=0.0)
+    description = Column(Text, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)

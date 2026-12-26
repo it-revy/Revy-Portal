@@ -57,7 +57,7 @@ export default function CrmOpportunitiesPage() {
 
   const urlSearch = searchParams.get('search') || '';
   const urlView = searchParams.get('view') || 'all';
-  const urlMode = searchParams.get('mode') || 'kanban'; // 'kanban' or 'table'
+  const urlMode = searchParams.get('mode') || 'table'; // 'table' or 'kanban'
 
   // Workspace View Mode: 'kanban' or 'table'
   const [viewMode, setViewMode] = useState(urlMode);
@@ -81,6 +81,8 @@ export default function CrmOpportunitiesPage() {
 
   // Pipeline summary KPI metrics
   const [pipelineSummary, setPipelineSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -108,13 +110,22 @@ export default function CrmOpportunitiesPage() {
 
   // Fetch KPI Summary
   const fetchSummary = useCallback(async () => {
+    setSummaryLoading(true);
+    setSummaryError(null);
     try {
       const res = await crmService.getPipelineSummary();
       if (res.data?.success) {
         setPipelineSummary(res.data);
+      } else {
+        setSummaryError('Failed to load pipeline summary.');
+        setPipelineSummary(null);
       }
     } catch (err) {
       console.error('Failed to load pipeline summary:', err);
+      setSummaryError(err.message || 'Failed to load pipeline summary.');
+      setPipelineSummary(null);
+    } finally {
+      setSummaryLoading(false);
     }
   }, []);
 
@@ -189,7 +200,10 @@ export default function CrmOpportunitiesPage() {
     } catch (err) {
       console.error('Error fetching opportunities:', err);
       let msg = 'Failed to load opportunities. Please try again.';
-      if (err.response?.data?.message) {
+      const isTimeout = err.code === 'ECONNABORTED' || (err.message && err.message.toLowerCase().includes('timeout'));
+      if (isTimeout) {
+        msg = 'Request timed out while loading opportunities. Please click Retry.';
+      } else if (err.response?.data?.message) {
         msg = err.response.data.message;
       } else if (err.response?.data?.detail) {
         const d = err.response.data.detail;
@@ -462,7 +476,11 @@ export default function CrmOpportunitiesPage() {
             <TrendingUp size={16} color="var(--accent-primary)" />
           </div>
           <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', minHeight: '2rem' }}>
-            {pipelineSummary?.openPipelineValueByCurrency && Object.keys(pipelineSummary.openPipelineValueByCurrency).length > 0 ? (
+            {summaryError ? (
+              <span style={{ fontSize: '0.9rem', color: 'var(--danger-text, #b91c1c)', fontWeight: 500 }}>Unavailable</span>
+            ) : summaryLoading && !pipelineSummary ? (
+              <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>Loading...</span>
+            ) : pipelineSummary?.openPipelineValueByCurrency && Object.keys(pipelineSummary.openPipelineValueByCurrency).length > 0 ? (
               Object.entries(pipelineSummary.openPipelineValueByCurrency).map(([curr, val]) => (
                 <div key={curr} style={{ fontSize: '1rem', lineHeight: '1.4' }}>
                   {curr} {Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -473,7 +491,7 @@ export default function CrmOpportunitiesPage() {
             )}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {pipelineSummary?.byStatus?.Open || 0} active open opportunities
+            {summaryError ? 'KPI summary failed to load' : `${pipelineSummary?.byStatus?.Open ?? '—'} active open opportunities`}
           </span>
         </div>
 
@@ -486,7 +504,7 @@ export default function CrmOpportunitiesPage() {
             <Briefcase size={16} color="#d97706" />
           </div>
           <div style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {pipelineSummary?.totalCount || totalCount || opportunities.length}
+            {summaryError && error ? '—' : (pipelineSummary?.totalCount ?? (error ? '—' : totalCount))}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
             Across all 6 canonical pipeline stages
@@ -502,18 +520,22 @@ export default function CrmOpportunitiesPage() {
             <CheckCircle2 size={16} color="var(--success)" />
           </div>
           <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--success)', minHeight: '2rem' }}>
-            {pipelineSummary?.wonOpportunityValueByCurrency && Object.keys(pipelineSummary.wonOpportunityValueByCurrency).length > 0 ? (
+            {summaryError ? (
+              <span style={{ fontSize: '0.9rem', color: 'var(--danger-text, #b91c1c)', fontWeight: 500 }}>Unavailable</span>
+            ) : summaryLoading && !pipelineSummary ? (
+              <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>Loading...</span>
+            ) : pipelineSummary?.wonOpportunityValueByCurrency && Object.keys(pipelineSummary.wonOpportunityValueByCurrency).length > 0 ? (
               Object.entries(pipelineSummary.wonOpportunityValueByCurrency).map(([curr, val]) => (
                 <div key={curr} style={{ fontSize: '1rem', lineHeight: '1.4' }}>
                   {curr} {Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               ))
             ) : (
-              <div>{pipelineSummary?.byStatus?.Won || 0} deals won</div>
+              <div>{pipelineSummary?.byStatus?.Won ?? 0} deals won</div>
             )}
           </div>
           <span style={{ fontSize: '0.725rem', color: 'var(--text-muted)' }}>
-            {pipelineSummary?.byStatus?.Won || 0} won deals • Signed commitments
+            {summaryError ? 'KPI summary failed to load' : `${pipelineSummary?.byStatus?.Won ?? '—'} won deals • Signed commitments`}
           </span>
         </div>
 
@@ -526,18 +548,22 @@ export default function CrmOpportunitiesPage() {
             <XCircle size={16} color="var(--danger)" />
           </div>
           <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--danger)', minHeight: '2rem' }}>
-            {pipelineSummary?.lostOpportunityValueByCurrency && Object.keys(pipelineSummary.lostOpportunityValueByCurrency).length > 0 ? (
+            {summaryError ? (
+              <span style={{ fontSize: '0.9rem', color: 'var(--danger-text, #b91c1c)', fontWeight: 500 }}>Unavailable</span>
+            ) : summaryLoading && !pipelineSummary ? (
+              <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>Loading...</span>
+            ) : pipelineSummary?.lostOpportunityValueByCurrency && Object.keys(pipelineSummary.lostOpportunityValueByCurrency).length > 0 ? (
               Object.entries(pipelineSummary.lostOpportunityValueByCurrency).map(([curr, val]) => (
                 <div key={curr} style={{ fontSize: '1rem', lineHeight: '1.4' }}>
                   {curr} {Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               ))
             ) : (
-              <div>{pipelineSummary?.byStatus?.Lost || 0} deals lost</div>
+              <div>{pipelineSummary?.byStatus?.Lost ?? 0} deals lost</div>
             )}
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {pipelineSummary?.byStatus?.Lost || 0} deals • Audit-tracked loss reasons
+            {summaryError ? 'KPI summary failed to load' : `${pipelineSummary?.byStatus?.Lost ?? '—'} deals • Audit-tracked loss reasons`}
           </span>
         </div>
       </div>
@@ -704,7 +730,7 @@ export default function CrmOpportunitiesPage() {
       )}
 
       {/* VIEW MODE 1: KANBAN BOARD */}
-      {viewMode === 'kanban' && (!loading || opportunities.length > 0) && (
+      {viewMode === 'kanban' && !error && (!loading || opportunities.length > 0) && (
         <div className="crm-kanban-board-wrapper">
           <div className="crm-kanban-board-grid">
             {kanbanColumns.map(({ stage, opportunities: colOpps, openValue, wonValue }) => {
@@ -939,7 +965,7 @@ export default function CrmOpportunitiesPage() {
       )}
 
       {/* VIEW MODE 2: TABLE VIEW */}
-      {viewMode === 'table' && (!loading || opportunities.length > 0) && (
+      {viewMode === 'table' && !error && (!loading || opportunities.length > 0) && (
         <div className="crm-table-card">
           <div className="crm-table-container">
             <table className="crm-table">

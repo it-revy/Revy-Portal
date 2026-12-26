@@ -5,6 +5,7 @@ from sqlalchemy import (
     String,
     Text,
     Integer,
+    Numeric,
     DateTime,
     ForeignKey,
     CheckConstraint,
@@ -38,6 +39,9 @@ class OpportunityItem(Base):
         index=True,
     )
     quantity = Column(Integer, nullable=False)
+    unit_price = Column(Numeric(18, 4), nullable=False, default=0.0)
+    total_price = Column(Numeric(18, 2), nullable=False, default=0.0)
+    currency = Column(String(10), nullable=False, default="INR")
     description = Column(Text, nullable=True)
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)

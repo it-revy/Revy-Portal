@@ -72,15 +72,22 @@ export default function CrmLeadDetailPage() {
   const canEdit = hasPermission('crm.lead.edit');
   const canUpdateStatus = hasPermission('crm.lead.status.update');
   const canLogComm = hasPermission('crm.communication.create') || hasPermission('crm.lead.edit');
-  const canUnqualify = (canEdit || canUpdateStatus) &&
-    lead &&
-    !lead.isQualified &&
-    !lead.qualifiedAt &&
-    !lead.convertedAt &&
-    !lead.opportunityId &&
+  const isQualifiedLead = Boolean(
+    lead && (
+      lead.isQualified ||
+      lead.qualifiedAt ||
+      lead.lifecycleStatus === 'Qualified' ||
+      lead.opportunityId
+    )
+  );
+  const canQualifyLead = !isQualifiedLead && (canEdit || canUpdateStatus);
+  const canUnqualify = Boolean(
+    isQualifiedLead &&
+    (canEdit || canUpdateStatus) &&
     lead.lifecycleStatus !== 'Dormant' &&
     lead.lifecycleStatus !== 'Disqualified' &&
-    !lead.disqualificationReason;
+    !lead.disqualificationReason
+  );
 
   const fetchLeadDetails = useCallback(async () => {
     const cleanId = (id || '').trim();
@@ -112,7 +119,10 @@ export default function CrmLeadDetailPage() {
         setTimelineItems(timelineRes.data.timeline || []);
       }
     } catch (err) {
-      if (err.response?.status === 404) {
+      const isTimeout = err.code === 'ECONNABORTED' || (err.message && err.message.toLowerCase().includes('timeout'));
+      if (isTimeout) {
+        setError('Request timed out while loading lead details. Please try again.');
+      } else if (err.response?.status === 404) {
         setError(`Lead with identifier "${cleanId}" not found.`);
       } else {
         setError(err.response?.data?.message || 'Failed to load lead details. Please try again.');
@@ -315,53 +325,74 @@ export default function CrmLeadDetailPage() {
 
       {/* Top Navigation & Action Bar */}
       <PageHeader
-        title={lead.leadName || lead.displayName || lead.leadId}
-        subtitle={`Created on ${formatDateTime(lead.createdAt)}`}
+        style={{
+          paddingBottom: '1rem',
+          marginBottom: '1.25rem',
+          borderBottom: '1px solid #e2e8f0',
+          alignItems: 'flex-start',
+          gap: '1rem'
+        }}
+        title={lead.topic || lead.leadName || lead.displayName || lead.leadId}
+        subtitle={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+            <span style={{ fontWeight: 600, color: 'var(--color-text-primary, #0f172a)' }}>
+              {lead.leadId}
+            </span>
+            <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <Clock size={13} />
+              <span>Created {formatDateTime(lead.createdAt)}</span>
+            </span>
+            <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
+            {getStatusBadge(lead.lifecycleStatus)}
+          </span>
+        }
         breadcrumbs={[
           { label: 'CRM', to: '/crm/dashboard' },
           { label: 'Leads', to: '/crm/leads' },
           { label: lead.leadId || 'Lead Details' }
         ]}
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            {getStatusBadge(lead.lifecycleStatus)}
-
-            {(!lead.isQualified && !lead.qualifiedAt && lead.lifecycleStatus !== 'Qualified' && !lead.opportunityId) && (canEdit || canUpdateStatus) ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: '0.5rem',
+              flexWrap: 'wrap'
+            }}
+          >
+            {canQualifyLead && (
               <Button
-                variant="primary"
+                variant="success"
+                size="sm"
                 onClick={() => setIsQualifyWizardOpen(true)}
                 icon={ShieldCheck}
-                style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
+                style={{
+                  background: '#16a34a',
+                  borderColor: '#16a34a',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  borderRadius: '8px',
+                  boxShadow: '0 1px 2px rgba(22, 163, 74, 0.2)'
+                }}
               >
                 Qualify Lead
-              </Button>
-            ) : (lead.isQualified || lead.qualifiedAt || lead.lifecycleStatus === 'Qualified' || lead.opportunityId) ? (
-              <Button
-                variant="primary"
-                onClick={() => navigate(`/crm/opportunities/${lead.opportunityId || lead.opportunity?.id}`)}
-                icon={Briefcase}
-                style={{ background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' }}
-              >
-                View Opportunity
-              </Button>
-            ) : null}
-
-            {canUnqualify && (
-              <Button
-                variant="secondary"
-                onClick={() => setIsUnqualifyModalOpen(true)}
-                icon={XCircle}
-                style={{ color: 'var(--color-danger, #ef4444)', borderColor: 'var(--color-danger, #ef4444)' }}
-              >
-                Unqualify
               </Button>
             )}
 
             {canLogComm && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => setIsCommModalOpen(true)}
                 icon={Plus}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
               >
                 Log Interaction
               </Button>
@@ -370,8 +401,15 @@ export default function CrmLeadDetailPage() {
             {canUpdateStatus && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => setIsStatusModalOpen(true)}
                 icon={RefreshCw}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
               >
                 Change Status
               </Button>
@@ -380,10 +418,51 @@ export default function CrmLeadDetailPage() {
             {canEdit && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => navigate(`/crm/leads/${lead.id}/edit`)}
                 icon={Edit}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
               >
                 Edit Details
+              </Button>
+            )}
+
+            {canUnqualify && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsUnqualifyModalOpen(true)}
+                icon={XCircle}
+                style={{
+                  background: '#fef2f2',
+                  borderColor: '#fecaca',
+                  color: '#dc2626',
+                  borderRadius: '8px'
+                }}
+              >
+                Unqualify
+              </Button>
+            )}
+
+            {isQualifiedLead && (lead.opportunityId || lead.opportunity?.id) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate(`/crm/opportunities/${lead.opportunityId || lead.opportunity?.id}`)}
+                icon={Briefcase}
+                style={{
+                  background: '#eff6ff',
+                  borderColor: '#bfdbfe',
+                  color: '#1d4ed8',
+                  borderRadius: '8px'
+                }}
+              >
+                View Opportunity
               </Button>
             )}
           </div>
@@ -593,10 +672,14 @@ export default function CrmLeadDetailPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Requirement Overview Card */}
           <div className="glass-panel" style={{ padding: '1.5rem' }}>
-            <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Briefcase size={18} color="var(--accent-primary)" />
-              <span>Business Requirement & Specification</span>
-            </h3>
+            <div style={{ marginBottom: '1.25rem' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                Topic
+              </label>
+              <div style={{ marginTop: '0.25rem', fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {lead.topic || lead.leadName || '—'}
+              </div>
+            </div>
 
             <div style={{ marginBottom: '1.25rem' }}>
               <div>
@@ -615,28 +698,6 @@ export default function CrmLeadDetailPage() {
                     {lead.businessArea}
                   </span>
                 </div>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Requested Product / Service Specification
-              </label>
-              <div style={{
-                marginTop: '0.35rem',
-                padding: '0.75rem 1rem',
-                background: '#f8fafc',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                color: '#0f172a'
-              }}>
-                {lead.requestedProductService || (
-                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontWeight: 400 }}>
-                    Not specified yet (Early Enquiry)
-                  </span>
-                )}
               </div>
             </div>
 
@@ -1258,81 +1319,6 @@ export default function CrmLeadDetailPage() {
               </div>
             );
           })()}
-
-          {/* Additional / Related Contacts Card */}
-          <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <h4 style={{
-              margin: '0 0 0.85rem 0',
-              fontSize: '0.95rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              color: 'var(--text-primary)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <User size={16} color="#0284c7" />
-                <span>Additional Contacts ({lead.additionalContacts ? lead.additionalContacts.length : 0})</span>
-              </div>
-            </h4>
-
-            {lead.additionalContacts && lead.additionalContacts.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {lead.additionalContacts.map((c, idx) => (
-                  <div
-                    key={c.id || idx}
-                    style={{
-                      padding: '0.75rem',
-                      background: '#f8fafc',
-                      borderRadius: '8px',
-                      border: '1px solid #e2e8f0',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.35rem'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ color: '#0f172a', fontWeight: 600, fontSize: '0.92rem' }}>
-                        {c.name}
-                      </span>
-                      {c.contactId && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          {c.contactId}
-                        </span>
-                      )}
-                    </div>
-                    {c.designation && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                        {c.designation}
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                      {c.email && (
-                        <a
-                          href={`mailto:${c.email}`}
-                          style={{ color: 'var(--text-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                          <Mail size={11} /> {c.email}
-                        </a>
-                      )}
-                      {c.mobileNumber && (
-                        <a
-                          href={`tel:${c.mobileNumber}`}
-                          style={{ color: 'var(--text-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                          <Phone size={11} /> {c.mobileNumber}
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
-                No additional contacts attached to this lead.
-              </div>
-            )}
-          </div>
 
           {/* Ownership & Metadata Card */}
           <div className="glass-panel" style={{ padding: '1.25rem' }}>

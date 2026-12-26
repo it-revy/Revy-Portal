@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Save, Plus, Trash2, AlertCircle, CheckCircle2, FileCheck } from 'lucide-react';
 import quotationService from '../../../services/quotationService';
 import crmService from '../../../services/crmService';
@@ -9,6 +9,8 @@ export default function QuotationDetailPage() {
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const preselectedOppId = searchParams.get('opportunityId') || '';
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
@@ -24,7 +26,6 @@ export default function QuotationDetailPage() {
   const [accountId, setAccountId] = useState('');
   const [priceListId, setPriceListId] = useState('');
   const [currency, setCurrency] = useState('INR');
-  const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState([]);
 
@@ -53,6 +54,34 @@ export default function QuotationDetailPage() {
     loadLookups();
   }, []);
 
+  // Pre-populate Opportunity, Account, and Account Currency when launched via + New Quote
+  useEffect(() => {
+    if (!isNew || !preselectedOppId) return;
+    let cancelled = false;
+    async function preloadOpportunityContext() {
+      try {
+        const res = await crmService.getOpportunity(preselectedOppId);
+        const opp = res.data?.opportunity;
+        if (!opp || cancelled) return;
+        setOpportunities((prev) => (prev.some((o) => o.id === opp.id) ? prev : [opp, ...prev]));
+        setOpportunityId(opp.id);
+        const linkedAccId = opp.account?.id || opp.accountId || '';
+        setAccountId(linkedAccId);
+        const inheritedCurr = (opp.account?.currency || opp.currency || 'INR').toUpperCase();
+        setCurrency(inheritedCurr);
+        if (opp.priceListId) {
+          setPriceListId(opp.priceListId);
+        }
+      } catch (err) {
+        console.error('Failed to preload Opportunity context:', err);
+      }
+    }
+    preloadOpportunityContext();
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, preselectedOppId]);
+
   // Load existing quotation when editing/viewing
   useEffect(() => {
     if (isNew) return;
@@ -68,7 +97,6 @@ export default function QuotationDetailPage() {
         setAccountId(q.account_id || '');
         setPriceListId(q.price_list_id || '');
         setCurrency(q.currency || 'INR');
-        setTitle(q.title || '');
         setNotes(q.notes || '');
         setItems(
           (q.items || []).map((it) => ({
@@ -106,16 +134,33 @@ export default function QuotationDetailPage() {
   const handleOpportunityChange = (nextOppId) => {
     setOpportunityId(nextOppId);
     const opp = opportunities.find((o) => o.id === nextOppId);
-    if (opp && (opp.accountId || opp.account_id)) {
-      setAccountId(opp.accountId || opp.account_id);
+    if (opp) {
+      if (opp.account?.id || opp.accountId || opp.account_id) {
+        setAccountId(opp.account?.id || opp.accountId || opp.account_id);
+      }
+      const inheritedCurr = (opp.account?.currency || opp.currency || 'INR').toUpperCase();
+      setCurrency(inheritedCurr);
     }
   };
+
+  const compatiblePriceLists = useMemo(() => {
+    if (!currency) return priceLists;
+    return priceLists.filter((pl) => !pl.currency || pl.currency.toUpperCase() === currency.toUpperCase());
+  }, [priceLists, currency]);
+
+  useEffect(() => {
+    if (isNew && !priceListId && compatiblePriceLists.length > 0) {
+      setPriceListId(compatiblePriceLists[0].id);
+    }
+  }, [isNew, priceListId, compatiblePriceLists]);
 
   const handlePriceListChange = (nextPlId) => {
     setPriceListId(nextPlId);
     const pl = priceLists.find((p) => p.id === nextPlId);
     if (pl) {
-      setCurrency(pl.currency || 'INR');
+      if (!preselectedOppId && !selectedOpportunity?.account?.currency && !selectedOpportunity?.currency) {
+        setCurrency(pl.currency || 'INR');
+      }
       // Update rates for any existing items present in the new price list
       const plMap = new Map((pl.items || []).map((it) => [it.service_id, it]));
       setItems((prev) =>
@@ -195,7 +240,6 @@ export default function QuotationDetailPage() {
         opportunity_id: opportunityId,
         account_id: accountId || null,
         price_list_id: priceListId,
-        title: title.trim() || null,
         notes: notes.trim() || null,
         items: validItems.map((it, idx) => ({
           service_id: it.service_id,
@@ -210,7 +254,9 @@ export default function QuotationDetailPage() {
         const res = await quotationService.createQuotation(payload);
         const created = res.data?.quotation;
         setSuccessMsg(`Quotation ${created?.quotation_id || ''} created.`);
-        if (created?.id) {
+        if (preselectedOppId) {
+          navigate(`/crm/opportunities/${preselectedOppId}?tab=quotations`, { replace: true });
+        } else if (created?.id) {
           navigate(`/crm/quotations/${created.id}`, { replace: true });
         }
       } else {
@@ -247,9 +293,19 @@ export default function QuotationDetailPage() {
         ]}
         actions={
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <Button variant="secondary" onClick={() => navigate('/crm/quotations')} icon={ArrowLeft}>
-              Back to Quotations
-            </Button>
+            {preselectedOppId || opportunityId ? (
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/crm/opportunities/${preselectedOppId || opportunityId}?tab=quotations`)}
+                icon={ArrowLeft}
+              >
+                Back to Opportunity
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={() => navigate('/crm/quotations')} icon={ArrowLeft}>
+                Back to Quotations
+              </Button>
+            )}
             <Button variant="primary" onClick={handleSave} disabled={saving} icon={Save}>
               {saving ? 'Saving...' : 'Save Quotation'}
             </Button>
@@ -314,25 +370,13 @@ export default function QuotationDetailPage() {
 
             <div>
               <label className="form-label" style={{ display: 'block', fontWeight: 600, marginBottom: '0.35rem' }}>
-                Quotation Title
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Lab Testing Proposal"
-              />
-            </div>
-
-            <div>
-              <label className="form-label" style={{ display: 'block', fontWeight: 600, marginBottom: '0.35rem' }}>
                 Opportunity Reference *
               </label>
               <select
                 className="form-control"
                 value={opportunityId}
                 onChange={(e) => handleOpportunityChange(e.target.value)}
+                disabled={Boolean(isNew && preselectedOppId)}
                 required
               >
                 <option value="">-- Select Opportunity --</option>
@@ -352,6 +396,7 @@ export default function QuotationDetailPage() {
                 className="form-control"
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
+                disabled={Boolean(isNew && preselectedOppId)}
               >
                 <option value="">
                   {selectedOpportunity?.accountName ? `From Opportunity: ${selectedOpportunity.accountName}` : '-- None Selected --'}
@@ -372,10 +417,11 @@ export default function QuotationDetailPage() {
                 className="form-control"
                 value={priceListId}
                 onChange={(e) => handlePriceListChange(e.target.value)}
+                disabled={Boolean(isNew && preselectedOppId && selectedOpportunity?.priceListId)}
                 required
               >
                 <option value="">-- Select Price List --</option>
-                {priceLists.map((pl) => (
+                {compatiblePriceLists.map((pl) => (
                   <option key={pl.id} value={pl.id}>
                     {pl.name} ({pl.currency})
                   </option>

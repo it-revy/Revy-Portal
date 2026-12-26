@@ -2,8 +2,14 @@ import API from './api';
 
 export const quotationService = {
   // Price List Master
-  listPriceLists: (activeOnly = false) =>
-    API.get(`/crm/quotation-management/price-lists${activeOnly ? '?active_only=true' : ''}`),
+  listPriceLists: (activeOnly = false, options = {}) => {
+    const query = new URLSearchParams();
+    if (activeOnly) query.append('active_only', 'true');
+    if (options.currency) query.append('currency', options.currency);
+    if (options.validOn) query.append('valid_on', options.validOn);
+    const qs = query.toString();
+    return API.get(`/crm/quotation-management/price-lists${qs ? `?${qs}` : ''}`);
+  },
   getPriceList: (id) =>
     API.get(`/crm/quotation-management/price-lists/${id}`),
   createPriceList: (payload) =>

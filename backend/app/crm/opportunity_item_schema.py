@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -59,6 +60,10 @@ class OpportunityItemRecordResponse(BaseModel):
     service_code: str
     billing_unit: Optional[str] = None
     quantity: int
+    unit_price: Decimal = Decimal("0.00")
+    total_price: Decimal = Decimal("0.00")
+    currency: str = "INR"
+    currency_symbol: Optional[str] = None
     description: Optional[str] = None
     created_at: datetime
     updated_at: datetime

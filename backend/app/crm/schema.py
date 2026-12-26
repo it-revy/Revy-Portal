@@ -169,6 +169,8 @@ class AccountCreate(BaseModel):
     gstNumber: Optional[str] = Field(None, max_length=30)
     panNumber: Optional[str] = Field(None, max_length=20)
     parentAccountId: Optional[str] = None
+    currencyId: Optional[str] = None
+    currency: Optional[str] = Field(None, max_length=10)
     addressSync: bool = False
     reconciliationConfirmed: Optional[bool] = None
     confirmDuplicate: bool = False
@@ -243,6 +245,8 @@ class AccountUpdate(BaseModel):
     gstNumber: Optional[str] = Field(None, max_length=30)
     panNumber: Optional[str] = Field(None, max_length=20)
     parentAccountId: Optional[str] = None
+    currencyId: Optional[str] = None
+    currency: Optional[str] = Field(None, max_length=10)
     addressSync: bool = False
     reconciliationConfirmed: Optional[bool] = None
     isActive: Optional[bool] = None
@@ -1217,6 +1221,7 @@ class OpportunityCreate(BaseModel):
     actualCloseDate: Optional[py_date] = None
     currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
+    priceListId: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1276,6 +1281,7 @@ class OpportunityUpdate(BaseModel):
     additionalContactIds: Optional[List[str]] = None
     currencyId: Optional[str] = None
     currency: Optional[str] = None
+    priceListId: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1354,6 +1360,8 @@ class OpportunityItem(BaseModel):
     currencyName: Optional[str] = None
     currencySymbol: Optional[str] = None
     exchangeRate: Optional[float] = None
+    priceListId: Optional[str] = None
+    priceListName: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1430,6 +1438,7 @@ class OpportunityUpdateRequest(BaseModel):
     additionalContactIds: Optional[List[str]] = None
     currencyId: Optional[str] = None
     currency: Optional[str] = None
+    priceListId: Optional[str] = None
     estimatedValue: Optional[float] = None
     estimatedValueChangeReason: Optional[str] = None
     expectedCloseDate: Optional[py_date] = None

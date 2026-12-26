@@ -1,16 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { FileCheck, Plus, RefreshCw, AlertCircle, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { FileCheck, RefreshCw, AlertCircle, Search } from 'lucide-react';
 import quotationService from '../../../services/quotationService';
-import { useAuth } from '../../../context/AuthContext';
 import { PageHeader, Button, SearchInput, Pagination } from '../../../components/ui';
 
 export default function QuotationsListPage({ initialQuotations = null } = {}) {
-  const navigate = useNavigate();
-  const { hasPermission, isGlobalAdmin } = useAuth();
-  const globalAdmin = typeof isGlobalAdmin === 'function' ? isGlobalAdmin() : Boolean(isGlobalAdmin);
-  const canWrite = globalAdmin || hasPermission('crm.quotation.write') || hasPermission('*');
-
   const [quotations, setQuotations] = useState(initialQuotations || []);
   const [totalCount, setTotalCount] = useState(Array.isArray(initialQuotations) ? initialQuotations.length : 0);
   const [search, setSearch] = useState('');
@@ -61,25 +55,14 @@ export default function QuotationsListPage({ initialQuotations = null } = {}) {
         subtitle="Independent quotation records linked to Opportunities, Accounts, and Price Lists"
         icon={FileCheck}
         actions={
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <Button
-              variant="secondary"
-              onClick={fetchQuotations}
-              disabled={loading}
-              icon={RefreshCw}
-            >
-              Refresh
-            </Button>
-            {canWrite && (
-              <Button
-                variant="primary"
-                onClick={() => navigate('/crm/quotations/new')}
-                icon={Plus}
-              >
-                New Quotation
-              </Button>
-            )}
-          </div>
+          <Button
+            variant="secondary"
+            onClick={fetchQuotations}
+            disabled={loading}
+            icon={RefreshCw}
+          >
+            Refresh
+          </Button>
         }
       />
 
@@ -138,7 +121,7 @@ export default function QuotationsListPage({ initialQuotations = null } = {}) {
               {quotations.length === 0 ? (
                 <tr>
                   <td colSpan={8} style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-muted)' }}>
-                    {loading ? 'Loading quotations...' : 'No quotations found. Create a new quotation to get started.'}
+                    {loading ? 'Loading quotations...' : 'No quotations found. Quotations are created from an Opportunity.'}
                   </td>
                 </tr>
               ) : (

@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -26,11 +27,13 @@ router = APIRouter(prefix="/crm/quotation-management", tags=["CRM Quotation Mana
 @router.get("/price-lists")
 def list_price_lists(
     active_only: bool = Query(default=False),
+    currency: Optional[str] = Query(default=None),
+    valid_on: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_crm_read),
 ):
     svc = QuotationManagementService(db)
-    return {"success": True, "price_lists": svc.list_price_lists(active_only=active_only)}
+    return {"success": True, "price_lists": svc.list_price_lists(active_only=active_only, currency=currency, valid_on=valid_on)}
 
 
 @router.get("/price-lists/{price_list_id}")

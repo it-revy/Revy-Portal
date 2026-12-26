@@ -1,4 +1,5 @@
 import logging
+import threading
 from app.core.database import SessionLocal, engine, Base
 import app.models  # Ensures all models and tables are registered
 from app.users.model import User
@@ -7,6 +8,7 @@ from app.roles.model import Role, Permission
 from app.modules.model import Module, ModuleRole, UserModuleMembership
 
 logger = logging.getLogger("revy.modules")
+_INIT_MODULES_LOCK = threading.Lock()
 
 def ensure_modules_and_memberships():
     """
@@ -19,6 +21,11 @@ def ensure_modules_and_memberships():
     Performs ONLY idempotent DML (never Base.metadata.create_all() at runtime).
     Optimized with batch fetching for lightning-fast execution.
     """
+    with _INIT_MODULES_LOCK:
+        _ensure_modules_and_memberships_locked()
+
+
+def _ensure_modules_and_memberships_locked():
     db = SessionLocal()
     try:
         # 1. Batch load existing modules
@@ -362,15 +369,18 @@ def ensure_modules_and_memberships():
             if has_director and dir_global_role and dir_global_role not in new_global_roles:
                 new_global_roles.append(dir_global_role)
 
-            u.roles = new_global_roles
+            if {r.id for r in u.roles} != {r.id for r in new_global_roles}:
+                u.roles = new_global_roles
 
         # 5. Cleanse obsolete global roles from user associations
         obsolete_global_role_codes = ["EMPLOYEE", "BREAKFAST_ADMIN", "FINANCE_MANAGER", "DIRECTOR_ANALYTICS", "CEO"]
         for obs_code in obsolete_global_role_codes:
             obs_role = all_roles.get(obs_code)
             if obs_role:
-                obs_role.users = []
-                obs_role.permissions = []
+                if obs_role.users:
+                    obs_role.users = []
+                if obs_role.permissions:
+                    obs_role.permissions = []
 
         # 6. Deactivate legacy un-prefixed module roles so dropdowns only show official module roles
         legacy_obsolete_module_roles = [

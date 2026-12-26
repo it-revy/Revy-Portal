@@ -44,10 +44,10 @@ def _make_temp_mig_dir(tmpdir, revs):
 
 def test_1_database_at_latest_single_head():
     """1. Database at the latest single head passes verify_alembic_schema."""
-    eng = _make_sqlite_with_versions(["a8b9c0d1e2f3"])
+    eng = _make_sqlite_with_versions(["c0d1e2f3a4b5"])
     try:
         revs = verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR)
-        assert revs == ["a8b9c0d1e2f3"]
+        assert revs == ["c0d1e2f3a4b5"]
     finally:
         eng.dispose()
 
@@ -120,24 +120,26 @@ def test_6_disconnected_branches_detected():
 
 
 def test_7_merge_migration_and_production_graph_continuity():
-    """7. Merge migration e6f7a8b9c0d1 contains both expected parents and leads to single head a8b9c0d1e2f3."""
+    """7. Merge migration e6f7a8b9c0d1 contains both expected parents and leads to single head c0d1e2f3a4b5."""
     cfg = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
     cfg.set_main_option("script_location", MIGRATIONS_DIR)
     sd = ScriptDirectory.from_config(cfg)
 
     heads = sd.get_heads()
-    assert heads == ["a8b9c0d1e2f3"]
+    assert heads == ["c0d1e2f3a4b5"]
 
     merge_rev = sd.get_revision("e6f7a8b9c0d1")
     assert merge_rev is not None
     assert set(merge_rev.down_revision) == {"d5e6f7a8b9c0", "f5a6b7c8d9e0"}
 
-    # Verify both c4d5e6f7a8b9 and f5a6b7c8d9e0 are ancestors of a8b9c0d1e2f3
-    ancestors = {r.revision for r in sd.iterate_revisions("a8b9c0d1e2f3", "base")}
+    # Verify both c4d5e6f7a8b9 and f5a6b7c8d9e0 are ancestors of c0d1e2f3a4b5
+    ancestors = {r.revision for r in sd.iterate_revisions("c0d1e2f3a4b5", "base")}
     assert "c4d5e6f7a8b9" in ancestors
     assert "f5a6b7c8d9e0" in ancestors
     assert "e6f7a8b9c0d1" in ancestors
     assert "f7a8b9c0d1e2" in ancestors
+    assert "a8b9c0d1e2f3" in ancestors
+    assert "b9c0d1e2f3a4" in ancestors
 
 
 def test_8_outdated_two_branch_db_rejected_by_startup_check():

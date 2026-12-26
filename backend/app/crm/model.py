@@ -74,6 +74,8 @@ class Account(Base):
     gst_number = Column(String(30), nullable=True)
     pan_number = Column(String(20), nullable=True)
     parent_account_id = Column(String(36), ForeignKey("accounts.id", ondelete="SET NULL"), nullable=True, index=True)
+    currency_id = Column(String(36), ForeignKey("crm_currencies.id", ondelete="RESTRICT"), nullable=True, index=True)
+    currency = Column(String(10), nullable=True)
     created_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     updated_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
@@ -83,6 +85,7 @@ class Account(Base):
     contacts = relationship("Contact", back_populates="account", cascade="all, delete-orphan")
     leads = relationship("Lead", back_populates="account")
     parent_account = relationship("Account", remote_side=[id], backref="sub_accounts")
+    currency_rel = relationship("Currency", foreign_keys=[currency_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
     updated_by = relationship("User", foreign_keys=[updated_by_id])
     address_reconciled_by = relationship("User", foreign_keys=[address_reconciled_by_id])
@@ -206,6 +209,7 @@ class Opportunity(Base):
 
     currency_id = Column(String(36), ForeignKey("crm_currencies.id", ondelete="RESTRICT"), nullable=True, index=True)
     currency = Column(String(10), nullable=False, default="INR")
+    price_list_id = Column(String(36), ForeignKey("crm_price_lists.id", ondelete="SET NULL"), nullable=True, index=True)
     estimated_value = Column(Numeric(12, 2), nullable=True)
     description = Column(Text, nullable=True)
     requirement_summary = Column(Text, nullable=True)
@@ -227,6 +231,7 @@ class Opportunity(Base):
         lazy="selectin",
     )
     currency_rel = relationship("Currency", foreign_keys=[currency_id])
+    price_list = relationship("PriceList", foreign_keys=[price_list_id])
     originating_lead = relationship("Lead", foreign_keys=[originating_lead_id], backref="opportunities")
     assigned_to = relationship("User", foreign_keys=[assigned_to_user_id])
     created_by = relationship("User", foreign_keys=[created_by_id])

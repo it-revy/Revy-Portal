@@ -1,10 +1,12 @@
 import logging
+import threading
 from app.core.database import SessionLocal
 import app.models  # noqa: F401 ensures all models and table mappers are loaded
 from app.roles.model import Role, Permission
 from app.users.model import User
 
 logger = logging.getLogger("revy.roles")
+_INIT_ROLES_LOCK = threading.Lock()
 
 def ensure_roles_and_permissions():
     """
@@ -15,6 +17,11 @@ def ensure_roles_and_permissions():
     Both global roles are granted unrestricted system access (*).
     Optimized with batch queries for sub-second execution.
     """
+    with _INIT_ROLES_LOCK:
+        _ensure_roles_and_permissions_locked()
+
+
+def _ensure_roles_and_permissions_locked():
     db = SessionLocal()
     try:
         # 1. Fetch all existing permissions in one query
