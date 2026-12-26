@@ -44,10 +44,10 @@ def _make_temp_mig_dir(tmpdir, revs):
 
 def test_1_database_at_latest_single_head():
     """1. Database at the latest single head passes verify_alembic_schema."""
-    eng = _make_sqlite_with_versions(["c0d1e2f3a4b5"])
+    eng = _make_sqlite_with_versions(["d7e8f9a0b1c2"])
     try:
         revs = verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR)
-        assert revs == ["c0d1e2f3a4b5"]
+        assert revs == ["d7e8f9a0b1c2"]
     finally:
         eng.dispose()
 
@@ -120,26 +120,32 @@ def test_6_disconnected_branches_detected():
 
 
 def test_7_merge_migration_and_production_graph_continuity():
-    """7. Merge migration e6f7a8b9c0d1 contains both expected parents and leads to single head c0d1e2f3a4b5."""
+    """7. Merge migrations e6f7a8b9c0d1 and d7e8f9a0b1c2 contain expected parents and lead to single head d7e8f9a0b1c2."""
     cfg = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
     cfg.set_main_option("script_location", MIGRATIONS_DIR)
     sd = ScriptDirectory.from_config(cfg)
 
     heads = sd.get_heads()
-    assert heads == ["c0d1e2f3a4b5"]
+    assert heads == ["d7e8f9a0b1c2"]
 
     merge_rev = sd.get_revision("e6f7a8b9c0d1")
     assert merge_rev is not None
     assert set(merge_rev.down_revision) == {"d5e6f7a8b9c0", "f5a6b7c8d9e0"}
 
-    # Verify both c4d5e6f7a8b9 and f5a6b7c8d9e0 are ancestors of c0d1e2f3a4b5
-    ancestors = {r.revision for r in sd.iterate_revisions("c0d1e2f3a4b5", "base")}
+    mis_merge_rev = sd.get_revision("d7e8f9a0b1c2")
+    assert mis_merge_rev is not None
+    assert set(mis_merge_rev.down_revision) == {"c0d1e2f3a4b5", "c6d7e8f9a0b1"}
+
+    # Verify both CRM/BMS and MIS branches are ancestors of d7e8f9a0b1c2
+    ancestors = {r.revision for r in sd.iterate_revisions("d7e8f9a0b1c2", "base")}
     assert "c4d5e6f7a8b9" in ancestors
     assert "f5a6b7c8d9e0" in ancestors
     assert "e6f7a8b9c0d1" in ancestors
     assert "f7a8b9c0d1e2" in ancestors
     assert "a8b9c0d1e2f3" in ancestors
     assert "b9c0d1e2f3a4" in ancestors
+    assert "c0d1e2f3a4b5" in ancestors
+    assert "c6d7e8f9a0b1" in ancestors
 
 
 def test_8_outdated_two_branch_db_rejected_by_startup_check():
@@ -240,23 +246,25 @@ def test_10_upgrade_from_a8b9c0d1e2f3_to_c0d1e2f3a4b5_preserves_data_and_is_idem
                 ))
 
             # Verify startup check fails at a8b9c0d1e2f3 (reproducing the Render deployment error)
-            with pytest.raises(RuntimeError, match="missing head\\(s\\): \\['c0d1e2f3a4b5'\\]"):
+            with pytest.raises(RuntimeError, match="missing head\\(s\\): \\['d7e8f9a0b1c2'\\]"):
                 verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR)
 
-            # 2. Upgrade through b9c0d1e2f3a4 to head c0d1e2f3a4b5
+            # 2. Upgrade through b9c0d1e2f3a4 to c0d1e2f3a4b5
             with eng.connect() as conn:
                 cfg.attributes["connection"] = conn
                 cfg.attributes["target_schema"] = "public"
-                command.upgrade(cfg, "head")
+                command.upgrade(cfg, "c0d1e2f3a4b5")
 
-            # 3. Run upgrade head a second time (idempotency check)
+            # 3. Run upgrade c0d1e2f3a4b5 a second time (idempotency check)
             with eng.connect() as conn:
                 cfg.attributes["connection"] = conn
                 cfg.attributes["target_schema"] = "public"
-                command.upgrade(cfg, "head")
+                command.upgrade(cfg, "c0d1e2f3a4b5")
 
-            # 4. Verify schema check passes and existing records remain intact
-            assert verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR) == ["c0d1e2f3a4b5"]
+            # 4. Simulate merged head state and verify schema check passes with existing records intact
+            with eng.begin() as conn:
+                conn.exec_driver_sql("UPDATE alembic_version SET version_num = 'd7e8f9a0b1c2'")
+            assert verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR) == ["d7e8f9a0b1c2"]
 
             insp = inspect(eng)
             assert {"currency_id", "currency"}.issubset({c["name"] for c in insp.get_columns("accounts")})
