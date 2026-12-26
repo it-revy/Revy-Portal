@@ -217,7 +217,7 @@ def test_lead_creation_and_field_validations(setup_crm_stage4_environment):
     assert lead_data["businessArea"] == "Biogas"
     assert lead_data["requirementType"] in ["Product", "Direct Product/Service"]
     assert lead_data["leadSource"] == "Investor"
-    assert lead_data["lifecycleStatus"] in ["Enquiry", "Open"]
+    assert lead_data["lifecycleStatus"] in ["New", "Enquiry", "Open"]
 
     # Reject invalid Business Area
     res_bad_ba = client.post("/api/v1/crm/leads", json={
@@ -479,7 +479,7 @@ def test_lead_views_search_and_pagination(setup_crm_stage4_environment):
     res_open = client.get("/api/v1/crm/leads?view=open", headers=headers)
     assert res_open.status_code == 200
     for l in res_open.json()["leads"]:
-        assert l["lifecycleStatus"] in ("Enquiry", "Offer", "Negotiation", "Supply", "Payment", "Open")
+        assert l["lifecycleStatus"] in ("New", "Enquiry", "Offer", "Negotiation", "Supply", "Payment", "Open")
 
     # 2. All view
     res_all = client.get("/api/v1/crm/leads?view=all&page=1&pageSize=10", headers=headers)

@@ -206,9 +206,15 @@ describe('CRM Workflow Recovery & Lead Detail Integrity Tests', () => {
     assert.ok(!leadCreateContent.includes('name="numberOfEmployees"'), 'Number of employees must be removed from Lead form');
     assert.ok(!leadCreateContent.includes('CANONICAL_REQUIREMENT_TYPES'), 'Requirement types must be removed from Lead form');
 
-    // Client Relationship Status
-    assert.match(leadCreateContent, /New — First time enquiry/, 'Client Relationship Status must preserve New');
-    assert.match(leadCreateContent, /Existing — Existing client relationship/, 'Client Relationship Status must preserve Existing');
+    // Client Relationship Status removed from Lead form and replaced by CurrencySelect lookup
+    assert.ok(!leadCreateContent.includes('name="clientStatus"'), 'Client Relationship Status must be removed from Lead form');
+    assert.match(leadCreateContent, /CurrencySelect/, 'Lead form must use CurrencySelect from Currency Master');
+
+    // Client Relationship Status moved to Opportunity (read-only)
+    const oppEditContent = fs.readFileSync('frontend/src/pages/CrmOpportunityEditPage.jsx', 'utf8');
+    assert.match(oppEditContent, /Client Relationship Status/, 'Opportunity edit page must display Client Relationship Status');
+    assert.match(oppEditContent, /readOnly/, 'Client Relationship Status must be read-only on Opportunity edit page');
+    assert.match(oppEditContent, /CurrencySelect/, 'Opportunity edit page must use CurrencySelect');
   });
 
 });

@@ -18,9 +18,8 @@ import {
   Package as PackageIcon,
   FolderTree,
   Sliders,
-  FileText,
-  Receipt,
-  FileCheck
+  FileCheck,
+  Tags
 } from 'lucide-react';
 
 const CrmSidebar = ({
@@ -29,7 +28,7 @@ const CrmSidebar = ({
   isCollapsed: propIsCollapsed,
   onToggleCollapse
 }) => {
-  const { user, hasRole, isGlobalAdmin, hasPermission } = useAuth();
+  const { user, hasRole, isGlobalAdmin, hasPermission, getModuleRole } = useAuth();
   const location = useLocation();
 
   const [isCollapsedInternal, setIsCollapsedInternal] = useState(false);
@@ -44,6 +43,9 @@ const CrmSidebar = ({
 
   // Only CRM Admins and Global Admins can see and access the CRM User Hub
   const globalAdminActive = typeof isGlobalAdmin === 'function' ? isGlobalAdmin() : Boolean(isGlobalAdmin);
+  const crmModuleRole = typeof getModuleRole === 'function' ? getModuleRole('CRM') : null;
+  const isExplicitCrmAdmin =
+    crmModuleRole === 'CRM_ADMIN' || (Array.isArray(user?.roles) && user.roles.includes('CRM_ADMIN'));
   const canAccessUserHub = globalAdminActive || hasRole('CRM_ADMIN') || hasPermission('crm.user.manage');
 
   const primaryRole = user?.roles && user.roles.length > 0
@@ -52,12 +54,12 @@ const CrmSidebar = ({
 
   const isDashboardActive = location.pathname === '/crm' || location.pathname === '/crm/dashboard';
   const isLeadsActive = location.pathname.startsWith('/crm/leads');
-  const isOpportunitiesActive = location.pathname.startsWith('/crm/opportunities');
+  const isOpportunitiesActive = location.pathname.startsWith('/crm/opportunities') && !location.pathname.endsWith('/quotations');
   const isAccountsActive = location.pathname.startsWith('/crm/accounts');
   const isContactsActive = location.pathname.startsWith('/crm/contacts');
-  const isCollateralActive = location.pathname === '/crm/collateral';
-  const isQuotationsActive = location.pathname.startsWith('/crm/collateral/quotations');
-  const isInvoicesActive = location.pathname.startsWith('/crm/collateral/invoices') || location.pathname.startsWith('/crm/proforma-invoices');
+  const isQuotationsActive = location.pathname.startsWith('/crm/quotations');
+  const isPriceListsActive = location.pathname.startsWith('/crm/catalogue/price-lists');
+  const isAuditLogsActive = location.pathname.startsWith('/crm/audit-logs');
   const isCompanySettingsActive = location.pathname.startsWith('/crm/settings/company-invoice');
   const isUserHubActive = location.pathname === '/crm/user-hub' || location.pathname === '/crm/users';
   const isServicesActive = location.pathname.startsWith('/crm/catalogue/services');
@@ -212,38 +214,15 @@ const CrmSidebar = ({
           {(!isCollapsed || isMobileOpen) && <span>Contacts</span>}
         </NavLink>
 
-        {/* Collateral Navigation Section */}
-        {(!isCollapsed || isMobileOpen) && (
-          <div style={{
-            fontSize: '0.68rem',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
-            color: '#64748b',
-            padding: '0.9rem 0.5rem 0.2rem',
-            fontWeight: 700
-          }}>
-            Collateral
-          </div>
-        )}
-
+        {/* 6. Quotations */}
         <NavLink
-          to="/crm/collateral/quotations"
+          to="/crm/quotations"
           onClick={handleLinkClick}
           className={`nav-item ${isQuotationsActive ? 'active' : ''}`}
           title="Quotations"
         >
           <FileCheck size={18} />
           {(!isCollapsed || isMobileOpen) && <span>Quotations</span>}
-        </NavLink>
-
-        <NavLink
-          to="/crm/collateral/invoices"
-          onClick={handleLinkClick}
-          className={`nav-item ${isInvoicesActive ? 'active' : ''}`}
-          title="Proforma Invoices"
-        >
-          <Receipt size={18} />
-          {(!isCollapsed || isMobileOpen) && <span>Invoices</span>}
         </NavLink>
 
         {/* Product & Service Management Section */}
@@ -282,7 +261,18 @@ const CrmSidebar = ({
           {(!isCollapsed || isMobileOpen) && <span>Packages</span>}
         </NavLink>
 
-        {/* 8. Categories (Admin) */}
+        {/* 8. Price Lists */}
+        <NavLink
+          to="/crm/catalogue/price-lists"
+          onClick={handleLinkClick}
+          className={`nav-item ${isPriceListsActive ? 'active' : ''}`}
+          title="Price Lists"
+        >
+          <Tags size={18} />
+          {(!isCollapsed || isMobileOpen) && <span>Price Lists</span>}
+        </NavLink>
+
+        {/* 9. Categories (Admin) */}
         {canManageCatalogue && (
           <NavLink
             to="/crm/catalogue/categories"
@@ -343,6 +333,18 @@ const CrmSidebar = ({
               <Building size={18} />
               {(!isCollapsed || isMobileOpen) && <span>Company & Invoice</span>}
             </NavLink>
+
+            {isExplicitCrmAdmin && (
+              <NavLink
+                to="/crm/audit-logs"
+                onClick={handleLinkClick}
+                className={`nav-item ${isAuditLogsActive ? 'active' : ''}`}
+                title="CRM Audit Logs"
+              >
+                <ShieldCheck size={18} />
+                {(!isCollapsed || isMobileOpen) && <span>CRM Audit Logs</span>}
+              </NavLink>
+            )}
           </>
         )}
       </nav>

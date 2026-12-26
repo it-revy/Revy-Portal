@@ -6,12 +6,13 @@ from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta, date
 from decimal import Decimal, ROUND_HALF_UP
 from fastapi import Request
-from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy import func, or_, and_
+from sqlalchemy.orm import Session, joinedload, selectinload, load_only, noload
+from sqlalchemy import func, or_, and_, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.core.dependencies import CurrentUser
 from app.core.exceptions import (
+    AppException,
     PermissionDeniedError,
     ValidationError,
     NotFoundError,
@@ -19,7 +20,7 @@ from app.core.exceptions import (
 )
 from app.users.model import User
 from app.crm.permissions import is_crm_admin_or_manager
-from app.crm.catalogue_model import OpportunityQuotationItem
+from app.crm.catalogue_model import OpportunityQuotationItem, Currency
 from app.modules.model import Module, ModuleRole, UserModuleMembership
 from app.crm.model import (
     Account,
@@ -723,6 +724,255 @@ class CrmService:
     # 2. ACCOUNT MANAGEMENT SERVICES
     # =========================================================================
 
+    @staticmethod
+    def _clean_str(val: Optional[str]) -> Optional[str]:
+        if val is None:
+            return None
+        s = val.strip()
+        return s if s else None
+
+    @staticmethod
+    def _compose_address_text(plot: Optional[str], street: Optional[str], city: Optional[str], state: Optional[str], pin_code: Optional[str], country: Optional[str]) -> Optional[str]:
+        parts = [p for p in [plot, street, city, state, pin_code, country] if p and str(p).strip()]
+        return ", ".join(parts) if parts else None
+
+    @staticmethod
+    def _format_structured_group(acc: Account, prefix: str) -> Dict[str, Optional[str]]:
+        if prefix == "office":
+            return {
+                "officePlotNumber": acc.office_plot_number,
+                "streetAddress": acc.street_address,
+                "city": acc.city,
+                "state": acc.state,
+                "pinCode": acc.pin_code,
+                "country": acc.country,
+            }
+        return {
+            "officePlotNumber": getattr(acc, f"{prefix}_office_plot_number"),
+            "streetAddress": getattr(acc, f"{prefix}_street_address"),
+            "city": getattr(acc, f"{prefix}_city"),
+            "state": getattr(acc, f"{prefix}_state"),
+            "pinCode": getattr(acc, f"{prefix}_pin_code"),
+            "country": getattr(acc, f"{prefix}_country"),
+        }
+
+    def _format_account(
+        self,
+        a: Account,
+        contact_count: int = 0,
+        lead_count: int = 0,
+        opportunity_count: int = 0,
+        include_relations: bool = False,
+        contacts_list: Optional[List[Dict[str, Any]]] = None,
+        leads_list: Optional[List[Dict[str, Any]]] = None,
+        opportunities_list: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": a.id,
+            "accountId": a.account_id,
+            "name": a.name,
+            "siteName": a.site_name,
+            "industry": a.industry,
+            "website": a.website,
+            "phone": a.phone,
+            "email": a.email,
+            "address": a.address,
+            "businessArea": a.business_area,
+            "officePlotNumber": a.office_plot_number,
+            "streetAddress": a.street_address,
+            "country": a.country,
+            "state": a.state,
+            "city": a.city,
+            "pinCode": a.pin_code,
+            "billingOfficePlotNumber": a.billing_office_plot_number,
+            "billingStreetAddress": a.billing_street_address,
+            "billingCity": a.billing_city,
+            "billingState": a.billing_state,
+            "billingPinCode": a.billing_pin_code,
+            "billingCountry": a.billing_country,
+            "shippingOfficePlotNumber": a.shipping_office_plot_number,
+            "shippingStreetAddress": a.shipping_street_address,
+            "shippingCity": a.shipping_city,
+            "shippingState": a.shipping_state,
+            "shippingPinCode": a.shipping_pin_code,
+            "shippingCountry": a.shipping_country,
+            "officeAddress": self._format_structured_group(a, "office"),
+            "billingAddressStructured": self._format_structured_group(a, "billing"),
+            "shippingAddressStructured": self._format_structured_group(a, "shipping"),
+            "addressReconciliationStatus": a.address_reconciliation_status or "NOT_REVIEWED",
+            "addressReconciliationNotes": a.address_reconciliation_notes,
+            "addressReconciledAt": a.address_reconciled_at.isoformat() if a.address_reconciled_at else None,
+            "addressReconciledById": a.address_reconciled_by_id,
+            "billingAddress": a.billing_address,
+            "shippingAddress": a.shipping_address,
+            "gstNumber": a.gst_number,
+            "panNumber": a.pan_number,
+            "parentAccountId": a.parent_account_id,
+            "currencyId": a.currency_id,
+            "currency": a.currency or "INR",
+            "currencySymbol": a.currency_rel.symbol if getattr(a, "currency_rel", None) else None,
+            "createdById": a.created_by_id,
+            "updatedById": a.updated_by_id,
+            "isActive": a.is_active,
+            "contactCount": contact_count,
+            "leadCount": lead_count,
+            "opportunityCount": opportunity_count,
+            "createdAt": a.created_at.isoformat() if a.created_at else None,
+            "updatedAt": a.updated_at.isoformat() if a.updated_at else None,
+        }
+        if include_relations:
+            payload["parentAccount"] = (
+                {
+                    "id": a.parent_account.id,
+                    "accountId": a.parent_account.account_id,
+                    "name": a.parent_account.name,
+                }
+                if getattr(a, "parent_account", None)
+                else None
+            )
+            payload["subAccounts"] = [
+                {"id": sa.id, "accountId": sa.account_id, "name": sa.name}
+                for sa in getattr(a, "sub_accounts", [])
+            ]
+            payload["contacts"] = contacts_list or []
+            payload["leads"] = leads_list or []
+            payload["opportunities"] = opportunities_list or []
+        return payload
+
+    def _apply_structured_address_inputs(self, acc: Account, payload: Any) -> bool:
+        """Apply direct and nested structured address fields onto an Account. Returns True if any structured field changed."""
+        changed = False
+        direct_attrs = (
+            ("officePlotNumber", "office_plot_number"),
+            ("streetAddress", "street_address"),
+            ("city", "city"),
+            ("state", "state"),
+            ("pinCode", "pin_code"),
+            ("country", "country"),
+            ("billingOfficePlotNumber", "billing_office_plot_number"),
+            ("billingStreetAddress", "billing_street_address"),
+            ("billingCity", "billing_city"),
+            ("billingState", "billing_state"),
+            ("billingPinCode", "billing_pin_code"),
+            ("billingCountry", "billing_country"),
+            ("shippingOfficePlotNumber", "shipping_office_plot_number"),
+            ("shippingStreetAddress", "shipping_street_address"),
+            ("shippingCity", "shipping_city"),
+            ("shippingState", "shipping_state"),
+            ("shippingPinCode", "shipping_pin_code"),
+            ("shippingCountry", "shipping_country"),
+        )
+        for schema_field, model_field in direct_attrs:
+            val = getattr(payload, schema_field, None)
+            if val is not None:
+                cleaned = self._clean_str(val)
+                if getattr(acc, model_field) != cleaned:
+                    setattr(acc, model_field, cleaned)
+                    changed = True
+
+        nested_groups = (
+            ("officeAddress", ("office_plot_number", "street_address", "city", "state", "pin_code", "country")),
+            ("billingAddressStructured", ("billing_office_plot_number", "billing_street_address", "billing_city", "billing_state", "billing_pin_code", "billing_country")),
+            ("shippingAddressStructured", ("shipping_office_plot_number", "shipping_street_address", "shipping_city", "shipping_state", "shipping_pin_code", "shipping_country")),
+        )
+        sub_keys = ("officePlotNumber", "streetAddress", "city", "state", "pinCode", "country")
+        for group_name, model_fields in nested_groups:
+            group_obj = getattr(payload, group_name, None)
+            if group_obj is not None:
+                for sub_key, model_field in zip(sub_keys, model_fields):
+                    val = getattr(group_obj, sub_key, None) if not isinstance(group_obj, dict) else group_obj.get(sub_key)
+                    if val is not None:
+                        cleaned = self._clean_str(val)
+                        if getattr(acc, model_field) != cleaned:
+                            setattr(acc, model_field, cleaned)
+                            changed = True
+        return changed
+
+    @staticmethod
+    def _copy_parent_addresses(child: Account, parent: Account, *, only_missing: bool) -> bool:
+        """
+        DEC-04 / P3-DEC-04:
+        - Initial parent assignment: only_missing=True copies Office, Billing, Shipping structured
+          fields into missing/blank child fields only.
+        - Explicit addressSync=True: only_missing=False overwrites child structured address groups
+          from Parent.
+        """
+        copied = False
+        address_fields = (
+            "office_plot_number", "street_address", "city", "state", "pin_code", "country",
+            "billing_office_plot_number", "billing_street_address", "billing_city", "billing_state", "billing_pin_code", "billing_country",
+            "shipping_office_plot_number", "shipping_street_address", "shipping_city", "shipping_state", "shipping_pin_code", "shipping_country",
+        )
+        for field in address_fields:
+            p_val = getattr(parent, field, None)
+            if not p_val or not str(p_val).strip():
+                continue
+            c_val = getattr(child, field, None)
+            if only_missing:
+                if not c_val or not str(c_val).strip():
+                    setattr(child, field, p_val)
+                    copied = True
+            else:
+                if c_val != p_val:
+                    setattr(child, field, p_val)
+                    copied = True
+        return copied
+
+    def _validate_parent_hierarchy_locked(self, acc_id: str, parent_acc_id: str) -> Account:
+        """
+        Concurrent hierarchy cycle guard (Correction 7):
+        Acquires PostgreSQL advisory lock + sorted FOR UPDATE row locks and checks ancestor chain (max_depth=20).
+        """
+        if acc_id == parent_acc_id:
+            raise ValidationError(
+                message="An account cannot be its own parent.",
+                status_code=422,
+                error_code="ACCOUNT_HIERARCHY_CYCLE",
+            )
+
+        is_pg = self.db.bind is not None and self.db.bind.dialect.name == "postgresql"
+        if is_pg:
+            self.db.execute(text("SELECT pg_advisory_xact_lock(hashtext('crm_account_hierarchy'))"))
+            for lock_id in sorted({acc_id, parent_acc_id}):
+                self.db.query(Account.id).filter(Account.id == lock_id).with_for_update().first()
+
+        parent_acc = self.db.query(Account).filter(Account.id == parent_acc_id, Account.is_active == True).first()
+        if not parent_acc:
+            raise NotFoundError(f"Parent account '{parent_acc_id}' not found.")
+
+        curr_ancestor_id = parent_acc.parent_account_id
+        visited = {acc_id, parent_acc.id}
+        depth = 0
+        while curr_ancestor_id and depth < 20:
+            if curr_ancestor_id == acc_id:
+                raise ValidationError(
+                    message="Circular parent-account relationship detected.",
+                    status_code=422,
+                    error_code="ACCOUNT_HIERARCHY_CYCLE",
+                )
+            if curr_ancestor_id in visited:
+                raise ValidationError(
+                    message="Circular parent-account hierarchy detected in ancestor chain.",
+                    status_code=422,
+                    error_code="ACCOUNT_HIERARCHY_CYCLE",
+                )
+            visited.add(curr_ancestor_id)
+            q = self.db.query(Account.parent_account_id).filter(Account.id == curr_ancestor_id)
+            if is_pg:
+                q = q.with_for_update()
+            anc_row = q.first()
+            curr_ancestor_id = anc_row[0] if anc_row else None
+            depth += 1
+
+        if curr_ancestor_id is not None:
+            raise ValidationError(
+                message="Account hierarchy depth limit (20) exceeded.",
+                status_code=422,
+                error_code="ACCOUNT_HIERARCHY_CYCLE",
+            )
+
+        return parent_acc
+
     def list_accounts(
         self,
         search: Optional[str] = None,
@@ -751,49 +1001,27 @@ class CrmService:
             .filter(Contact.account_id.in_(acc_ids), Contact.is_active == True)
             .group_by(Contact.account_id)
             .all()
-        )
+        ) if acc_ids else {}
         lead_counts = dict(
             self.db.query(Lead.account_id, func.count(Lead.id))
             .filter(Lead.account_id.in_(acc_ids))
             .group_by(Lead.account_id)
             .all()
-        )
+        ) if acc_ids else {}
         opp_counts = dict(
             self.db.query(Opportunity.account_id, func.count(Opportunity.id))
             .filter(Opportunity.account_id.in_(acc_ids))
             .group_by(Opportunity.account_id)
             .all()
-        )
+        ) if acc_ids else {}
 
         formatted = [
-            {
-                "id": a.id,
-                "accountId": a.account_id,
-                "name": a.name,
-                "siteName": a.site_name,
-                "industry": a.industry,
-                "website": a.website,
-                "phone": a.phone,
-                "email": a.email,
-                "address": a.address,
-                "businessArea": a.business_area,
-                "country": a.country,
-                "state": a.state,
-                "city": a.city,
-                "billingAddress": a.billing_address,
-                "shippingAddress": a.shipping_address,
-                "gstNumber": a.gst_number,
-                "panNumber": a.pan_number,
-                "parentAccountId": a.parent_account_id,
-                "createdById": a.created_by_id,
-                "updatedById": a.updated_by_id,
-                "isActive": a.is_active,
-                "contactCount": contact_counts.get(a.id, 0),
-                "leadCount": lead_counts.get(a.id, 0),
-                "opportunityCount": opp_counts.get(a.id, 0),
-                "createdAt": a.created_at.isoformat() if a.created_at else None,
-                "updatedAt": a.updated_at.isoformat() if a.updated_at else None
-            }
+            self._format_account(
+                a,
+                contact_count=contact_counts.get(a.id, 0),
+                lead_count=lead_counts.get(a.id, 0),
+                opportunity_count=opp_counts.get(a.id, 0),
+            )
             for a in accounts
         ]
         return formatted, total
@@ -854,46 +1082,16 @@ class CrmService:
         ]
 
         return {
-            "account": {
-                "id": acc.id,
-                "accountId": acc.account_id,
-                "name": acc.name,
-                "siteName": acc.site_name,
-                "industry": acc.industry,
-                "website": acc.website,
-                "phone": acc.phone,
-                "email": acc.email,
-                "address": acc.address,
-                "businessArea": acc.business_area,
-                "country": acc.country,
-                "state": acc.state,
-                "city": acc.city,
-                "billingAddress": acc.billing_address,
-                "shippingAddress": acc.shipping_address,
-                "gstNumber": acc.gst_number,
-                "panNumber": acc.pan_number,
-                "parentAccountId": acc.parent_account_id,
-                "parentAccount": {
-                    "id": acc.parent_account.id,
-                    "accountId": acc.parent_account.account_id,
-                    "name": acc.parent_account.name
-                } if getattr(acc, "parent_account", None) else None,
-                "subAccounts": [
-                    {"id": sa.id, "accountId": sa.account_id, "name": sa.name}
-                    for sa in getattr(acc, "sub_accounts", [])
-                ],
-                "createdById": acc.created_by_id,
-                "updatedById": acc.updated_by_id,
-                "isActive": acc.is_active,
-                "contactCount": len(contacts),
-                "leadCount": len(leads),
-                "opportunityCount": len(opportunities),
-                "contacts": contacts_list,
-                "leads": leads_list,
-                "opportunities": opportunities_list,
-                "createdAt": acc.created_at.isoformat() if acc.created_at else None,
-                "updatedAt": acc.updated_at.isoformat() if acc.updated_at else None
-            },
+            "account": self._format_account(
+                acc,
+                contact_count=len(contacts),
+                lead_count=len(leads),
+                opportunity_count=len(opportunities),
+                include_relations=True,
+                contacts_list=contacts_list,
+                leads_list=leads_list,
+                opportunities_list=opportunities_list,
+            ),
             "contacts": contacts_list,
             "leads": leads_list,
             "opportunities": opportunities_list
@@ -1065,6 +1263,15 @@ class CrmService:
             if not parent_acc:
                 raise NotFoundError(f"Parent account '{payload.parentAccountId}' not found.")
 
+        acc_curr_obj = None
+        if getattr(payload, "currencyId", None) or getattr(payload, "currency", None):
+            acc_curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                getattr(payload, "currency", None),
+            )
+        else:
+            acc_curr_obj = self._resolve_opportunity_currency(None, "INR")
+
         account = Account(
             account_id=account_code,
             name=payload.name.strip(),
@@ -1083,10 +1290,32 @@ class CrmService:
             gst_number=payload.gstNumber.strip() if payload.gstNumber else None,
             pan_number=payload.panNumber.strip() if payload.panNumber else None,
             parent_account_id=parent_acc.id if parent_acc else None,
+            currency_id=acc_curr_obj.id if acc_curr_obj else None,
+            currency=acc_curr_obj.code if acc_curr_obj else (getattr(payload, "currency", None) or "INR"),
+            address_reconciliation_status="VERIFIED" if payload.reconciliationConfirmed else "NOT_REVIEWED",
+            address_reconciled_at=datetime.now(timezone.utc) if payload.reconciliationConfirmed else None,
+            address_reconciled_by_id=str(actor.id) if (payload.reconciliationConfirmed and actor.id) else None,
             created_by_id=str(actor.id) if actor.id else None,
             updated_by_id=str(actor.id) if actor.id else None,
             is_active=True
         )
+        self._apply_structured_address_inputs(account, payload)
+        if parent_acc:
+            # P3-DEC-04: Initial parent selection copies missing Office, Billing, Shipping fields only
+            self._copy_parent_addresses(account, parent_acc, only_missing=True)
+
+        if not account.address:
+            account.address = self._compose_address_text(
+                account.office_plot_number, account.street_address, account.city, account.state, account.pin_code, account.country
+            )
+        if not account.billing_address:
+            account.billing_address = self._compose_address_text(
+                account.billing_office_plot_number, account.billing_street_address, account.billing_city, account.billing_state, account.billing_pin_code, account.billing_country
+            )
+        if not account.shipping_address:
+            account.shipping_address = self._compose_address_text(
+                account.shipping_office_plot_number, account.shipping_street_address, account.shipping_city, account.shipping_state, account.shipping_pin_code, account.shipping_country
+            )
 
         try:
             self.db.add(account)
@@ -1106,6 +1335,8 @@ class CrmService:
             self.audit_service.log(
                 action="CRM_ACCOUNT_CREATED",
                 request=request,
+                application="CRM",
+                actor_user_id=str(actor.id) if actor.id else None,
                 performed_by_employee_id=str(actor.id) if actor.id else None,
                 performed_by_name=actor.name or actor.username,
                 role_used=actor.active_role,
@@ -1119,34 +1350,7 @@ class CrmService:
         except Exception as audit_err:
             logger.warning(f"Audit log failed for account {account.account_id}: {audit_err}")
 
-        return {
-            "id": account.id,
-            "accountId": account.account_id,
-            "name": account.name,
-            "siteName": account.site_name,
-            "industry": account.industry,
-            "website": account.website,
-            "phone": account.phone,
-            "email": account.email,
-            "address": account.address,
-            "businessArea": account.business_area,
-            "country": account.country,
-            "state": account.state,
-            "city": account.city,
-            "billingAddress": account.billing_address,
-            "shippingAddress": account.shipping_address,
-            "gstNumber": account.gst_number,
-            "panNumber": account.pan_number,
-            "parentAccountId": account.parent_account_id,
-            "createdById": account.created_by_id,
-            "updatedById": account.updated_by_id,
-            "isActive": account.is_active,
-            "contactCount": 0,
-            "leadCount": 0,
-            "opportunityCount": 0,
-            "createdAt": account.created_at.isoformat() if account.created_at else None,
-            "updatedAt": account.updated_at.isoformat() if account.updated_at else None
-        }
+        return self._format_account(account)
 
     def update_account(
         self,
@@ -1216,34 +1420,59 @@ class CrmService:
             acc.gst_number = payload.gstNumber.strip() if payload.gstNumber else None
         if payload.panNumber is not None:
             acc.pan_number = payload.panNumber.strip() if payload.panNumber else None
+        if getattr(payload, "currencyId", None) is not None or getattr(payload, "currency", None) is not None:
+            acc_curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                getattr(payload, "currency", None),
+            )
+            acc.currency_id = acc_curr_obj.id if acc_curr_obj else None
+            acc.currency = acc_curr_obj.code if acc_curr_obj else (payload.currency or acc.currency)
+        old_parent_id = acc.parent_account_id
+        parent_changed = False
+        address_synced_from_parent = False
+        address_changed = self._apply_structured_address_inputs(acc, payload)
+
         if payload.parentAccountId is not None:
             if payload.parentAccountId == "":
+                if acc.parent_account_id is not None:
+                    parent_changed = True
                 acc.parent_account_id = None
             else:
                 if payload.parentAccountId == acc.id or payload.parentAccountId == acc.account_id:
-                    raise ValidationError("An account cannot be its own parent.")
-                parent_acc = self.db.query(Account).filter(
+                    raise ValidationError(
+                        message="An account cannot be its own parent.",
+                        status_code=422,
+                        error_code="ACCOUNT_HIERARCHY_CYCLE",
+                    )
+                candidate_parent = self.db.query(Account).filter(
                     or_(Account.id == payload.parentAccountId, Account.account_id == payload.parentAccountId),
                     Account.is_active == True
                 ).first()
-                if not parent_acc:
+                if not candidate_parent:
                     raise NotFoundError(f"Parent account '{payload.parentAccountId}' not found.")
-                if parent_acc.id == acc.id:
-                    raise ValidationError("An account cannot be its own parent.")
 
-                # Circular parent-account check
-                curr_ancestor_id = parent_acc.parent_account_id
-                visited = {acc.id, parent_acc.id}
-                while curr_ancestor_id:
-                    if curr_ancestor_id == acc.id:
-                        raise ValidationError("Circular parent-account relationship detected.")
-                    if curr_ancestor_id in visited:
-                        break
-                    visited.add(curr_ancestor_id)
-                    anc_row = self.db.query(Account.parent_account_id).filter(Account.id == curr_ancestor_id).first()
-                    curr_ancestor_id = anc_row[0] if anc_row else None
-
+                parent_acc = self._validate_parent_hierarchy_locked(acc.id, candidate_parent.id)
+                if old_parent_id != parent_acc.id:
+                    parent_changed = True
                 acc.parent_account_id = parent_acc.id
+
+                # P3-DEC-04 / DEC-04:
+                # 1. Initial parent selection (old_parent_id is None): copy missing Office/Billing/Shipping fields only.
+                # 2. Subsequent parent change with addressSync=False: preserve child addresses.
+                # 3. Explicit addressSync=True: copy Parent structured addresses onto child.
+                if payload.addressSync:
+                    address_synced_from_parent = self._copy_parent_addresses(acc, parent_acc, only_missing=False)
+                elif old_parent_id is None:
+                    address_synced_from_parent = self._copy_parent_addresses(acc, parent_acc, only_missing=True)
+        elif payload.addressSync and acc.parent_account_id:
+            parent_acc = self.db.query(Account).filter(Account.id == acc.parent_account_id).first()
+            if parent_acc:
+                address_synced_from_parent = self._copy_parent_addresses(acc, parent_acc, only_missing=False)
+
+        if payload.reconciliationConfirmed:
+            acc.address_reconciliation_status = "VERIFIED"
+            acc.address_reconciled_at = datetime.now(timezone.utc)
+            acc.address_reconciled_by_id = str(actor.id) if actor.id else None
 
         acc.updated_by_id = str(actor.id) if actor.id else None
 
@@ -1270,6 +1499,7 @@ class CrmService:
             "phone": acc.phone,
             "email": acc.email,
             "address": acc.address,
+            "parentAccountId": acc.parent_account_id,
             "isActive": acc.is_active
         }
 
@@ -1277,6 +1507,8 @@ class CrmService:
             self.audit_service.log(
                 action="CRM_ACCOUNT_UPDATED",
                 request=request,
+                application="CRM",
+                actor_user_id=str(actor.id) if actor.id else None,
                 performed_by_employee_id=str(actor.id) if actor.id else None,
                 performed_by_name=actor.name or actor.username,
                 role_used=actor.active_role,
@@ -1289,9 +1521,91 @@ class CrmService:
                 before_state=before_state,
                 after_state=after_state
             )
+            if parent_changed:
+                self.audit_service.log(
+                    action="CRM_ACCOUNT_PARENT_CHANGED",
+                    request=request,
+                    application="CRM",
+                    entity_type="ACCOUNT",
+                    actor_user_id=str(actor.id) if actor.id else None,
+                    performed_by_employee_id=str(actor.id) if actor.id else None,
+                    performed_by_name=actor.name or actor.username,
+                    role_used=actor.active_role,
+                    target_info={
+                        "recordId": acc.id,
+                        "details": f"Changed Parent Account for '{acc.name}' ({old_parent_id} -> {acc.parent_account_id}); addressSync={bool(payload.addressSync)}."
+                    },
+                )
+            if address_changed or address_synced_from_parent:
+                self.audit_service.log(
+                    action="CRM_ACCOUNT_ADDRESS_UPDATED",
+                    request=request,
+                    application="CRM",
+                    entity_type="ACCOUNT",
+                    actor_user_id=str(actor.id) if actor.id else None,
+                    performed_by_employee_id=str(actor.id) if actor.id else None,
+                    performed_by_name=actor.name or actor.username,
+                    role_used=actor.active_role,
+                    target_info={
+                        "recordId": acc.id,
+                        "details": f"Updated structured addresses for '{acc.name}' (syncedFromParent={address_synced_from_parent})."
+                    },
+                )
         except Exception as audit_err:
             logger.warning(f"Audit log failed for account update {acc.account_id}: {audit_err}")
 
+        return self.get_account(acc.id)["account"]
+
+    def list_reconciliation_queue(self, limit: int = 50, offset: int = 0) -> Tuple[List[Dict[str, Any]], int]:
+        query = self.db.query(Account).filter(
+            Account.address_reconciliation_status.in_(["NOT_REVIEWED", "PARTIALLY_RECONCILED"])
+        )
+        total = query.count()
+        rows = query.order_by(Account.updated_at.desc()).offset(offset).limit(limit).all()
+        return [self._format_account(a) for a in rows], total
+
+    def reconcile_account_address(
+        self,
+        actor: CurrentUser,
+        account_id: str,
+        payload: Any,
+        request: Optional[Request] = None,
+    ) -> Dict[str, Any]:
+        acc = self.db.query(Account).filter(
+            or_(Account.id == account_id, Account.account_id == account_id)
+        ).first()
+        if not acc:
+            raise NotFoundError(f"Account '{account_id}' not found.")
+
+        target_status = (getattr(payload, "status", "VERIFIED") or "VERIFIED").strip().upper()
+        if target_status not in ("NOT_REVIEWED", "PARTIALLY_RECONCILED", "VERIFIED"):
+            raise ValidationError("Invalid reconciliation status.")
+
+        self._apply_structured_address_inputs(acc, payload)
+        acc.address_reconciliation_status = target_status
+        if getattr(payload, "notes", None) is not None:
+            acc.address_reconciliation_notes = self._clean_str(payload.notes)
+        acc.address_reconciled_at = datetime.now(timezone.utc)
+        acc.address_reconciled_by_id = str(actor.id) if actor.id else None
+        acc.updated_by_id = str(actor.id) if actor.id else None
+        self.db.commit()
+        self.db.refresh(acc)
+
+        self.audit_service.log(
+            action="CRM_ACCOUNT_ADDRESS_RECONCILED",
+            request=request,
+            application="CRM",
+            entity_type="ACCOUNT",
+            actor_user_id=str(actor.id) if actor.id else None,
+            performed_by_employee_id=str(actor.id) if actor.id else None,
+            performed_by_name=actor.name or actor.username,
+            role_used=actor.active_role,
+            reason=acc.address_reconciliation_notes,
+            target_info={
+                "recordId": acc.id,
+                "details": f"Reconciled structured addresses for '{acc.name}' to {target_status}."
+            },
+        )
         return self.get_account(acc.id)["account"]
 
     # =========================================================================
@@ -1931,6 +2245,22 @@ class CrmService:
         # Lead Title is optional per Section 4
         clean_title = payload.leadName.strip() if payload.leadName and payload.leadName.strip() else None
 
+        lead_curr_obj = self._resolve_opportunity_currency(
+            getattr(payload, "currencyId", None),
+            payload.currency,
+        )
+
+        # Resolve Lead-owned contact person name + first/last name
+        raw_person_name = (getattr(payload, "contactPersonName", None) or "").strip() or None
+        raw_first = payload.firstName.strip() if payload.firstName else None
+        raw_last = payload.lastName.strip() if payload.lastName else None
+        if raw_person_name and not (raw_first or raw_last):
+            parts = raw_person_name.split(maxsplit=1)
+            raw_first = parts[0]
+            raw_last = parts[1] if len(parts) > 1 else None
+        elif not raw_person_name and (raw_first or raw_last):
+            raw_person_name = f"{raw_first or ''} {raw_last or ''}".strip() or None
+
         lead = None
         for attempt in range(5):
             lead_code = get_next_sequence_id(self.db, "LEAD", "LEAD", commit=False)
@@ -1954,15 +2284,21 @@ class CrmService:
                 next_follow_up_action=payload.nextFollowUpAction.strip() if payload.nextFollowUpAction else None,
                 website_link=payload.websiteLink.strip() if payload.websiteLink else None,
                 location=payload.location.strip() if payload.location else None,
+                city=payload.city.strip() if getattr(payload, "city", None) else None,
+                state=payload.state.strip() if getattr(payload, "state", None) else None,
+                country=payload.country.strip() if getattr(payload, "country", None) else None,
+                postal_code=payload.postalCode.strip() if getattr(payload, "postalCode", None) else None,
                 site_name=payload.siteName.strip() if payload.siteName else None,
                 created_by_id=str(actor.id) if actor.id else None,
 
                 # Direct Section 1 Contact Fields
-                first_name=payload.firstName.strip() if payload.firstName else None,
-                last_name=payload.lastName.strip() if payload.lastName else None,
+                contact_person_name=raw_person_name,
+                first_name=raw_first,
+                last_name=raw_last,
                 job_title=payload.jobTitle.strip() if payload.jobTitle else None,
                 business_phone=payload.businessPhone.strip() if payload.businessPhone else None,
                 mobile_phone=payload.mobilePhone.strip() if payload.mobilePhone else None,
+                alternate_mobile=payload.alternateMobile.strip() if getattr(payload, "alternateMobile", None) else None,
                 contact_email=payload.contactEmail.strip().lower() if payload.contactEmail else None,
 
                 # Direct Section 2 Company Fields
@@ -1971,11 +2307,11 @@ class CrmService:
 
                 # Section 3 & 4 Fields
                 rating=payload.rating,
-                client_status=payload.clientStatus or "New",
                 description=payload.description.strip() if payload.description else None,
                 industry=payload.industry.strip() if payload.industry else None,
                 number_of_employees=payload.numberOfEmployees,
-                currency=payload.currency or "INR",
+                currency_id=lead_curr_obj.id if lead_curr_obj else None,
+                currency=lead_curr_obj.code if lead_curr_obj else (payload.currency or "INR"),
 
                 # Section 5 Contact Method
                 preferred_contact_method=payload.preferredContactMethod
@@ -2188,16 +2524,26 @@ class CrmService:
                 self.db.add(LeadContactMethod(lead_id=lead.id, contact_method=cm))
 
         # Direct Section 1 Contact Fields
+        if "contactPersonName" in payload.model_fields_set:
+            lead.contact_person_name = payload.contactPersonName.strip() if payload.contactPersonName else None
+            if lead.contact_person_name and "firstName" not in payload.model_fields_set and "lastName" not in payload.model_fields_set:
+                parts = lead.contact_person_name.split(maxsplit=1)
+                lead.first_name = parts[0]
+                lead.last_name = parts[1] if len(parts) > 1 else None
         if "firstName" in payload.model_fields_set:
             lead.first_name = payload.firstName.strip() if payload.firstName else None
         if "lastName" in payload.model_fields_set:
             lead.last_name = payload.lastName.strip() if payload.lastName else None
+        if ("firstName" in payload.model_fields_set or "lastName" in payload.model_fields_set) and "contactPersonName" not in payload.model_fields_set:
+            lead.contact_person_name = f"{lead.first_name or ''} {lead.last_name or ''}".strip() or None
         if "jobTitle" in payload.model_fields_set:
             lead.job_title = payload.jobTitle.strip() if payload.jobTitle else None
         if "businessPhone" in payload.model_fields_set:
             lead.business_phone = payload.businessPhone.strip() if payload.businessPhone else None
         if "mobilePhone" in payload.model_fields_set:
             lead.mobile_phone = payload.mobilePhone.strip() if payload.mobilePhone else None
+        if "alternateMobile" in payload.model_fields_set:
+            lead.alternate_mobile = payload.alternateMobile.strip() if payload.alternateMobile else None
         if "contactEmail" in payload.model_fields_set:
             lead.contact_email = payload.contactEmail.strip().lower() if payload.contactEmail else None
 
@@ -2206,20 +2552,31 @@ class CrmService:
             lead.company_name = payload.companyName.strip() if payload.companyName else None
         if "companyEmail" in payload.model_fields_set:
             lead.company_email = payload.companyEmail.strip().lower() if payload.companyEmail else None
+        if "city" in payload.model_fields_set:
+            lead.city = payload.city.strip() if payload.city else None
+        if "state" in payload.model_fields_set:
+            lead.state = payload.state.strip() if payload.state else None
+        if "country" in payload.model_fields_set:
+            lead.country = payload.country.strip() if payload.country else None
+        if "postalCode" in payload.model_fields_set:
+            lead.postal_code = payload.postalCode.strip() if payload.postalCode else None
 
         # Section 3 & 4 Fields
         if "rating" in payload.model_fields_set:
             lead.rating = payload.rating
-        if "clientStatus" in payload.model_fields_set:
-            lead.client_status = payload.clientStatus or "New"
         if "description" in payload.model_fields_set:
             lead.description = payload.description.strip() if payload.description else None
         if "industry" in payload.model_fields_set:
             lead.industry = payload.industry.strip() if payload.industry else None
         if "numberOfEmployees" in payload.model_fields_set:
             lead.number_of_employees = payload.numberOfEmployees
-        if "currency" in payload.model_fields_set:
-            lead.currency = payload.currency or "INR"
+        if "currencyId" in payload.model_fields_set or "currency" in payload.model_fields_set:
+            curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                payload.currency,
+            )
+            lead.currency_id = curr_obj.id if curr_obj else None
+            lead.currency = curr_obj.code if curr_obj else ((payload.currency or "INR").strip().upper())
         if "preferredContactMethod" in payload.model_fields_set:
             lead.preferred_contact_method = payload.preferredContactMethod
 
@@ -2570,9 +2927,10 @@ class CrmService:
             .options(
                 joinedload(Lead.account),
                 joinedload(Lead.contact).joinedload(Contact.account),
-                joinedload(Lead.assigned_to),
-                joinedload(Lead.created_by),
-                joinedload(Lead.qualified_by),
+                joinedload(Lead.currency_rel),
+                joinedload(Lead.assigned_to).options(load_only(User.id, User.name, User.username, User.email), noload("*")),
+                joinedload(Lead.created_by).options(load_only(User.id, User.name, User.username), noload("*")),
+                joinedload(Lead.qualified_by).options(load_only(User.id, User.name, User.username), noload("*")),
                 joinedload(Lead.opportunity).joinedload(Opportunity.account),
                 joinedload(Lead.opportunity).joinedload(Opportunity.contact),
                 selectinload(Lead.opportunities).joinedload(Opportunity.account),
@@ -2673,10 +3031,12 @@ class CrmService:
                     "accountName": c_acc_name,
                 })
 
-        # Resolved contact display name & details
-        contact_name = lead.contact.name if lead.contact else None
+        # Resolved contact display name & details (Lead-owned first)
+        contact_name = getattr(lead, "contact_person_name", None)
         if not contact_name and (lead.first_name or lead.last_name):
             contact_name = f"{lead.first_name or ''} {lead.last_name or ''}".strip() or None
+        if not contact_name and lead.contact:
+            contact_name = lead.contact.name
 
         # Resolved company display name
         company_name = lead.company_name or (lead.account.name if lead.account else None)
@@ -2743,16 +3103,25 @@ class CrmService:
             "lastConnectedDate": _iso_utc(lead.last_connected_date),
             "websiteLink": lead.website_link,
             "location": lead.location,
+            "address": lead.location,
+            "city": getattr(lead, "city", None),
+            "state": getattr(lead, "state", None),
+            "country": getattr(lead, "country", None),
+            "postalCode": getattr(lead, "postal_code", None),
             "siteName": lead.site_name,
             "createdAt": _iso_utc(lead.created_at),
             "updatedAt": _iso_utc(lead.updated_at),
 
             # Section 1 Direct Contact Fields
+            "contactPersonName": contact_name,
             "firstName": lead.first_name,
             "lastName": lead.last_name,
             "jobTitle": lead.job_title,
+            "designation": lead.job_title,
             "businessPhone": lead.business_phone,
+            "companyPhone": lead.business_phone,
             "mobilePhone": lead.mobile_phone,
+            "alternateMobile": getattr(lead, "alternate_mobile", None),
             "contactEmail": lead.contact_email,
 
             # Section 2 Direct Company Fields
@@ -2761,11 +3130,14 @@ class CrmService:
 
             # Section 3 & 4 Fields
             "rating": lead.rating,
-            "clientStatus": lead.client_status or "New",
             "description": lead.description,
             "industry": lead.industry,
             "numberOfEmployees": lead.number_of_employees,
-            "currency": lead.currency or "INR",
+            "currencyId": lead.currency_id,
+            "currency": lead.currency_rel.code if getattr(lead, "currency_rel", None) else (lead.currency or "INR"),
+            "currencyName": lead.currency_rel.name if getattr(lead, "currency_rel", None) else None,
+            "currencySymbol": lead.currency_rel.symbol if getattr(lead, "currency_rel", None) else None,
+            "exchangeRate": float(lead.currency_rel.exchange_rate) if (getattr(lead, "currency_rel", None) and lead.currency_rel.exchange_rate is not None) else None,
 
             # Section 5 Contact Methods
             "contactMethods": contact_methods,
@@ -2896,7 +3268,9 @@ class CrmService:
                 "panNumber": getattr(opp.account, "pan_number", None),
                 "city": opp.account.city,
                 "state": opp.account.state,
-                "country": opp.account.country
+                "country": opp.account.country,
+                "currencyId": opp.account.currency_id,
+                "currency": opp.account.currency
             }
 
         contact_obj = None
@@ -2927,6 +3301,24 @@ class CrmService:
                 "businessArea": opp.originating_lead.business_area
             }
 
+        additional_contacts_list = []
+        for ac in (getattr(opp, "additional_contacts", None) or []):
+            additional_contacts_list.append({
+                "id": ac.id,
+                "contactId": ac.contact_id,
+                "name": ac.name,
+                "designation": ac.designation,
+                "email": ac.email,
+                "mobileNumber": ac.mobile_number,
+                "accountId": ac.account_id,
+            })
+
+        curr_rel = getattr(opp, "currency_rel", None)
+        curr_code = curr_rel.code if curr_rel else (opp.currency or "INR")
+        curr_name = curr_rel.name if curr_rel else None
+        curr_symbol = curr_rel.symbol if curr_rel else None
+        curr_rate = float(curr_rel.exchange_rate) if (curr_rel and curr_rel.exchange_rate is not None) else None
+
         return {
             "id": opp.id,
             "opportunityId": opp.opportunity_id,
@@ -2935,13 +3327,23 @@ class CrmService:
             "accountName": opp.account.name if opp.account else None,
             "contactId": opp.contact_id,
             "contactName": opp.contact.name if opp.contact else None,
+            "additionalContactIds": [c["id"] for c in additional_contacts_list],
+            "additionalContacts": additional_contacts_list,
             "account": account_obj,
             "contact": contact_obj,
+            "priceListId": opp.price_list_id,
+            "priceListName": opp.price_list.name if getattr(opp, "price_list", None) else None,
             "originatingLead": orig_lead_obj,
             "originatingLeadId": opp.originating_lead_id,
             "originatingLeadNumber": opp.originating_lead.lead_id if opp.originating_lead else None,
             "status": opp.status or "Open",
             "stage": opp.stage or "Enquiry",
+            "clientStatus": opp.client_status,
+            "clientStatusLabel": (
+                "New – First time enquiry"
+                if opp.client_status == "New"
+                else ("Existing" if opp.client_status == "Existing" else None)
+            ),
             "lossReason": opp.loss_reason,
             "wonReason": opp.won_reason,
             "closedById": opp.closed_by_id,
@@ -2954,7 +3356,11 @@ class CrmService:
             "businessArea": opp.business_area or "Biogas",
             "expectedCloseDate": opp.expected_close_date.isoformat() if opp.expected_close_date else None,
             "actualCloseDate": opp.actual_close_date.isoformat() if opp.actual_close_date else None,
-            "currency": opp.currency or "INR",
+            "currencyId": opp.currency_id,
+            "currency": curr_code,
+            "currencyName": curr_name,
+            "currencySymbol": curr_symbol,
+            "exchangeRate": curr_rate,
             "estimatedValue": float(opp.estimated_value) if opp.estimated_value is not None else None,
             "description": opp.description,
             "requirementSummary": opp.requirement_summary,
@@ -3262,6 +3668,7 @@ class CrmService:
         try:
             # 1. Resolve Account
             account = None
+            account_was_created = False
             if payload.account:
                 acc_action = (payload.account.action or "create").strip().lower()
                 if acc_action == "reuse":
@@ -3322,6 +3729,7 @@ class CrmService:
                         email = (payload.account.email or lead.company_email or "").strip().lower() or None
                         address = (payload.account.address or lead.location or "").strip() or None
                         acc_biz_area = getattr(payload.account, "businessArea", None) or lead.business_area or "Biogas"
+                        lead_curr = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
 
                         account = Account(
                             account_id=account_code,
@@ -3333,12 +3741,15 @@ class CrmService:
                             email=email,
                             address=address,
                             business_area=acc_biz_area,
+                            currency_id=lead_curr.id if lead_curr else None,
+                            currency=lead_curr.code if lead_curr else (lead.currency or "INR"),
                             created_by_id=actor_user_id,
                             updated_by_id=actor_user_id,
                             is_active=True
                         )
                         self.db.add(account)
                         self.db.flush()
+                        account_was_created = True
                 else:
                     raise ValidationError(f"Invalid account action '{payload.account.action}'. Must be 'reuse' or 'create'.")
             else:
@@ -3352,6 +3763,7 @@ class CrmService:
                         account = existing_acc
                     else:
                         account_code = get_next_sequence_id(self.db, "ACCOUNT", "ACC", commit=False)
+                        lead_curr = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
                         account = Account(
                             account_id=account_code,
                             name=acc_name,
@@ -3362,12 +3774,15 @@ class CrmService:
                             email=lead.company_email,
                             address=lead.location,
                             business_area=lead.business_area or "Biogas",
+                            currency_id=lead_curr.id if lead_curr else None,
+                            currency=lead_curr.code if lead_curr else (lead.currency or "INR"),
                             created_by_id=actor_user_id,
                             updated_by_id=actor_user_id,
                             is_active=True
                         )
                         self.db.add(account)
                         self.db.flush()
+                        account_was_created = True
 
             if not account:
                 raise ValidationError("Company / Account information is required to qualify this Lead into an Opportunity.")
@@ -3521,10 +3936,14 @@ class CrmService:
             if not existing_opp:
                 existing_opp = self.db.query(Opportunity).filter(Opportunity.originating_lead_id == lead.id).first()
 
+            derived_client_status = "New" if account_was_created else "Existing"
+
             if existing_opp:
                 opportunity = existing_opp
                 opportunity.account_id = account.id
                 opportunity.contact_id = contact.id
+                if not opportunity.client_status:
+                    opportunity.client_status = derived_client_status
                 if payload.opportunityName:
                     opportunity.name = payload.opportunityName.strip()
                 if payload.opportunityDescription:
@@ -3537,6 +3956,18 @@ class CrmService:
                 req_types_str = ", ".join([rt.requirement_type for rt in lead.requirement_types]) if lead.requirement_types else "Consulting"
                 assigned_user_id = self._sanitize_user_id(payload.assignedToUserId or lead.assigned_to_user_id)
 
+                raw_ba = (lead.business_area or "Biogas").strip()
+                opp_ba = "WWT" if raw_ba.lower() in ("wwt", "waste water", "wastewater", "wastewater treatment (wwt)") else "Biogas"
+                # Existing Account currency takes precedence over Lead currency
+                if account and not account.currency_id and not account.currency and (lead.currency_id or lead.currency):
+                    lead_curr_fallback = self._resolve_opportunity_currency(lead.currency_id, lead.currency or "INR")
+                    account.currency_id = lead_curr_fallback.id if lead_curr_fallback else None
+                    account.currency = lead_curr_fallback.code if lead_curr_fallback else (lead.currency or "INR")
+
+                opp_curr_id = (account.currency_id if account else None) or lead.currency_id
+                opp_curr_code = (account.currency if account else None) or lead.currency or "INR"
+                curr_obj = self._resolve_opportunity_currency(opp_curr_id, opp_curr_code)
+
                 opportunity = Opportunity(
                     opportunity_id=opp_code,
                     name=opp_name,
@@ -3545,8 +3976,10 @@ class CrmService:
                     originating_lead_id=lead.id,
                     status="Open",
                     stage="Enquiry",
-                    business_area=lead.business_area or "Biogas",
-                    currency=lead.currency or "INR",
+                    client_status=derived_client_status,
+                    business_area=opp_ba,
+                    currency_id=curr_obj.id if curr_obj else None,
+                    currency=curr_obj.code if curr_obj else opp_curr_code,
                     estimated_value=payload.estimatedValue,
                     description=payload.opportunityDescription or lead.description,
                     requirement_summary=lead.requirement_summary,
@@ -3587,10 +4020,6 @@ class CrmService:
             lead.converted_at = now_utc
             lead.converted_by_id = actor_user_id
             lead.updated_by_id = actor_user_id
-
-            # Optional client relationship update
-            if payload.clientStatus and payload.clientStatus in ("New", "Existing"):
-                lead.client_status = payload.clientStatus
 
             self.db.commit()
 
@@ -3889,26 +4318,37 @@ class CrmService:
                 )
             )
 
-        total_count = base_query.count()
         opps = (
             base_query
             .options(
                 joinedload(Opportunity.account),
-                joinedload(Opportunity.contact),
-                joinedload(Opportunity.originating_lead),
-                joinedload(Opportunity.assigned_to),
-                joinedload(Opportunity.created_by),
-                selectinload(Opportunity.milestones),
-                selectinload(Opportunity.consulting_engagements),
-                selectinload(Opportunity.sample_submissions),
-                selectinload(Opportunity.product_transactions),
-                selectinload(Opportunity.quotations)
+                joinedload(Opportunity.contact).noload(Contact.account),
+                joinedload(Opportunity.currency_rel),
+                joinedload(Opportunity.price_list),
+                joinedload(Opportunity.originating_lead).options(
+                    load_only(
+                        Lead.id, Lead.lead_id, Lead.lead_name, Lead.lead_source, Lead.lifecycle_status, Lead.business_area
+                    ),
+                    noload("*"),
+                ),
+                joinedload(Opportunity.assigned_to).options(load_only(User.id, User.name, User.username), noload("*")),
+                joinedload(Opportunity.created_by).options(load_only(User.id, User.name, User.username), noload("*")),
+                noload(Opportunity.additional_contacts),
+                noload(Opportunity.milestones),
+                noload(Opportunity.consulting_engagements),
+                noload(Opportunity.sample_submissions),
+                noload(Opportunity.product_transactions),
+                selectinload(Opportunity.quotations),
             )
             .order_by(Opportunity.created_at.desc())
             .offset(offset)
             .limit(limit)
             .all()
         )
+        if offset == 0 and len(opps) < limit:
+            total_count = len(opps)
+        else:
+            total_count = base_query.count()
         return [self._format_opportunity(o) for o in opps], total_count
 
     def get_opportunity(self, opp_id: str) -> Dict[str, Any]:
@@ -3929,6 +4369,62 @@ class CrmService:
         if not opp:
             raise NotFoundError(f"Opportunity '{opp_id}' not found.")
         return self._format_opportunity(opp)
+
+    def _resolve_opportunity_currency(
+        self,
+        currency_id: Optional[str],
+        currency_code: Optional[str],
+    ) -> Optional[Currency]:
+        if currency_id and str(currency_id).strip():
+            cid = str(currency_id).strip()
+            curr = self.db.query(Currency).filter(
+                or_(Currency.id == cid, Currency.code == cid.upper())
+            ).first()
+            if not curr or not curr.is_active:
+                raise ValidationError(f"Active Currency '{currency_id}' not found in Currency Master.")
+            return curr
+
+        code = (currency_code or "INR").strip().upper()
+        curr = self.db.query(Currency).filter(Currency.code == code).first()
+        if curr:
+            if not curr.is_active:
+                raise ValidationError(f"Currency '{code}' is inactive and cannot be selected.")
+            return curr
+
+        # If Currency Master already has records, reject unknown currency codes
+        has_any_currency = self.db.query(Currency.id).first() is not None
+        if has_any_currency:
+            raise ValidationError(f"Currency '{code}' does not exist in Currency Master.")
+
+        # Isolated test fallback when Currency Master has not been seeded yet
+        if code not in APPROVED_CURRENCIES:
+            raise ValidationError(f"Invalid currency '{code}'.")
+        return None
+
+    def _resolve_additional_contacts(
+        self,
+        contact_ids: Optional[List[str]],
+        primary_contact_id: Optional[str],
+    ) -> List[Contact]:
+        if not contact_ids:
+            return []
+        resolved: List[Contact] = []
+        seen = set()
+        for raw_cid in contact_ids:
+            cid = str(raw_cid).strip() if raw_cid else ""
+            if not cid or cid in seen:
+                continue
+            con = self.db.query(Contact).filter(
+                or_(Contact.id == cid, Contact.contact_id == cid),
+                Contact.is_active == True,
+            ).first()
+            if not con:
+                raise NotFoundError(f"Additional contact '{cid}' not found.")
+            if primary_contact_id and con.id == primary_contact_id:
+                continue
+            seen.add(con.id)
+            resolved.append(con)
+        return resolved
 
     def create_opportunity(
         self,
@@ -3986,6 +4482,39 @@ class CrmService:
         opp_code = get_next_sequence_id(self.db, "OPPORTUNITY", "OPP")
         req_types_str = ", ".join(payload.requirementTypes) if payload.requirementTypes else None
         sub_status_val = (payload.subStatus or payload.sub_status or "").strip() or None
+        clean_ba = (payload.businessArea or "Biogas").strip()
+        if clean_ba not in ("Biogas", "WWT"):
+            raise ValidationError(f"Invalid businessArea '{payload.businessArea}'. Permitted values are: Biogas, WWT.")
+
+        # Account currency takes precedence for new Opportunities linked to an Account
+        if account and (account.currency_id or account.currency):
+            curr_obj = self._resolve_opportunity_currency(account.currency_id, account.currency)
+        else:
+            curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                payload.currency,
+            )
+        add_contacts = self._resolve_additional_contacts(
+            getattr(payload, "additionalContactIds", None),
+            contact.id if contact else None,
+        )
+        exp_dt = getattr(payload, "expectedCloseDate", None)
+        act_dt = getattr(payload, "actualCloseDate", None)
+        if act_dt and not isinstance(act_dt, datetime):
+            act_dt = datetime.combine(act_dt, datetime.min.time(), tzinfo=timezone.utc)
+
+        opp_curr_code = curr_obj.code if curr_obj else (payload.currency or "INR")
+        selected_price_list_id = None
+        if getattr(payload, "priceListId", None) and str(payload.priceListId).strip():
+            from app.crm.quotation_model import PriceList
+            pl = self.db.query(PriceList).filter(PriceList.id == payload.priceListId.strip()).first()
+            if not pl or not pl.is_active:
+                raise ValidationError("Selected Price List is inactive or does not exist.")
+            if pl.currency and pl.currency.strip().upper() != opp_curr_code.strip().upper():
+                raise ValidationError(
+                    f"Selected Price List currency ({pl.currency}) does not match Opportunity/Account currency ({opp_curr_code})."
+                )
+            selected_price_list_id = pl.id
 
         opp = Opportunity(
             opportunity_id=opp_code,
@@ -3995,9 +4524,15 @@ class CrmService:
             originating_lead_id=lead.id if lead else None,
             status=raw_status,
             stage=raw_stage,
+            client_status="Existing",
             loss_reason=payload.lossReason.strip() if (raw_status == "Lost" and payload.lossReason) else None,
             sub_status=sub_status_val,
-            currency=payload.currency or "INR",
+            business_area=clean_ba,
+            expected_close_date=exp_dt,
+            actual_close_date=act_dt,
+            currency_id=curr_obj.id if curr_obj else None,
+            currency=opp_curr_code,
+            price_list_id=selected_price_list_id,
             estimated_value=payload.estimatedValue,
             description=payload.description,
             requirement_summary=payload.requirementSummary,
@@ -4006,6 +4541,7 @@ class CrmService:
             created_by_id=str(actor.id) if actor.id else None,
             updated_by_id=str(actor.id) if actor.id else None
         )
+        opp.additional_contacts = add_contacts
         self.db.add(opp)
         self.db.flush()
         record_opportunity_stage_transition(
@@ -4107,55 +4643,56 @@ class CrmService:
 
     def get_pipeline_summary(self, actor: CurrentUser) -> Dict[str, Any]:
         stages = OPPORTUNITY_STAGES
-        stage_metrics = []
-        for stg in stages:
-            row = self.db.query(
-                func.count(Opportunity.id),
-                func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-            ).filter(
-                Opportunity.stage == stg,
-                Opportunity.status == "Open"
-            ).first()
-            cnt = row[0] or 0
-            val = float(row[1] or 0.0)
-            stage_metrics.append({"stage": stg, "count": cnt, "totalValue": val})
-
-        open_val_row = self.db.query(
+        stage_rows = self.db.query(
+            Opportunity.stage,
+            func.count(Opportunity.id),
             func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
         ).filter(
             Opportunity.status == "Open"
-        ).first()
-        total_open_value = float(open_val_row[0] or 0.0)
+        ).group_by(Opportunity.stage).all()
 
-        # Currency-grouped values
-        open_currencies = self.db.query(
+        stage_map = {
+            stg: (
+                int(cnt or 0),
+                float(Decimal(str(val or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            )
+            for stg, cnt, val in stage_rows
+        }
+        stage_metrics = [
+            {
+                "stage": stg,
+                "count": stage_map.get(stg, (0, 0.0))[0],
+                "totalValue": stage_map.get(stg, (0, 0.0))[1],
+            }
+            for stg in stages
+        ]
+
+        status_curr_rows = self.db.query(
+            Opportunity.status,
             Opportunity.currency,
+            func.count(Opportunity.id),
             func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-        ).filter(
-            Opportunity.status == "Open"
-        ).group_by(Opportunity.currency).all()
-        open_by_currency = {c or "INR": float(v or 0.0) for c, v in open_currencies}
+        ).group_by(Opportunity.status, Opportunity.currency).all()
 
-        won_currencies = self.db.query(
-            Opportunity.currency,
-            func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-        ).filter(
-            Opportunity.status == "Won"
-        ).group_by(Opportunity.currency).all()
-        won_by_currency = {c or "INR": float(v or 0.0) for c, v in won_currencies}
+        total_open_value = 0.0
+        open_by_currency: Dict[str, float] = {}
+        won_by_currency: Dict[str, float] = {}
+        lost_by_currency: Dict[str, float] = {}
+        status_counts = {"Open": 0, "Won": 0, "Lost": 0}
 
-        lost_currencies = self.db.query(
-            Opportunity.currency,
-            func.coalesce(func.sum(Opportunity.estimated_value), 0.0)
-        ).filter(
-            Opportunity.status == "Lost"
-        ).group_by(Opportunity.currency).all()
-        lost_by_currency = {c or "INR": float(v or 0.0) for c, v in lost_currencies}
-
-        status_counts = {}
-        for st in ["Open", "Won", "Lost"]:
-            c = self.db.query(func.count(Opportunity.id)).filter(Opportunity.status == st).scalar() or 0
-            status_counts[st] = c
+        for st, curr, cnt, val in status_curr_rows:
+            st_key = st or "Open"
+            curr_key = curr or "INR"
+            c_int = int(cnt or 0)
+            v_flt = float(Decimal(str(val or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            status_counts[st_key] = status_counts.get(st_key, 0) + c_int
+            if st_key == "Open":
+                total_open_value = float(Decimal(str(total_open_value + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                open_by_currency[curr_key] = float(Decimal(str(open_by_currency.get(curr_key, 0.0) + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            elif st_key == "Won":
+                won_by_currency[curr_key] = float(Decimal(str(won_by_currency.get(curr_key, 0.0) + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            elif st_key == "Lost":
+                lost_by_currency[curr_key] = float(Decimal(str(lost_by_currency.get(curr_key, 0.0) + v_flt)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
         total_count = sum(status_counts.values())
 
@@ -4328,13 +4865,33 @@ class CrmService:
             changes["name"] = {"old": opp.name, "new": clean_name}
             opp.name = clean_name
 
-        if payload.currency is not None:
-            clean_curr = payload.currency.strip().upper()
-            if clean_curr not in APPROVED_CURRENCIES:
-                raise ValidationError(f"Invalid currency '{clean_curr}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-            if clean_curr != opp.currency:
-                changes["currency"] = {"old": opp.currency, "new": clean_curr}
-                opp.currency = clean_curr
+        if "currencyId" in payload.model_fields_set or payload.currency is not None:
+            curr_obj = self._resolve_opportunity_currency(
+                getattr(payload, "currencyId", None),
+                payload.currency,
+            )
+            new_code = curr_obj.code if curr_obj else payload.currency.strip().upper()
+            new_curr_id = curr_obj.id if curr_obj else None
+            if new_code != opp.currency or new_curr_id != opp.currency_id:
+                changes["currency"] = {"old": opp.currency, "new": new_code}
+                opp.currency = new_code
+                opp.currency_id = new_curr_id
+
+        if "priceListId" in payload.model_fields_set:
+            new_pl_id = payload.priceListId.strip() if payload.priceListId and str(payload.priceListId).strip() else None
+            if new_pl_id:
+                from app.crm.quotation_model import PriceList
+                pl = self.db.query(PriceList).filter(PriceList.id == new_pl_id).first()
+                if not pl or not pl.is_active:
+                    raise ValidationError("Selected Price List is inactive or does not exist.")
+                opp_curr = (opp.account.currency if opp.account and opp.account.currency else None) or opp.currency or "INR"
+                if pl.currency and pl.currency.strip().upper() != opp_curr.strip().upper():
+                    raise ValidationError(
+                        f"Selected Price List currency ({pl.currency}) does not match Account/Opportunity currency ({opp_curr})."
+                    )
+            if new_pl_id != opp.price_list_id:
+                changes["price_list_id"] = {"old": opp.price_list_id, "new": new_pl_id}
+                opp.price_list_id = new_pl_id
 
         if payload.estimatedValue is not None:
             if payload.estimatedValue < 0:
@@ -4345,13 +4902,19 @@ class CrmService:
                 changes["estimated_value_change_reason"] = payload.estimatedValueChangeReason.strip()
             opp.estimated_value = payload.estimatedValue
 
-        if payload.expectedCloseDate is not None:
-            changes["expected_close_date"] = {"old": opp.expected_close_date.isoformat() if opp.expected_close_date else None, "new": payload.expectedCloseDate.isoformat()}
+        if "expectedCloseDate" in payload.model_fields_set:
+            changes["expected_close_date"] = {
+                "old": opp.expected_close_date.isoformat() if opp.expected_close_date else None,
+                "new": payload.expectedCloseDate.isoformat() if payload.expectedCloseDate else None,
+            }
             opp.expected_close_date = payload.expectedCloseDate
 
         if payload.businessArea is not None:
-            changes["business_area"] = {"old": opp.business_area, "new": payload.businessArea}
-            opp.business_area = payload.businessArea
+            clean_ba = payload.businessArea.strip()
+            if clean_ba not in ("Biogas", "WWT"):
+                raise ValidationError(f"Invalid businessArea '{payload.businessArea}'. Permitted values are: Biogas, WWT.")
+            changes["business_area"] = {"old": opp.business_area, "new": clean_ba}
+            opp.business_area = clean_ba
 
         if payload.requirementTypes is not None:
             canonical_types = normalize_and_validate_req_types(payload.requirementTypes)
@@ -4408,6 +4971,14 @@ class CrmService:
         if new_contact_id != opp.contact_id:
             changes["contact_id"] = {"old": opp.contact_id, "new": new_contact_id}
             opp.contact_id = new_contact_id
+
+        if "additionalContactIds" in payload.model_fields_set:
+            resolved_add = self._resolve_additional_contacts(payload.additionalContactIds, opp.contact_id)
+            old_ids = [c.id for c in (opp.additional_contacts or [])]
+            new_ids = [c.id for c in resolved_add]
+            if old_ids != new_ids:
+                changes["additional_contacts"] = {"old": old_ids, "new": new_ids}
+            opp.additional_contacts = resolved_add
 
         # Stage and Status validation & updates
         proposed_stage = opp.stage or "Enquiry"
@@ -4499,7 +5070,19 @@ class CrmService:
             opp.actual_close_date = close_dt if isinstance(close_dt, datetime) else datetime.combine(close_dt, datetime.min.time(), tzinfo=timezone.utc)
         else:
             opp.loss_reason = None
-            opp.actual_close_date = None
+            if "actualCloseDate" in payload.model_fields_set:
+                if payload.actualCloseDate is not None:
+                    opp.actual_close_date = datetime.combine(payload.actualCloseDate, datetime.min.time(), tzinfo=timezone.utc)
+                else:
+                    opp.actual_close_date = None
+            elif opp.status != proposed_status:
+                opp.actual_close_date = None
+
+        if "actualCloseDate" in payload.model_fields_set and proposed_status in ("Won", "Lost"):
+            if payload.actualCloseDate is not None:
+                opp.actual_close_date = datetime.combine(payload.actualCloseDate, datetime.min.time(), tzinfo=timezone.utc)
+            else:
+                opp.actual_close_date = None
 
         if "subStatus" in payload.model_fields_set or "sub_status" in payload.model_fields_set:
             val = payload.subStatus if "subStatus" in payload.model_fields_set else payload.sub_status
@@ -5221,7 +5804,7 @@ class CrmService:
             raise ValidationError("Mandatory justification reason must be provided to reopen a closed Opportunity.")
 
         target_stage = (payload.reopenStage or "").strip()
-        open_stages = ["Enquiry", "Offer", "Negotiation", "Supply", "Payment"]
+        open_stages = ["Enquiry", "Offer", "Negotiation", "PI Issued", "Supply", "Payment"]
         if target_stage not in open_stages:
             raise ValidationError(f"Invalid reopen stage '{target_stage}'. Permitted stages are: {', '.join(open_stages)}")
 
@@ -5279,7 +5862,7 @@ class CrmService:
                 Opportunity.status == "Open"
             ).first()
             cnt = row[0] or 0
-            val = float(row[1] or 0.0)
+            val = float(Decimal(str(row[1] or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
             stage_metrics.append({"stage": stg, "count": cnt, "totalValue": val})
 
         # Totals by currency
@@ -5289,7 +5872,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Open"
         ).group_by(Opportunity.currency).all()
-        open_by_currency = {c or "INR": float(v or 0.0) for c, v in open_currencies}
+        open_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in open_currencies}
 
         won_currencies = self.db.query(
             Opportunity.currency,
@@ -5297,7 +5880,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Won"
         ).group_by(Opportunity.currency).all()
-        won_by_currency = {c or "INR": float(v or 0.0) for c, v in won_currencies}
+        won_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in won_currencies}
 
         lost_currencies = self.db.query(
             Opportunity.currency,
@@ -5305,7 +5888,7 @@ class CrmService:
         ).filter(
             Opportunity.status == "Lost"
         ).group_by(Opportunity.currency).all()
-        lost_by_currency = {c or "INR": float(v or 0.0) for c, v in lost_currencies}
+        lost_by_currency = {c or "INR": float(Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) for c, v in lost_currencies}
 
         open_count = self.db.query(func.count(Opportunity.id)).filter(Opportunity.status == "Open").scalar() or 0
         won_count = self.db.query(func.count(Opportunity.id)).filter(Opportunity.status == "Won").scalar() or 0
@@ -5336,565 +5919,8 @@ class CrmService:
             raise NotFoundError(f"Opportunity '{opp_id}' not found.")
         return opp
 
-    def list_opportunity_quotations(self, opp_id: str) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        quotes = (
-            self.db.query(OpportunityQuotation)
-            .options(
-                joinedload(OpportunityQuotation.approved_by),
-                joinedload(OpportunityQuotation.sent_by),
-                joinedload(OpportunityQuotation.created_by),
-                joinedload(OpportunityQuotation.updated_by)
-            )
-            .filter(OpportunityQuotation.opportunity_id == opp.id)
-            .order_by(OpportunityQuotation.created_at.desc())
-            .all()
-        )
-        formatted = [self._format_quotation(q) for q in quotes]
-        active = next((f for f in formatted if f["isActive"]), None)
-        return {
-            "success": True,
-            "count": len(formatted),
-            "activeQuotation": active,
-            "quotations": formatted
-        }
-
-    def get_quotation(self, opp_id: str, quotation_id: str) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).options(
-            joinedload(OpportunityQuotation.approved_by),
-            joinedload(OpportunityQuotation.sent_by),
-            joinedload(OpportunityQuotation.created_by),
-            joinedload(OpportunityQuotation.updated_by)
-        ).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-        return {"success": True, "quotation": self._format_quotation(q)}
-
-    def create_opportunity_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        payload: OpportunityQuotationCreate,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        if not is_crm_admin_or_manager(actor):
-            raise PermissionDeniedError("Only CRM Admin and CRM Manager have permission to create quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id, for_update=True)
-
-        currency_val = (payload.currency or opp.currency or "INR").strip().upper()
-        if currency_val not in APPROVED_CURRENCIES:
-            raise ValidationError(f"Invalid currency '{currency_val}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-
-        if payload.amount < 0:
-            raise ValidationError("Quotation amount cannot be negative.")
-
-        # Deactivate any existing active quotations for this opportunity
-        existing_active = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            OpportunityQuotation.is_active == True
-        ).all()
-        for eq in existing_active:
-            eq.is_active = False
-            if eq.status not in ("Superseded", "Accepted", "Rejected"):
-                eq.status = "Superseded"
-
-        quotation_num = get_next_sequence_id(self.db, "QUOTATION", "QT", padding=5, commit=False)
-
-        q = OpportunityQuotation(
-            quotation_number=quotation_num,
-            opportunity_id=opp.id,
-            revision_number=1,
-            version="R1",
-            is_active=True,
-            title=(payload.title or f"Quotation for {opp.name}").strip(),
-            status="Draft",
-            amount=payload.amount,
-            currency=currency_val,
-            quotation_date=payload.quotationDate or date.today(),
-            valid_until_date=payload.validUntilDate,
-            terms_and_conditions=payload.termsAndConditions,
-            notes=payload.notes,
-            file_id=payload.fileId,
-            document_name=payload.documentName,
-            created_by_id=str(actor.id) if actor.id else None,
-            updated_by_id=str(actor.id) if actor.id else None
-        )
-        self.db.add(q)
-        self.db.flush()
-        if opp.stage == "Enquiry":
-            record_opportunity_stage_transition(
-                db=self.db,
-                opp=opp,
-                new_stage="Offer",
-                triggering_event="FIRST_QUOTATION_CREATED",
-                actor=actor,
-                remarks=f"First quotation created: {q.quotation_number}",
-                commit=False
-            )
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_CREATED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "version": q.version,
-                    "amount": float(q.amount),
-                    "currency": q.currency
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation creation {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def update_opportunity_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationUpdate,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        if not is_crm_admin_or_manager(actor):
-            raise PermissionDeniedError("Only CRM Admin and CRM Manager have permission to edit quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        if q.status in ("Superseded", "Accepted"):
-            raise ValidationError(f"Quotation '{q.quotation_number}' is '{q.status}' and cannot be edited. Please create a new revision instead.")
-
-        changes = {}
-        approval_invalidated = False
-
-        if payload.title is not None:
-            clean_title = payload.title.strip()
-            if clean_title != q.title:
-                changes["title"] = {"old": q.title, "new": clean_title}
-                q.title = clean_title
-
-        if payload.amount is not None:
-            if payload.amount < 0:
-                raise ValidationError("Quotation amount cannot be negative.")
-            if float(q.amount) != float(payload.amount):
-                changes["amount"] = {"old": float(q.amount), "new": float(payload.amount)}
-                q.amount = payload.amount
-                if q.status == "Approved":
-                    approval_invalidated = True
-
-        if payload.currency is not None:
-            clean_curr = payload.currency.strip().upper()
-            if clean_curr not in APPROVED_CURRENCIES:
-                raise ValidationError(f"Invalid currency '{clean_curr}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-            if clean_curr != q.currency:
-                changes["currency"] = {"old": q.currency, "new": clean_curr}
-                q.currency = clean_curr
-                if q.status == "Approved":
-                    approval_invalidated = True
-
-        if payload.quotationDate is not None and payload.quotationDate != q.quotation_date:
-            changes["quotation_date"] = {"old": q.quotation_date.isoformat() if q.quotation_date else None, "new": payload.quotationDate.isoformat()}
-            q.quotation_date = payload.quotationDate
-
-        if payload.validUntilDate is not None and payload.validUntilDate != q.valid_until_date:
-            changes["valid_until_date"] = {"old": q.valid_until_date.isoformat() if q.valid_until_date else None, "new": payload.validUntilDate.isoformat()}
-            q.valid_until_date = payload.validUntilDate
-
-        if payload.termsAndConditions is not None and payload.termsAndConditions != q.terms_and_conditions:
-            changes["terms_and_conditions"] = {"old": q.terms_and_conditions, "new": payload.termsAndConditions}
-            q.terms_and_conditions = payload.termsAndConditions
-            if q.status == "Approved":
-                approval_invalidated = True
-
-        if payload.notes is not None and payload.notes != q.notes:
-            changes["notes"] = {"old": q.notes, "new": payload.notes}
-            q.notes = payload.notes
-
-        if payload.fileId is not None and payload.fileId != q.file_id:
-            changes["file_id"] = {"old": q.file_id, "new": payload.fileId}
-            q.file_id = payload.fileId
-
-        if payload.documentName is not None and payload.documentName != q.document_name:
-            changes["document_name"] = {"old": q.document_name, "new": payload.documentName}
-            q.document_name = payload.documentName
-
-        if approval_invalidated:
-            changes["status"] = {"old": "Approved", "new": "Draft", "reason": "Approval invalidated due to material edit"}
-            q.status = "Draft"
-            q.approved_by_id = None
-            q.approved_at = None
-
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_UPDATED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "changes": changes,
-                    "approval_invalidated": approval_invalidated
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation update {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def submit_quotation_for_review(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        if q.status not in ("Draft", "Rejected"):
-            raise ValidationError(f"Quotation '{q.quotation_number}' is in '{q.status}' status and cannot be submitted for internal review.")
-
-        q.status = "Under Review"
-        q.rejection_reason = None
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_SUBMITTED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "status": q.status
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation submission {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def approve_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationApprovalRequest,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        user_roles = set(actor.roles or [])
-        if actor.active_role:
-            user_roles.add(actor.active_role)
-        crm_roles = set(actor.module_roles.get("CRM", [])) if actor.module_roles else set()
-        all_user_roles = user_roles.union(crm_roles)
-
-        is_sales_manager = bool(
-            actor.is_global_admin or
-            "Admin" in all_user_roles or
-            "SuperAdmin" in all_user_roles or
-            "CRM_SALES_MANAGER" in all_user_roles
-        )
-        if not is_sales_manager:
-            raise PermissionDeniedError("Only users with the CRM Sales Manager role are authorized to approve quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        action_type = payload.action.strip().lower()
-        if action_type == "approve":
-            if q.status not in ("Draft", "Internal Review", "Under Review"):
-                raise ValidationError(f"Quotation '{q.quotation_number}' cannot be approved from '{q.status}' status.")
-            q.status = "Approved"
-            q.approved_by_id = str(actor.id) if actor.id else None
-            q.approved_at = datetime.now(timezone.utc)
-            q.rejection_reason = None
-            audit_action = "CRM_QUOTATION_APPROVED"
-        elif action_type == "reject":
-            if not payload.reason or not payload.reason.strip():
-                raise ValidationError("Rejection reason is mandatory when rejecting a quotation.")
-            q.status = "Rejected"
-            q.rejection_reason = payload.reason.strip()
-            q.approved_by_id = None
-            q.approved_at = None
-            audit_action = "CRM_QUOTATION_REJECTED"
-        else:
-            raise ValidationError(f"Invalid approval action '{payload.action}'. Expected 'approve' or 'reject'.")
-
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action=audit_action,
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "action": action_type,
-                    "rejection_reason": q.rejection_reason
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation approval {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def mark_quotation_shared(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationShareRequest,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        opp = self._get_opportunity_or_404(opp_id)
-        q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        if q.status != "Approved":
-            raise ValidationError(f"Quotation '{q.quotation_number}' is in '{q.status}' status. Only Approved quotations may be shared externally with clients.")
-
-        sent_method = payload.sentMethod.strip()
-        sent_to = payload.sentTo.strip()
-        if not sent_to:
-            raise ValidationError("Recipient (sentTo) is mandatory when marking a quotation as shared.")
-
-        q.status = "Shared"
-        q.sent_method = sent_method
-        q.sent_to = sent_to
-        q.sent_at = datetime.now(timezone.utc)
-        q.sent_by_id = str(actor.id) if actor.id else None
-        q.sending_evidence = payload.sendingEvidence.strip() if payload.sendingEvidence else None
-        q.updated_by_id = str(actor.id) if actor.id else None
-        q.updated_at = datetime.now(timezone.utc)
-        self.db.commit()
-        self.db.refresh(q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_SHARED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": q.id,
-                    "quotation_number": q.quotation_number,
-                    "opportunity_id": opp.opportunity_id,
-                    "sent_method": q.sent_method,
-                    "sent_to": q.sent_to,
-                    "sending_evidence": q.sending_evidence
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation shared {q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, q.id)
-
-    def revise_opportunity_quotation(
-        self,
-        actor: CurrentUser,
-        opp_id: str,
-        quotation_id: str,
-        payload: OpportunityQuotationCreate,
-        request: Optional[Request] = None
-    ) -> Dict[str, Any]:
-        if not is_crm_admin_or_manager(actor):
-            raise PermissionDeniedError("Only CRM Admin and CRM Manager have permission to revise quotations.")
-
-        opp = self._get_opportunity_or_404(opp_id, for_update=True)
-        base_q = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            or_(OpportunityQuotation.id == quotation_id, OpportunityQuotation.quotation_number == quotation_id)
-        ).with_for_update(of=OpportunityQuotation).first()
-        if not base_q:
-            raise NotFoundError(f"Quotation '{quotation_id}' not found for Opportunity '{opp.opportunity_id}'.")
-
-        currency_val = (payload.currency or base_q.currency or opp.currency or "INR").strip().upper()
-        if currency_val not in APPROVED_CURRENCIES:
-            raise ValidationError(f"Invalid currency '{currency_val}'. Approved currencies are: {', '.join(APPROVED_CURRENCIES)}")
-
-        if payload.amount < 0:
-            raise ValidationError("Quotation amount cannot be negative.")
-
-        # Supersede base quotation and deactivate all existing active quotations
-        existing_active = self.db.query(OpportunityQuotation).filter(
-            OpportunityQuotation.opportunity_id == opp.id,
-            OpportunityQuotation.is_active == True
-        ).all()
-        for eq in existing_active:
-            eq.is_active = False
-            if eq.status not in ("Superseded", "Accepted", "Rejected"):
-                eq.status = "Superseded"
-
-        next_rev_num = base_q.revision_number + 1
-        ver_label = f"R{next_rev_num}"
-
-        revised_q = OpportunityQuotation(
-            quotation_number=base_q.quotation_number,
-            opportunity_id=opp.id,
-            revision_number=next_rev_num,
-            version=ver_label,
-            is_active=True,
-            title=(payload.title or base_q.title or f"Quotation for {opp.name}").strip(),
-            status="Draft",
-            amount=payload.amount if payload.amount is not None and payload.amount > 0 else base_q.amount,
-            subtotal=base_q.subtotal,
-            tax_type=base_q.tax_type,
-            tax_configuration_id=base_q.tax_configuration_id,
-            cgst_amount=base_q.cgst_amount,
-            sgst_amount=base_q.sgst_amount,
-            igst_amount=base_q.igst_amount,
-            total_tax=base_q.total_tax,
-            discount_amount=base_q.discount_amount,
-            currency=currency_val,
-            quotation_date=payload.quotationDate or date.today(),
-            valid_until_date=payload.validUntilDate or base_q.valid_until_date,
-            terms_and_conditions=payload.termsAndConditions if payload.termsAndConditions is not None else base_q.terms_and_conditions,
-            notes=payload.notes if payload.notes is not None else base_q.notes,
-            file_id=payload.fileId if payload.fileId is not None else base_q.file_id,
-            document_name=payload.documentName if payload.documentName is not None else base_q.document_name,
-            created_by_id=str(actor.id) if actor.id else None,
-            updated_by_id=str(actor.id) if actor.id else None
-        )
-        self.db.add(revised_q)
-        self.db.flush()
-
-        # Copy line items over from base_q to revised_q to preserve commercial continuity
-        item_id_map = {}
-        for base_item in base_q.items:
-            new_item = OpportunityQuotationItem(
-                quotation_id=revised_q.id,
-                item_type=base_item.item_type,
-                service_id=base_item.service_id,
-                package_id=base_item.package_id,
-                package_version_id=base_item.package_version_id,
-                item_code=base_item.item_code,
-                item_name=base_item.item_name,
-                description=base_item.description,
-                billing_unit=base_item.billing_unit,
-                quantity=base_item.quantity,
-                standard_price=base_item.standard_price,
-                unit_price=base_item.unit_price,
-                discount_amount=base_item.discount_amount,
-                total_price=base_item.total_price,
-                currency=base_item.currency,
-                testing_method_snapshot=base_item.testing_method_snapshot,
-                reporting_parameters_snapshot=base_item.reporting_parameters_snapshot,
-                package_components_snapshot=base_item.package_components_snapshot,
-                tax_configuration_id=base_item.tax_configuration_id,
-                tax_type=base_item.tax_type,
-                taxable_amount=base_item.taxable_amount,
-                cgst_rate=base_item.cgst_rate,
-                cgst_amount=base_item.cgst_amount,
-                sgst_rate=base_item.sgst_rate,
-                sgst_amount=base_item.sgst_amount,
-                igst_rate=base_item.igst_rate,
-                igst_amount=base_item.igst_amount,
-                total_tax=base_item.total_tax,
-                final_total=base_item.final_total
-            )
-            self.db.add(new_item)
-            self.db.flush()
-            item_id_map[base_item.id] = new_item.id
-
-        # Remap parent_item_id on copied child add-on items
-        for base_item in base_q.items:
-            if base_item.parent_item_id and base_item.parent_item_id in item_id_map:
-                new_item_id = item_id_map[base_item.id]
-                new_parent_id = item_id_map[base_item.parent_item_id]
-                copied_item = self.db.query(OpportunityQuotationItem).filter(OpportunityQuotationItem.id == new_item_id).first()
-                if copied_item:
-                    copied_item.parent_item_id = new_parent_id
-
-        if opp.stage in ("Enquiry", "Offer"):
-            record_opportunity_stage_transition(
-                db=self.db,
-                opp=opp,
-                new_stage="Negotiation",
-                triggering_event="COMMERCIAL_QUOTATION_REVISED",
-                actor=actor,
-                remarks=f"Commercial quotation revised to {revised_q.version}",
-                commit=False
-            )
-
-        self.db.commit()
-        self.db.refresh(revised_q)
-
-        try:
-            self.audit_service.log(
-                action="CRM_QUOTATION_REVISED",
-                request=request,
-                performed_by_employee_id=str(actor.id) if actor.id else None,
-                performed_by_name=actor.name or actor.username,
-                role_used=actor.active_role,
-                target_info={
-                    "quotation_id": revised_q.id,
-                    "quotation_number": revised_q.quotation_number,
-                    "previous_revision": base_q.revision_number,
-                    "new_revision": revised_q.revision_number,
-                    "version": revised_q.version,
-                    "opportunity_id": opp.opportunity_id,
-                    "amount": float(revised_q.amount),
-                    "currency": revised_q.currency
-                }
-            )
-        except Exception as audit_err:
-            logger.warning(f"Audit log failed for quotation revision {revised_q.quotation_number}: {audit_err}")
-
-        return self.get_quotation(opp.id, revised_q.id)
+    # Legacy Phase 5A quotation CRUD/approval/revision methods removed.
+    # Authoritative quotation lifecycle operations live in app.crm.commercial_service.CommercialLifecycleService.
 
     # =========================================================================
     # 5. COMMUNICATION HISTORY SERVICES

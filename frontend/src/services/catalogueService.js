@@ -235,6 +235,11 @@ export const catalogueService = {
     return { ...res, data: entity, currency: entity };
   },
 
+  deleteCurrency: async (id) => {
+    const res = await API.delete(`/crm/catalogue/currencies/${id}`);
+    return res;
+  },
+
   getTaxConfigurations: async (params = {}) => {
     const query = new URLSearchParams();
     if (params.includeInactive) query.append('include_inactive', 'true');

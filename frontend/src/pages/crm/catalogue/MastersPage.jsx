@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import {
   Settings,
   Plus,
   Edit2,
   Power,
+  Trash2,
   Layers,
   FlaskConical,
   TestTube,
@@ -40,8 +42,10 @@ const TABS = [
 export default function MastersPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('CRM_ADMIN') || hasRole('IT_ADMIN') || hasRole('DIRECTOR');
+  const [searchParams] = useSearchParams();
+  const initialTab = TABS.some(t => t.id === searchParams.get('tab')) ? searchParams.get('tab') : 'billing_units';
 
-  const [activeTab, setActiveTab] = useState('billing_units');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [successMsg, setSuccessMsg] = useState(null);
@@ -150,6 +154,7 @@ export default function MastersPage() {
         code: item?.code || '',
         name: item?.name || '',
         symbol: item?.symbol || '',
+        exchangeRate: item?.exchangeRate ?? 1.0,
         isDefault: item?.isDefault || false
       });
     } else if (activeTab === 'tax_configs') {
@@ -234,17 +239,36 @@ export default function MastersPage() {
           });
         }
       } else if (activeTab === 'currencies') {
+        const cleanCode = (formData.code || '').trim().toUpperCase();
+        const cleanName = (formData.name || '').trim();
+        const cleanSymbol = (formData.symbol || '').trim();
+        const rawRate = formData.exchangeRate !== undefined && formData.exchangeRate !== null ? String(formData.exchangeRate).trim() : '';
+        const parsedRate = Number(rawRate);
+        if (!editingItem && !cleanCode) {
+          throw new Error('Currency Code is required.');
+        }
+        if (!cleanName) {
+          throw new Error('Currency Name is required.');
+        }
+        if (!cleanSymbol) {
+          throw new Error('Currency Symbol is required.');
+        }
+        if (!rawRate || Number.isNaN(parsedRate) || parsedRate <= 0) {
+          throw new Error('Exchange Rate must be a positive decimal greater than 0.');
+        }
         if (editingItem) {
           await catalogueService.updateCurrency(editingItem.id, {
-            name: formData.name.trim(),
-            symbol: formData.symbol.trim() || null,
+            name: cleanName,
+            symbol: cleanSymbol,
+            exchangeRate: rawRate,
             isDefault: Boolean(formData.isDefault)
           });
         } else {
           await catalogueService.createCurrency({
-            code: formData.code.trim().toUpperCase(),
-            name: formData.name.trim(),
-            symbol: formData.symbol.trim() || null,
+            code: cleanCode,
+            name: cleanName,
+            symbol: cleanSymbol,
+            exchangeRate: rawRate,
             isDefault: Boolean(formData.isDefault)
           });
         }
@@ -471,6 +495,7 @@ export default function MastersPage() {
                   {activeTab === 'reporting_units' && <th style={{ padding: '10px 12px' }}>Symbol</th>}
                   {activeTab === 'testing_methods' && <th style={{ padding: '10px 12px' }}>Standard / Agency</th>}
                   {activeTab === 'currencies' && <th style={{ padding: '10px 12px' }}>Symbol</th>}
+                  {activeTab === 'currencies' && <th style={{ padding: '10px 12px', textAlign: 'right' }}>Exchange Rate</th>}
                   {activeTab === 'tax_configs' && <th style={{ padding: '10px 12px' }}>Tax Rates (Breakdown)</th>}
                   {activeTab === 'currencies' || activeTab === 'tax_configs' ? <th style={{ padding: '10px 12px', textAlign: 'center' }}>Default</th> : null}
                   <th style={{ padding: '10px 12px' }}>Description</th>
@@ -501,9 +526,14 @@ export default function MastersPage() {
                     )}
 
                     {activeTab === 'currencies' && (
-                      <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--accent-primary)' }}>
-                        {item.symbol || '—'}
-                      </td>
+                      <>
+                        <td style={{ padding: '10px 12px', fontWeight: 600, color: 'var(--accent-primary)' }}>
+                          {item.symbol || '—'}
+                        </td>
+                        <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          {Number(item.exchangeRate ?? 1).toFixed(4)}
+                        </td>
+                      </>
                     )}
 
                     {activeTab === 'tax_configs' && (
@@ -564,6 +594,36 @@ export default function MastersPage() {
                           >
                             <Power size={15} />
                           </button>
+                          {activeTab === 'currencies' && (
+                            <button
+                              type="button"
+                              className="btn-icon"
+                              title="Delete Currency"
+                              onClick={() => {
+                                setConfirmDialog({
+                                  isOpen: true,
+                                  title: `Delete Currency (${item.code})`,
+                                  message: `Are you sure you want to delete ${item.code} (${item.name})? Currencies referenced by Leads, Opportunities, or Catalogue items cannot be deleted.`,
+                                  variant: 'danger',
+                                  onConfirm: async () => {
+                                    setConfirmDialog(prev => ({ ...prev, isOpen: false }));
+                                    try {
+                                      setError(null);
+                                      await catalogueService.deleteCurrency(item.id);
+                                      setSuccessMsg(`Deleted currency ${item.code}.`);
+                                      setTimeout(() => setSuccessMsg(null), 3000);
+                                      fetchTabData();
+                                    } catch (err) {
+                                      setError(err.response?.data?.detail || err.message || 'Failed to delete currency.');
+                                    }
+                                  }
+                                });
+                              }}
+                              style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer', color: '#dc2626' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     )}
@@ -660,13 +720,25 @@ export default function MastersPage() {
 
           {activeTab === 'currencies' && (
             <>
-              <FormField label="Currency Symbol" hint="₹, $, €">
+              <FormField label="Currency Symbol" hint="₹, $, €" required>
                 <input
                   type="text"
                   className="crm-input"
                   value={formData.symbol || ''}
                   onChange={e => setFormData(prev => ({ ...prev, symbol: e.target.value }))}
                   placeholder="₹"
+                  required
+                />
+              </FormField>
+              <FormField label="Exchange Rate (to INR)" hint="1 unit = X INR (must be > 0)">
+                <input
+                  type="number"
+                  min="0.0001"
+                  step="0.0001"
+                  className="crm-input"
+                  value={formData.exchangeRate ?? 1.0}
+                  onChange={e => setFormData(prev => ({ ...prev, exchangeRate: e.target.value }))}
+                  required
                 />
               </FormField>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem' }}>

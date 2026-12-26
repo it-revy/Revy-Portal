@@ -124,6 +124,14 @@ class CrmRoleListResponse(BaseModel):
 # 2. ACCOUNT SCHEMAS
 # =========================================================================
 
+class StructuredAddressInput(BaseModel):
+    officePlotNumber: Optional[str] = Field(None, max_length=100)
+    streetAddress: Optional[str] = Field(None, max_length=255)
+    city: Optional[str] = Field(None, max_length=100)
+    state: Optional[str] = Field(None, max_length=100)
+    pinCode: Optional[str] = Field(None, max_length=20)
+    country: Optional[str] = Field(None, max_length=100)
+
 
 class AccountCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
@@ -135,14 +143,36 @@ class AccountCreate(BaseModel):
     address: Optional[str] = None
     location: Optional[str] = Field(None, max_length=255)
     businessArea: Optional[str] = Field(None, description="Biogas or WWT")
+    officePlotNumber: Optional[str] = Field(None, max_length=100)
+    streetAddress: Optional[str] = Field(None, max_length=255)
     country: Optional[str] = Field(None, max_length=100)
     state: Optional[str] = Field(None, max_length=100)
     city: Optional[str] = Field(None, max_length=100)
+    pinCode: Optional[str] = Field(None, max_length=20)
+    billingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    billingStreetAddress: Optional[str] = Field(None, max_length=255)
+    billingCity: Optional[str] = Field(None, max_length=100)
+    billingState: Optional[str] = Field(None, max_length=100)
+    billingPinCode: Optional[str] = Field(None, max_length=20)
+    billingCountry: Optional[str] = Field(None, max_length=100)
+    shippingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    shippingStreetAddress: Optional[str] = Field(None, max_length=255)
+    shippingCity: Optional[str] = Field(None, max_length=100)
+    shippingState: Optional[str] = Field(None, max_length=100)
+    shippingPinCode: Optional[str] = Field(None, max_length=20)
+    shippingCountry: Optional[str] = Field(None, max_length=100)
+    officeAddress: Optional[StructuredAddressInput] = None
+    billingAddressStructured: Optional[StructuredAddressInput] = None
+    shippingAddressStructured: Optional[StructuredAddressInput] = None
     billingAddress: Optional[str] = None
     shippingAddress: Optional[str] = None
     gstNumber: Optional[str] = Field(None, max_length=30)
     panNumber: Optional[str] = Field(None, max_length=20)
     parentAccountId: Optional[str] = None
+    currencyId: Optional[str] = None
+    currency: Optional[str] = Field(None, max_length=10)
+    addressSync: bool = False
+    reconciliationConfirmed: Optional[bool] = None
     confirmDuplicate: bool = False
 
     @field_validator("businessArea")
@@ -189,14 +219,36 @@ class AccountUpdate(BaseModel):
     address: Optional[str] = None
     location: Optional[str] = Field(None, max_length=255)
     businessArea: Optional[str] = Field(None, description="Biogas or WWT")
+    officePlotNumber: Optional[str] = Field(None, max_length=100)
+    streetAddress: Optional[str] = Field(None, max_length=255)
     country: Optional[str] = Field(None, max_length=100)
     state: Optional[str] = Field(None, max_length=100)
     city: Optional[str] = Field(None, max_length=100)
+    pinCode: Optional[str] = Field(None, max_length=20)
+    billingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    billingStreetAddress: Optional[str] = Field(None, max_length=255)
+    billingCity: Optional[str] = Field(None, max_length=100)
+    billingState: Optional[str] = Field(None, max_length=100)
+    billingPinCode: Optional[str] = Field(None, max_length=20)
+    billingCountry: Optional[str] = Field(None, max_length=100)
+    shippingOfficePlotNumber: Optional[str] = Field(None, max_length=100)
+    shippingStreetAddress: Optional[str] = Field(None, max_length=255)
+    shippingCity: Optional[str] = Field(None, max_length=100)
+    shippingState: Optional[str] = Field(None, max_length=100)
+    shippingPinCode: Optional[str] = Field(None, max_length=20)
+    shippingCountry: Optional[str] = Field(None, max_length=100)
+    officeAddress: Optional[StructuredAddressInput] = None
+    billingAddressStructured: Optional[StructuredAddressInput] = None
+    shippingAddressStructured: Optional[StructuredAddressInput] = None
     billingAddress: Optional[str] = None
     shippingAddress: Optional[str] = None
     gstNumber: Optional[str] = Field(None, max_length=30)
     panNumber: Optional[str] = Field(None, max_length=20)
     parentAccountId: Optional[str] = None
+    currencyId: Optional[str] = None
+    currency: Optional[str] = Field(None, max_length=10)
+    addressSync: bool = False
+    reconciliationConfirmed: Optional[bool] = None
     isActive: Optional[bool] = None
     confirmDuplicate: bool = False
 
@@ -248,9 +300,31 @@ class AccountItem(BaseModel):
     address: Optional[str] = None
     location: Optional[str] = None
     businessArea: Optional[str] = None
+    officePlotNumber: Optional[str] = None
+    streetAddress: Optional[str] = None
     country: Optional[str] = None
     state: Optional[str] = None
     city: Optional[str] = None
+    pinCode: Optional[str] = None
+    billingOfficePlotNumber: Optional[str] = None
+    billingStreetAddress: Optional[str] = None
+    billingCity: Optional[str] = None
+    billingState: Optional[str] = None
+    billingPinCode: Optional[str] = None
+    billingCountry: Optional[str] = None
+    shippingOfficePlotNumber: Optional[str] = None
+    shippingStreetAddress: Optional[str] = None
+    shippingCity: Optional[str] = None
+    shippingState: Optional[str] = None
+    shippingPinCode: Optional[str] = None
+    shippingCountry: Optional[str] = None
+    officeAddress: Optional[Dict[str, Any]] = None
+    billingAddressStructured: Optional[Dict[str, Any]] = None
+    shippingAddressStructured: Optional[Dict[str, Any]] = None
+    addressReconciliationStatus: Optional[str] = None
+    addressReconciliationNotes: Optional[str] = None
+    addressReconciledAt: Optional[str] = None
+    addressReconciledById: Optional[str] = None
     billingAddress: Optional[str] = None
     shippingAddress: Optional[str] = None
     gstNumber: Optional[str] = None
@@ -306,6 +380,14 @@ class AccountMatchResponse(BaseModel):
     success: bool = True
     count: int
     matches: List[AccountMatchItem]
+
+
+class AccountReconcileAddressRequest(BaseModel):
+    officeAddress: Optional[StructuredAddressInput] = None
+    billingAddressStructured: Optional[StructuredAddressInput] = None
+    shippingAddressStructured: Optional[StructuredAddressInput] = None
+    notes: Optional[str] = None
+    status: str = "VERIFIED"
 
 
 # =========================================================================
@@ -459,6 +541,7 @@ class ContactMatchResponse(BaseModel):
 # =========================================================================
 
 ALLOWED_BUSINESS_AREAS = {"Biogas", "WWT", "Waste Water", "Wastewater Treatment (WWT)", "Wastewater"}
+ALLOWED_OPPORTUNITY_BUSINESS_AREAS = {"Biogas", "WWT"}
 ALLOWED_REQUIREMENT_TYPES = {"Consulting", "Sample Testing", "Product"}
 CANONICAL_LEAD_SOURCES = [
     "Website",
@@ -545,17 +628,26 @@ class LeadCreate(BaseModel):
     leadName: Optional[str] = None
 
     # Section 1 - Contact
+    contactPersonName: Optional[str] = None
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     jobTitle: Optional[str] = None
+    designation: Optional[str] = None
     businessPhone: Optional[str] = None
+    companyPhone: Optional[str] = None
     mobilePhone: Optional[str] = None
+    alternateMobile: Optional[str] = None
     contactEmail: Optional[str] = None
 
     # Section 2 - Company
     companyName: Optional[str] = None
     websiteLink: Optional[str] = None
     location: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postalCode: Optional[str] = None
     siteName: Optional[str] = None
     communicationChannel: Optional[str] = "Email"
     connectedDate: Optional[py_date] = None
@@ -564,13 +656,13 @@ class LeadCreate(BaseModel):
     # Section 3 - Additional Lead Information
     leadSource: Optional[str] = "Website"
     rating: Optional[str] = None
-    clientStatus: Optional[str] = "New"
     assignedToUserId: Optional[str] = None
 
     # Section 4 - Description & Business Information
     description: Optional[str] = None
     industry: Optional[str] = None
     numberOfEmployees: Optional[int] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
     businessArea: Optional[str] = "Biogas"
     requirementTypes: Optional[List[str]] = None
@@ -604,10 +696,16 @@ class LeadCreate(BaseModel):
                 data["websiteLink"] = data["website"]
             if "clientLocation" in data and not data.get("location"):
                 data["location"] = data["clientLocation"]
+            if "address" in data and not data.get("location"):
+                data["location"] = data["address"]
+            if "companyPhone" in data and not data.get("businessPhone"):
+                data["businessPhone"] = data["companyPhone"]
+            if "designation" in data and not data.get("jobTitle"):
+                data["jobTitle"] = data["designation"]
+            if "mobile" in data and not data.get("mobilePhone"):
+                data["mobilePhone"] = data["mobile"]
             if "email" in data and not data.get("contactEmail"):
                 data["contactEmail"] = data["email"]
-            if "status" in data and data["status"] in ("New", "Existing") and not data.get("clientStatus"):
-                data["clientStatus"] = data["status"]
 
             # Lead title optional: empty string becomes None
             if "leadName" in data and data["leadName"] is not None:
@@ -697,16 +795,6 @@ class LeadCreate(BaseModel):
             raise ValueError(f"Invalid rating '{v}'. Must be one of: {sorted(ALLOWED_RATINGS)}")
         return clean
 
-    @field_validator("clientStatus")
-    @classmethod
-    def validate_client_status(cls, v: Optional[str]) -> str:
-        if not v:
-            return "New"
-        clean = v.strip()
-        if clean not in ALLOWED_CLIENT_STATUSES:
-            raise ValueError(f"Invalid clientStatus '{v}'. Must be 'New' or 'Existing'.")
-        return clean
-
     @field_validator("numberOfEmployees")
     @classmethod
     def validate_num_employees(cls, v: Optional[int]) -> Optional[int]:
@@ -750,17 +838,26 @@ class LeadUpdate(BaseModel):
     disqualificationReason: Optional[str] = None
 
     # Section 1 - Contact
+    contactPersonName: Optional[str] = None
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     jobTitle: Optional[str] = None
+    designation: Optional[str] = None
     businessPhone: Optional[str] = None
+    companyPhone: Optional[str] = None
     mobilePhone: Optional[str] = None
+    alternateMobile: Optional[str] = None
     contactEmail: Optional[str] = None
 
     # Section 2 - Company
     companyName: Optional[str] = None
     websiteLink: Optional[str] = None
     location: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postalCode: Optional[str] = None
     siteName: Optional[str] = None
     communicationChannel: Optional[str] = None
     connectedDate: Optional[py_date] = None
@@ -769,13 +866,13 @@ class LeadUpdate(BaseModel):
     # Section 3 - Additional Lead Information
     leadSource: Optional[str] = None
     rating: Optional[str] = None
-    clientStatus: Optional[str] = None
     assignedToUserId: Optional[str] = None
 
     # Section 4 - Description & Business Information
     description: Optional[str] = None
     industry: Optional[str] = None
     numberOfEmployees: Optional[int] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = None
     businessArea: Optional[str] = None
     requirementTypes: Optional[List[str]] = None
@@ -807,10 +904,16 @@ class LeadUpdate(BaseModel):
                 data["websiteLink"] = data["website"]
             if "clientLocation" in data and not data.get("location"):
                 data["location"] = data["clientLocation"]
+            if "address" in data and not data.get("location"):
+                data["location"] = data["address"]
+            if "companyPhone" in data and not data.get("businessPhone"):
+                data["businessPhone"] = data["companyPhone"]
+            if "designation" in data and not data.get("jobTitle"):
+                data["jobTitle"] = data["designation"]
+            if "mobile" in data and not data.get("mobilePhone"):
+                data["mobilePhone"] = data["mobile"]
             if "email" in data and not data.get("contactEmail"):
                 data["contactEmail"] = data["email"]
-            if "status" in data and data["status"] in ("New", "Existing") and not data.get("clientStatus"):
-                data["clientStatus"] = data["status"]
 
             if "leadName" in data and data["leadName"] is not None:
                 cleaned = str(data["leadName"]).strip()
@@ -875,16 +978,6 @@ class LeadUpdate(BaseModel):
         clean = v.strip()
         if clean not in ALLOWED_RATINGS:
             raise ValueError(f"Invalid rating '{v}'. Must be one of: {sorted(ALLOWED_RATINGS)}")
-        return clean
-
-    @field_validator("clientStatus")
-    @classmethod
-    def validate_client_status(cls, v: Optional[str]) -> Optional[str]:
-        if not v:
-            return None
-        clean = v.strip()
-        if clean not in ALLOWED_CLIENT_STATUSES:
-            raise ValueError(f"Invalid clientStatus '{v}'. Must be 'New' or 'Existing'.")
         return clean
 
     @field_validator("numberOfEmployees")
@@ -987,25 +1080,37 @@ class LeadItem(BaseModel):
     updatedAt: Optional[str] = None
 
     # Section 1 Direct Contact Fields
+    contactPersonName: Optional[str] = None
     firstName: Optional[str] = None
     lastName: Optional[str] = None
     jobTitle: Optional[str] = None
+    designation: Optional[str] = None
     businessPhone: Optional[str] = None
+    companyPhone: Optional[str] = None
     mobilePhone: Optional[str] = None
+    alternateMobile: Optional[str] = None
     contactEmail: Optional[str] = None
 
     # Section 2 Direct Company Fields
     companyName: Optional[str] = None
     companyEmail: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    postalCode: Optional[str] = None
     disqualificationReason: Optional[str] = None
 
     # Section 3 & 4 Fields
     rating: Optional[str] = None
-    clientStatus: Optional[str] = "New"
     description: Optional[str] = None
     industry: Optional[str] = None
     numberOfEmployees: Optional[int] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
+    currencyName: Optional[str] = None
+    currencySymbol: Optional[str] = None
+    exchangeRate: Optional[float] = None
 
     # Section 5 Contact Methods
     contactMethods: List[str] = []
@@ -1105,14 +1210,18 @@ class OpportunityCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     accountId: Optional[str] = None
     contactId: Optional[str] = None
+    additionalContactIds: Optional[List[str]] = None
     originatingLeadId: Optional[str] = None
     status: Optional[str] = "Open"
     stage: Optional[str] = "Enquiry"
     lossReason: Optional[str] = None
     wonReason: Optional[str] = None
     businessArea: Optional[str] = "Biogas"
-    expectedCloseDate: Optional[str] = None
+    expectedCloseDate: Optional[py_date] = None
+    actualCloseDate: Optional[py_date] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = "INR"
+    priceListId: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1121,10 +1230,26 @@ class OpportunityCreate(BaseModel):
     subStatus: Optional[str] = None
     sub_status: Optional[str] = None
 
+    @field_validator("expectedCloseDate", mode="before")
+    @classmethod
+    def validate_create_expected_close_date(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
+    @field_validator("actualCloseDate", mode="before")
+    @classmethod
+    def validate_create_actual_close_date(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
     @model_validator(mode="after")
     def validate_opportunity_create(self) -> "OpportunityCreate":
         if not (self.accountId and str(self.accountId).strip()) and not (self.contactId and str(self.contactId).strip()):
             raise ValueError("At least one primary relationship (Primary Account or Primary Contact) is required.")
+
+        if self.businessArea is not None:
+            clean_ba = str(self.businessArea).strip()
+            if clean_ba not in ALLOWED_OPPORTUNITY_BUSINESS_AREAS:
+                raise ValueError(f"Invalid businessArea '{self.businessArea}'. Permitted values are: Biogas, WWT.")
+            self.businessArea = clean_ba
 
         if self.estimatedValue is not None and self.estimatedValue < 0:
             raise ValueError("Estimated amount cannot be negative.")
@@ -1153,7 +1278,10 @@ class OpportunityUpdate(BaseModel):
     lossReason: Optional[str] = None
     accountId: Optional[str] = None
     contactId: Optional[str] = None
+    additionalContactIds: Optional[List[str]] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = None
+    priceListId: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1204,6 +1332,8 @@ class OpportunityItem(BaseModel):
     accountName: Optional[str] = None
     contactId: Optional[str] = None
     contactName: Optional[str] = None
+    additionalContactIds: List[str] = []
+    additionalContacts: List[Dict[str, Any]] = []
     account: Optional[Dict[str, Any]] = None
     contact: Optional[Dict[str, Any]] = None
     originatingLead: Optional[Dict[str, Any]] = None
@@ -1211,6 +1341,8 @@ class OpportunityItem(BaseModel):
     originatingLeadNumber: Optional[str] = None
     status: str = "Open"
     stage: str = "Qualify"
+    clientStatus: Optional[str] = None
+    clientStatusLabel: Optional[str] = None
     lossReason: Optional[str] = None
     wonReason: Optional[str] = None
     closedById: Optional[str] = None
@@ -1223,7 +1355,13 @@ class OpportunityItem(BaseModel):
     businessArea: Optional[str] = "Biogas"
     expectedCloseDate: Optional[str] = None
     actualCloseDate: Optional[str] = None
+    currencyId: Optional[str] = None
     currency: str = "INR"
+    currencyName: Optional[str] = None
+    currencySymbol: Optional[str] = None
+    exchangeRate: Optional[float] = None
+    priceListId: Optional[str] = None
+    priceListName: Optional[str] = None
     estimatedValue: Optional[float] = None
     description: Optional[str] = None
     requirementSummary: Optional[str] = None
@@ -1297,7 +1435,10 @@ class OpportunityUpdateRequest(BaseModel):
     wonReason: Optional[str] = None
     accountId: Optional[str] = None
     contactId: Optional[str] = None
+    additionalContactIds: Optional[List[str]] = None
+    currencyId: Optional[str] = None
     currency: Optional[str] = None
+    priceListId: Optional[str] = None
     estimatedValue: Optional[float] = None
     estimatedValueChangeReason: Optional[str] = None
     expectedCloseDate: Optional[py_date] = None
@@ -1323,6 +1464,12 @@ class OpportunityUpdateRequest(BaseModel):
     def validate_update(self) -> "OpportunityUpdateRequest":
         if self.estimatedValue is not None and self.estimatedValue < 0:
             raise ValueError("Estimated value cannot be negative.")
+
+        if self.businessArea is not None:
+            clean_ba = str(self.businessArea).strip()
+            if clean_ba not in ALLOWED_OPPORTUNITY_BUSINESS_AREAS:
+                raise ValueError(f"Invalid businessArea '{self.businessArea}'. Permitted values are: Biogas, WWT.")
+            self.businessArea = clean_ba
 
         canonical_stages = ["Enquiry", "Offer", "Negotiation", "PI Issued", "Supply", "Payment", "Dormant"]
         if self.stage:
@@ -1493,7 +1640,6 @@ class LeadQualifyRequest(BaseModel):
     opportunityDescription: Optional[str] = None
     estimatedValue: Optional[float] = None
     assignedToUserId: Optional[str] = None
-    clientStatus: Optional[str] = None
 
 
 class LeadQualifyResponse(BaseModel):
@@ -1871,4 +2017,103 @@ class SalesFunnelMetrics(BaseModel):
     quotationToPiRate: float = 33.3
     overallLeadToPiRate: float = 10.0
     opportunityCountByStage: Dict[str, int] = {}
+
+
+# =========================================================================
+# PHASE 3 COMMERCIAL WORKSPACE, QUOTATION & PI LIFECYCLE SCHEMAS
+# =========================================================================
+
+ALLOWED_KIND_ATTENTION_TITLES = ("Dr.", "Mr.", "Mrs.", "Miss.")
+
+
+class CommercialQuotationItemInput(BaseModel):
+    itemType: str = Field("SERVICE")
+    serviceId: str = Field(..., min_length=1)
+    quantity: float = Field(..., gt=0)
+    unitPrice: Optional[float] = Field(None, ge=0)
+    discountAmount: float = Field(0.0, ge=0)
+    notes: Optional[str] = None
+    srNo: Optional[int] = Field(None, ge=1)
+
+
+class CommercialQuotationDraftRequest(BaseModel):
+    referenceName: Optional[str] = Field(None, max_length=255)
+    title: Optional[str] = Field(None, max_length=255)
+    selectedAddressType: str = Field("BILLING")
+    kindAttentionTitle: Optional[str] = Field(None, max_length=10)
+    kindAttentionName: Optional[str] = Field(None, max_length=255)
+    currency: str = Field("INR", max_length=10)
+    quotationDate: Optional[py_date] = None
+    validUntilDate: Optional[py_date] = None
+    termsAndConditions: Optional[str] = None
+    notes: Optional[str] = None
+    items: List[CommercialQuotationItemInput] = []
+
+    @field_validator("selectedAddressType")
+    @classmethod
+    def validate_address_type(cls, v: str) -> str:
+        clean = (v or "BILLING").strip().upper()
+        if clean not in ("BILLING", "SHIPPING"):
+            raise ValueError("selectedAddressType must be 'BILLING' or 'SHIPPING'.")
+        return clean
+
+    @field_validator("kindAttentionTitle")
+    @classmethod
+    def validate_ka_title(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        clean = v.strip()
+        if clean not in ALLOWED_KIND_ATTENTION_TITLES:
+            raise ValueError(f"kindAttentionTitle must be one of {ALLOWED_KIND_ATTENTION_TITLES}.")
+        return clean
+
+    @field_validator("quotationDate", "validUntilDate", mode="before")
+    @classmethod
+    def validate_dates(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
+
+class QuotationActivationItemDiscount(BaseModel):
+    quotationItemId: Optional[str] = None
+    srNo: Optional[int] = Field(None, ge=1)
+    discountAmount: float = Field(0.0, ge=0)
+
+    @model_validator(mode="after")
+    def validate_identifier(self) -> "QuotationActivationItemDiscount":
+        if not self.quotationItemId and self.srNo is None:
+            raise ValueError("Each itemDiscount entry must specify quotationItemId or srNo.")
+        return self
+
+
+class QuotationActivateRequest(BaseModel):
+    idempotencyKey: str = Field(..., min_length=1, max_length=100)
+    taxType: str = Field("INTRA_STATE")
+    taxConfigurationId: Optional[str] = None
+    confirmStateMismatch: bool = False
+    piDate: Optional[py_date] = None
+    terms: Optional[List[str]] = None
+    notes: Optional[str] = None
+    itemDiscounts: Optional[List[QuotationActivationItemDiscount]] = None
+
+    @field_validator("taxType")
+    @classmethod
+    def validate_tax_type(cls, v: str) -> str:
+        clean = (v or "INTRA_STATE").strip().upper()
+        if clean not in ("INTRA_STATE", "INTER_STATE", "EXEMPT"):
+            raise ValueError("taxType must be INTRA_STATE, INTER_STATE, or EXEMPT.")
+        return clean
+
+    @field_validator("piDate", mode="before")
+    @classmethod
+    def validate_pi_date(cls, v: Any) -> Optional[py_date]:
+        return parse_date_only_value(v)
+
+
+class QuotationDeactivateRequest(BaseModel):
+    reason: Optional[str] = None
+
+
+class PiReconcileDeactivateRequest(BaseModel):
+    reason: str = Field(..., min_length=1)
+
 

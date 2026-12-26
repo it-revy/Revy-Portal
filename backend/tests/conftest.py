@@ -28,6 +28,9 @@ def setup_test_database():
             contact_id_col = next((c for c in res if c[1] == 'contact_id'), None)
             if contact_id_col and contact_id_col[3] == 1:
                 needs_lead_recreate = True
+            client_status_col = next((c for c in res if c[1] == 'client_status'), None)
+            if client_status_col and client_status_col[3] == 1:
+                needs_lead_recreate = True
 
             table_sql_row = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE type='table' AND name='leads'").fetchone()
             if table_sql_row and "'Qualified'" not in (table_sql_row[0] or ""):
@@ -79,11 +82,36 @@ def setup_test_database():
             if opp_cols and not any(c[1] == 'sub_status' for c in opp_cols):
                 conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN sub_status VARCHAR(255)")
                 conn.commit()
+            if opp_cols and not any(c[1] == 'currency_id' for c in opp_cols):
+                conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN currency_id VARCHAR(36)")
+                conn.commit()
+            if opp_cols and not any(c[1] == 'client_status' for c in opp_cols):
+                conn.exec_driver_sql("ALTER TABLE crm_opportunities ADD COLUMN client_status VARCHAR(50)")
+                conn.commit()
+
+            curr_cols = conn.exec_driver_sql("PRAGMA table_info(crm_currencies)").fetchall()
+            if curr_cols and not any(c[1] == 'exchange_rate' for c in curr_cols):
+                conn.exec_driver_sql("ALTER TABLE crm_currencies ADD COLUMN exchange_rate NUMERIC(18, 6) NOT NULL DEFAULT 1.0")
+                conn.commit()
 
             lead_cols = conn.exec_driver_sql("PRAGMA table_info(leads)").fetchall()
             if lead_cols and not any(c[1] == 'legacy_lifecycle_status' for c in lead_cols):
                 conn.exec_driver_sql("ALTER TABLE leads ADD COLUMN legacy_lifecycle_status VARCHAR(50)")
                 conn.commit()
+            if lead_cols and not any(c[1] == 'currency_id' for c in lead_cols):
+                conn.exec_driver_sql("ALTER TABLE leads ADD COLUMN currency_id VARCHAR(36)")
+                conn.commit()
+            for new_col, col_def in (
+                ('contact_person_name', 'VARCHAR(200)'),
+                ('alternate_mobile', 'VARCHAR(50)'),
+                ('city', 'VARCHAR(100)'),
+                ('state', 'VARCHAR(100)'),
+                ('country', 'VARCHAR(100)'),
+                ('postal_code', 'VARCHAR(30)'),
+            ):
+                if lead_cols and not any(c[1] == new_col for c in lead_cols):
+                    conn.exec_driver_sql(f"ALTER TABLE leads ADD COLUMN {new_col} {col_def}")
+                    conn.commit()
 
             comm_cols = conn.exec_driver_sql("PRAGMA table_info(lead_communications)").fetchall()
             if comm_cols and not any(c[1] == 'opportunity_id' for c in comm_cols):
@@ -114,9 +142,40 @@ def setup_test_database():
                 ("customer_id", "VARCHAR(100)"),
                 ("created_by_id", "VARCHAR(36)"),
                 ("updated_by_id", "VARCHAR(36)"),
+                ("office_plot_number", "VARCHAR(100)"),
+                ("street_address", "VARCHAR(255)"),
+                ("pin_code", "VARCHAR(20)"),
+                ("billing_office_plot_number", "VARCHAR(100)"),
+                ("billing_street_address", "VARCHAR(255)"),
+                ("billing_city", "VARCHAR(100)"),
+                ("billing_state", "VARCHAR(100)"),
+                ("billing_pin_code", "VARCHAR(20)"),
+                ("billing_country", "VARCHAR(100)"),
+                ("shipping_office_plot_number", "VARCHAR(100)"),
+                ("shipping_street_address", "VARCHAR(255)"),
+                ("shipping_city", "VARCHAR(100)"),
+                ("shipping_state", "VARCHAR(100)"),
+                ("shipping_pin_code", "VARCHAR(20)"),
+                ("shipping_country", "VARCHAR(100)"),
+                ("address_reconciliation_status", "VARCHAR(30) DEFAULT 'NOT_REVIEWED'"),
+                ("address_reconciliation_notes", "TEXT"),
+                ("address_reconciled_at", "DATETIME"),
+                ("address_reconciled_by_id", "VARCHAR(36)"),
             ]:
                 if acc_cols and col not in existing_acc:
                     conn.exec_driver_sql(f"ALTER TABLE accounts ADD COLUMN {col} {col_type}")
+            conn.commit()
+
+            audit_cols = conn.exec_driver_sql("PRAGMA table_info(audit_logs)").fetchall()
+            existing_audit = [c[1] for c in audit_cols]
+            for col, col_type in [
+                ("actor_user_id", "VARCHAR(36)"),
+                ("entity_type", "VARCHAR(60)"),
+                ("version_reference", "VARCHAR(100)"),
+                ("reason", "TEXT"),
+            ]:
+                if audit_cols and col not in existing_audit:
+                    conn.exec_driver_sql(f"ALTER TABLE audit_logs ADD COLUMN {col} {col_type}")
             conn.commit()
 
             quote_cols = conn.exec_driver_sql("PRAGMA table_info(crm_opportunity_quotations)").fetchall()
@@ -130,6 +189,18 @@ def setup_test_database():
                 ("igst_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
                 ("total_tax", "NUMERIC(14, 2) DEFAULT 0.0"),
                 ("discount_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
+                ("reference_name", "VARCHAR(255)"),
+                ("parent_version_id", "VARCHAR(36)"),
+                ("selected_address_type", "VARCHAR(20) DEFAULT 'BILLING'"),
+                ("address_snapshot", "JSON"),
+                ("kind_attention_title", "VARCHAR(10)"),
+                ("kind_attention_name", "VARCHAR(255)"),
+                ("activated_at", "DATETIME"),
+                ("activated_by_id", "VARCHAR(36)"),
+                ("deactivated_at", "DATETIME"),
+                ("deactivated_by_id", "VARCHAR(36)"),
+                ("deactivation_reason", "TEXT"),
+                ("activation_idempotency_key", "VARCHAR(100)"),
             ]:
                 if quote_cols and col not in existing_quotes:
                     conn.exec_driver_sql(f"ALTER TABLE crm_opportunity_quotations ADD COLUMN {col} {col_type}")
@@ -137,9 +208,51 @@ def setup_test_database():
 
             q_item_cols = conn.exec_driver_sql("PRAGMA table_info(crm_opportunity_quotation_items)").fetchall()
             existing_q_items = [c[1] for c in q_item_cols]
-            if q_item_cols and "discount_amount" not in existing_q_items:
-                conn.exec_driver_sql("ALTER TABLE crm_opportunity_quotation_items ADD COLUMN discount_amount NUMERIC(18, 4) DEFAULT 0.0")
+            for col, col_type in [
+                ("discount_amount", "NUMERIC(18, 4) DEFAULT 0.0"),
+                ("sr_no", "INTEGER DEFAULT 1"),
+                ("notes", "TEXT"),
+            ]:
+                if q_item_cols and col not in existing_q_items:
+                    conn.exec_driver_sql(f"ALTER TABLE crm_opportunity_quotation_items ADD COLUMN {col} {col_type}")
+            conn.commit()
+
+            pi_cols = conn.exec_driver_sql("PRAGMA table_info(crm_proforma_invoices)").fetchall()
+            pi_q_col = next((c for c in pi_cols if c[1] == "quotation_id"), None)
+            if pi_q_col and pi_q_col[3] == 1:
+                conn.exec_driver_sql("DROP TABLE IF EXISTS crm_proforma_invoice_items")
+                conn.exec_driver_sql("DROP TABLE IF EXISTS crm_proforma_invoice_revisions")
+                conn.exec_driver_sql("DROP TABLE IF EXISTS crm_proforma_invoices")
                 conn.commit()
+                pi_cols = []
+            existing_pi = [c[1] for c in pi_cols]
+            for col, col_type in [
+                ("is_active", "BOOLEAN DEFAULT 0"),
+                ("lifecycle_origin", "VARCHAR(30) DEFAULT 'ACTIVATION'"),
+                ("issued_at", "DATETIME"),
+                ("deactivated_at", "DATETIME"),
+                ("deactivated_by_id", "VARCHAR(36)"),
+                ("subtotal_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
+                ("discount_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
+                ("taxable_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
+            ]:
+                if pi_cols and col not in existing_pi:
+                    conn.exec_driver_sql(f"ALTER TABLE crm_proforma_invoices ADD COLUMN {col} {col_type}")
+            conn.commit()
+
+            pi_rev_cols = conn.exec_driver_sql("PRAGMA table_info(crm_proforma_invoice_revisions)").fetchall()
+            existing_pi_rev = [c[1] for c in pi_rev_cols]
+            for col, col_type in [
+                ("reference_name", "VARCHAR(255)"),
+                ("kind_attention_title", "VARCHAR(10)"),
+                ("kind_attention_name", "VARCHAR(255)"),
+                ("address_snapshot", "JSON"),
+                ("discount_amount", "NUMERIC(18, 4) DEFAULT 0.0"),
+                ("financial_snapshot", "JSON"),
+            ]:
+                if pi_rev_cols and col not in existing_pi_rev:
+                    conn.exec_driver_sql(f"ALTER TABLE crm_proforma_invoice_revisions ADD COLUMN {col} {col_type}")
+            conn.commit()
 
             pi_item_cols = conn.exec_driver_sql("PRAGMA table_info(crm_proforma_invoice_items)").fetchall()
             existing_pi_items = [c[1] for c in pi_item_cols]
@@ -149,17 +262,6 @@ def setup_test_database():
             ]:
                 if pi_item_cols and col not in existing_pi_items:
                     conn.exec_driver_sql(f"ALTER TABLE crm_proforma_invoice_items ADD COLUMN {col} {col_type}")
-            conn.commit()
-
-            pi_cols = conn.exec_driver_sql("PRAGMA table_info(crm_proforma_invoices)").fetchall()
-            existing_pi = [c[1] for c in pi_cols]
-            for col, col_type in [
-                ("subtotal_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
-                ("discount_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
-                ("taxable_amount", "NUMERIC(14, 2) DEFAULT 0.0"),
-            ]:
-                if pi_cols and col not in existing_pi:
-                    conn.exec_driver_sql(f"ALTER TABLE crm_proforma_invoices ADD COLUMN {col} {col_type}")
             conn.commit()
 
             con_cols = conn.exec_driver_sql("PRAGMA table_info(contacts)").fetchall()
@@ -208,6 +310,17 @@ def setup_test_database():
                 conn.exec_driver_sql("DROP TABLE IF EXISTS crm_service_price_history")
                 conn.exec_driver_sql("DROP TABLE IF EXISTS crm_services")
                 conn.exec_driver_sql("DROP TABLE IF EXISTS crm_service_subcategories")
+                conn.commit()
+
+            bev_cols = conn.exec_driver_sql("PRAGMA table_info(bms_beverages)").fetchall()
+            if bev_cols and not any(c[1] == 'description' for c in bev_cols):
+                conn.exec_driver_sql("DROP TABLE IF EXISTS bms_beverage_entries")
+                conn.exec_driver_sql("DROP TABLE IF EXISTS bms_beverages")
+                conn.commit()
+
+            bev_ent_cols = conn.exec_driver_sql("PRAGMA table_info(bms_beverage_entries)").fetchall()
+            if bev_ent_cols and not any(c[1] == 'source' for c in bev_ent_cols):
+                conn.exec_driver_sql("DROP TABLE IF EXISTS bms_beverage_entries")
                 conn.commit()
 
             mis_cols = conn.exec_driver_sql("PRAGMA table_info(mis_records)").fetchall()

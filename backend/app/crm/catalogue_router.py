@@ -10,6 +10,7 @@ from app.core.dependencies import (
     require_permission,
     get_current_user
 )
+from app.core.exceptions import AppException
 from app.crm.catalogue_model import (
     ServiceCategory,
     BillingUnit,
@@ -23,7 +24,7 @@ from app.crm.catalogue_model import (
     OpportunityQuotationItem
 )
 from app.crm.catalogue_service import CatalogueService
-from app.crm.permissions import require_crm_read, require_crm_write
+from app.crm.permissions import require_crm_read, require_crm_write, require_crm_quotation_view
 from app.crm.catalogue_schema import (
     ServiceCategoryCreate,
     ServiceCategoryUpdate,
@@ -459,6 +460,21 @@ def update_currency(
     }
 
 
+@router.delete("/currencies/{currency_id}")
+def delete_currency(
+    currency_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(require_catalogue_admin)
+):
+    service = CatalogueService(db)
+    service.delete_currency(current_user, currency_id, request)
+    return {
+        "success": True,
+        "message": "Currency deleted successfully."
+    }
+
+
 # Tax Configurations
 @router.get("/tax-configurations")
 def list_tax_configurations(
@@ -745,17 +761,15 @@ def list_quotation_items(
 @router.post("/quotations/{quotation_id}/items")
 def add_quotation_item(
     quotation_id: str,
-    payload: QuotationItemInput,
     request: Request,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
 ):
-    service = CatalogueService(db)
-    item = service.add_item_to_quotation(current_user, quotation_id, payload, request)
-    return {
-        "success": True,
-        "item": QuotationItemResponse.model_validate(item)
-    }
+    """Retired legacy mutation endpoint (Phase 3 lifecycle uses CommercialLifecycleService)."""
+    raise AppException(
+        status_code=403,
+        message="Legacy quotation item mutation endpoint is retired. Use Draft quotation lifecycle endpoints under /crm/opportunities/{opp_id}/quotations and /crm/quotations/{quotation_id}.",
+        error_code="ROUTE_RETIRED",
+    )
 
 
 @router.delete("/quotations/{quotation_id}/items/{item_id}")
@@ -763,149 +777,12 @@ def remove_quotation_item(
     quotation_id: str,
     item_id: str,
     request: Request,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(require_crm_write)
+    current_user: CurrentUser = Depends(require_crm_quotation_view),
 ):
-    service = CatalogueService(db)
-    service.remove_quotation_item(current_user, quotation_id, item_id, request)
-    return {"success": True, "message": "Quotation line item deleted successfully."}
-
-
-@router.get("/opportunities/{opp_id}/quotations/current")
-def get_current_opportunity_quotation(
-    opp_id: str,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(require_crm_read)
-):
-    from app.crm.invoice_service import ProformaInvoiceService
-    service = CatalogueService(db)
-    from app.crm.model import Opportunity, OpportunityQuotation
-    from sqlalchemy.orm import joinedload
-    from sqlalchemy import or_
-
-    opp = db.query(Opportunity).filter(
-        or_(Opportunity.id == opp_id, Opportunity.opportunity_id == opp_id)
-    ).first()
-    if not opp:
-        raise HTTPException(status_code=404, detail=f"Opportunity '{opp_id}' not found.")
-
-    q = db.query(OpportunityQuotation).options(
-        joinedload(OpportunityQuotation.items).joinedload(OpportunityQuotationItem.tax_configuration)
-    ).filter(
-        OpportunityQuotation.opportunity_id == opp.id,
-        OpportunityQuotation.is_active == True
-    ).first()
-
-    if not q:
-        return {"success": True, "quotation": None}
-
-    inv_service = ProformaInvoiceService(db)
-    email_text = ""
-    try:
-        email_data = inv_service.generate_quotation_email_text(q.id)
-        email_text = email_data.get("emailText", "")
-    except Exception:
-        pass
-
-    all_revisions = db.query(OpportunityQuotation).filter(
-        OpportunityQuotation.opportunity_id == opp.id
-    ).order_by(OpportunityQuotation.revision_number.desc()).all()
-
-    revisions_summary = [
-        {
-            "id": rev.id,
-            "quotationNumber": rev.quotation_number,
-            "revisionNumber": rev.revision_number,
-            "version": rev.version,
-            "status": rev.status,
-            "amount": float(rev.amount),
-            "isActive": rev.is_active,
-            "createdAt": rev.created_at.isoformat() if rev.created_at else None,
-        }
-        for rev in all_revisions
-    ]
-
-    items = [QuotationItemResponse.model_validate(it) for it in q.items]
-    return {
-        "success": True,
-        "quotation": {
-            "id": q.id,
-            "quotationNumber": q.quotation_number,
-            "opportunityId": q.opportunity_id,
-            "revisionNumber": q.revision_number,
-            "version": q.version,
-            "status": q.status,
-            "title": q.title,
-            "amount": float(q.amount),
-            "subtotal": float(q.subtotal or 0.0),
-            "taxType": q.tax_type or "INTRA_STATE",
-            "taxConfigurationId": q.tax_configuration_id,
-            "cgstAmount": float(q.cgst_amount or 0.0),
-            "sgstAmount": float(q.sgst_amount or 0.0),
-            "igstAmount": float(q.igst_amount or 0.0),
-            "totalTax": float(q.total_tax or 0.0),
-            "discountAmount": float(q.discount_amount or 0.0),
-            "currency": q.currency,
-            "quotationDate": q.quotation_date,
-            "validUntilDate": q.valid_until_date,
-            "termsAndConditions": q.terms_and_conditions,
-            "notes": q.notes,
-            "items": items,
-            "emailText": email_text
-        },
-        "revisions": revisions_summary
-    }
-
-
-@router.post("/opportunities/{opp_id}/quotations/save-current")
-def save_current_opportunity_quotation(
-    opp_id: str,
-    payload: dict,
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(require_crm_write)
-):
-    service = CatalogueService(db)
-    try:
-        q = service.save_current_quotation(current_user, opp_id, payload, request)
-        from app.crm.invoice_service import ProformaInvoiceService
-        inv_service = ProformaInvoiceService(db)
-        email_text = ""
-        try:
-            email_data = inv_service.generate_quotation_email_text(q.id)
-            email_text = email_data.get("emailText", "")
-        except Exception:
-            pass
-
-        items = [QuotationItemResponse.model_validate(it) for it in q.items]
-        return {
-            "success": True,
-            "message": f"Quotation {q.quotation_number} saved successfully.",
-            "quotation": {
-                "id": q.id,
-                "quotationNumber": q.quotation_number,
-                "opportunityId": q.opportunity_id,
-                "revisionNumber": q.revision_number,
-                "status": q.status,
-                "title": q.title,
-                "amount": float(q.amount),
-                "subtotal": float(q.subtotal or 0.0),
-                "taxType": q.tax_type,
-                "taxConfigurationId": q.tax_configuration_id,
-                "cgstAmount": float(q.cgst_amount or 0.0),
-                "sgstAmount": float(q.sgst_amount or 0.0),
-                "igstAmount": float(q.igst_amount or 0.0),
-                "totalTax": float(q.total_tax or 0.0),
-                "discountAmount": float(q.discount_amount or 0.0),
-                "currency": q.currency,
-                "quotationDate": q.quotation_date,
-                "validUntilDate": q.valid_until_date,
-                "termsAndConditions": q.terms_and_conditions,
-                "notes": q.notes,
-                "items": items,
-                "emailText": email_text
-            }
-        }
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    """Retired legacy mutation endpoint (Phase 3 lifecycle uses CommercialLifecycleService)."""
+    raise AppException(
+        status_code=403,
+        message="Legacy quotation item mutation endpoint is retired. Use Draft quotation lifecycle endpoints under /crm/opportunities/{opp_id}/quotations and /crm/quotations/{quotation_id}.",
+        error_code="ROUTE_RETIRED",
+    )
 

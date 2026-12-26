@@ -164,7 +164,13 @@ def test_next_follow_up_date_only_persistence(setup_crm_stage4_environment):
     }, headers=headers)
     assert res_lead.status_code == 201, res_lead.text
     lead_id = res_lead.json()["lead"]["id"]
-    assert res_lead.json()["lead"]["nextFollowUpDate"] == target_date
+
+    # Explicitly update nextFollowUpDate to target_date and verify exact calendar date persistence
+    res_upd = client.put(f"/api/v1/crm/leads/{lead_id}", json={
+        "nextFollowUpDate": target_date
+    }, headers=headers)
+    assert res_upd.status_code == 200, res_upd.text
+    assert res_upd.json()["lead"]["nextFollowUpDate"] == target_date
 
     # Reload from database and verify exact date match
     res_reload = client.get(f"/api/v1/crm/leads/{lead_id}", headers=headers)

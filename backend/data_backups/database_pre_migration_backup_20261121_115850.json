@@ -1,0 +1,5650 @@
+{
+  "users": [
+    {
+      "id": "850bf012-cb88-48f6-a85e-0b0364e884e8",
+      "username": "manager_239cf0",
+      "email": "manager_239cf0@example.com",
+      "password_hash": "$2b$12$9ZAw/NbGRwbbkEG6bePuje8XZe0Z.bNggHJxzJkVFTZTkxUt0sElG",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-07T10:40:19.120958",
+      "updated_at": "2026-10-07T10:40:19.120958",
+      "name": "Manager 239CF0",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "4001d89d-95aa-4174-ac17-548f1c643124",
+      "username": "user_239cf0",
+      "email": "user_239cf0@example.com",
+      "password_hash": "$2b$12$Y8S0LOxuCfOnJvb8e8h/Nu4nFS7SaCsJJw7WJnt/e8/foWLcT2jZu",
+      "status": "inactive",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-07T10:40:26.765544",
+      "updated_at": "2026-10-07T10:40:56.879586",
+      "name": "Employee 239CF0",
+      "phone": "+91 8888877777",
+      "manager_id": "850bf012-cb88-48f6-a85e-0b0364e884e8"
+    },
+    {
+      "id": "2a4245f2-b773-44db-bbbd-ea35e80a974d",
+      "username": "wf_user_16a17c",
+      "email": "wf_16a17c@example.com",
+      "password_hash": "$2b$12$JNRAtjQpfLJH20i8bid3L.SEBTxaZtnp8SeO1YwtqqcOJKtcFnIV6",
+      "status": "inactive",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:37:59.521388",
+      "updated_at": "2026-10-08T06:39:28.615814",
+      "name": "Workflow Test User 16a17c",
+      "phone": "+91 9123456789",
+      "manager_id": null
+    },
+    {
+      "id": "3c9cd477-ea40-4372-9929-b61458365d5b",
+      "username": "manager_3901d5",
+      "email": "manager_3901d5@example.com",
+      "password_hash": "$2b$12$PiIKm2nDmHICRI7K98x48utNJW2gKcWnBVTuBGfpjR2ogaAD/Eiyy",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T04:29:29.854917",
+      "updated_at": "2026-10-08T04:29:29.854917",
+      "name": "Manager 3901D5",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "8a35fde0-dceb-4a69-a580-7ed9e4260f9b",
+      "username": "user_3901d5",
+      "email": "user_3901d5@example.com",
+      "password_hash": "$2b$12$bzOqBGH.iCwKtnTOK26SROzPV8fJqEbGYAcXdihEsi/wS96VW12J.",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T04:29:37.208303",
+      "updated_at": "2026-10-08T04:29:37.208303",
+      "name": "Employee 3901D5",
+      "phone": "+91 8888877777",
+      "manager_id": "3c9cd477-ea40-4372-9929-b61458365d5b"
+    },
+    {
+      "id": "e8648b18-0220-4265-bc5f-e4ade8afb72c",
+      "username": "test_it_admin_modlist",
+      "email": "test_it_admin_modlist@revyportal.com",
+      "password_hash": "$2b$12$W9DRX0aO1LYcBCDeyhVnZeesZSULZhIDdC3tIIahNabTPWvfxaRWa",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T04:55:42.311216",
+      "updated_at": "2026-10-08T04:55:42.311216",
+      "name": "Test It Admin Modlist",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "0e1234e2-4335-41bc-8e23-a5d9d92e70b7",
+      "username": "test_it_admin_global",
+      "email": "test_it_admin_global@revyportal.com",
+      "password_hash": "$2b$12$2kZfEhUtL.8qjIfDlal1nei9Ssyw5tBNyNU8zPd5hacY5UkQN3B1e",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T04:56:52.932183",
+      "updated_at": "2026-10-08T04:56:52.932183",
+      "name": "Test It Admin Global",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "e7d381e6-30f3-470c-85f0-dc9bf9260431",
+      "username": "test_director_global",
+      "email": "test_director_global@revyportal.com",
+      "password_hash": "$2b$12$69ax.xPGkMOMf75o74MZDOOngTYXE0.KQeXAEgX3bUNyjwZwp7Pti",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T05:06:13.702549",
+      "updated_at": "2026-10-08T05:06:13.702549",
+      "name": "Test Director Global",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "0b711efa-2bc0-49b7-a0c6-3738e44ebc79",
+      "username": "test_bms_admin_isolated",
+      "email": "test_bms_admin_isolated@revyportal.com",
+      "password_hash": "$2b$12$Q/3xh4.Pv9yIjZiGbMhMl.UCODAD9M1s2uH3MRqluxjwK8acP7bvO",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T05:16:34.243002",
+      "updated_at": "2026-10-08T05:16:34.243002",
+      "name": "Test Bms Admin Isolated",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "e414268b-7d5f-48ca-9a0b-cf50d4ed75fc",
+      "username": "wfuser_16adbd",
+      "email": "wfuser_16adbd@company.com",
+      "password_hash": "$2b$12$VNxc25n2TNBv/9Ct0uDQ4u.UfsXlTskB6VaiQd.4YQD9DUIoiupS2",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:04:31.998545",
+      "updated_at": "2026-10-08T06:04:47.712543",
+      "name": "Workflow Test User 16adbd",
+      "phone": "+91 9999900000",
+      "manager_id": null
+    },
+    {
+      "id": "88dab49f-5612-4d90-9933-ecf9b577930a",
+      "username": "bms_admin_aa831a",
+      "email": "bms_admin_aa831a@company.com",
+      "password_hash": "$2b$12$8j471b18FFYqYf5xrJ/l1OqIyD5vzYccN/ccRON1.T9a2mccaG.Cu",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:05:35.926295",
+      "updated_at": "2026-10-08T06:05:35.926295",
+      "name": "BMS Only Admin aa831a",
+      "phone": "+91 9888877777",
+      "manager_id": null
+    },
+    {
+      "id": "9d0c14a2-333a-423a-bc40-5e9d16b087e8",
+      "username": "test_uma_isolated",
+      "email": "test_uma_isolated@revyportal.com",
+      "password_hash": "$2b$12$hhTRkitu2fk1KmtY5g4H8eFB.EZEokLO2Ky/lXFxy4Q3KY1.MKsZO",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:19:12.152882",
+      "updated_at": "2026-10-09T09:19:12.152882",
+      "name": "Test Uma Isolated",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "0e3e5376-7078-4a9c-9bbe-cedfb8b0828e",
+      "username": "vasudev",
+      "email": "vasudev@company.com",
+      "password_hash": "$2b$12$vz.M/esyK1QVViLYnvk3/.C2WJf9nNHbOuy3ZVSev1t0jYNn/GT1a",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:17.076727",
+      "updated_at": "2026-10-11T10:29:22.529093",
+      "name": "Vasudev Kava",
+      "phone": "+91 9876543210",
+      "manager_id": null
+    },
+    {
+      "id": "bae0e0cb-ec83-4483-a1f2-622ad6ade1a5",
+      "username": "director.analytics",
+      "email": "director.analytics@company.com",
+      "password_hash": "$2b$12$SjCdPzYLpmr8X8zVcXUYW.l26XXpIgRFg6gZy48o0QzoHsViELZmS",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-06T07:00:59.867936",
+      "updated_at": "2026-10-07T10:13:20.868393",
+      "name": "Director Analytics User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "ed422772-d568-468f-bbb9-7dc585a566bb",
+      "username": "manager_9bcceb",
+      "email": "manager_9bcceb@example.com",
+      "password_hash": "$2b$12$aEKb14Hh8fKQd0wIRoL1ru1EwjmtMAdcCzEt2lZ2LcrMGwToNIeIq",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-07T10:33:04.199336",
+      "updated_at": "2026-10-07T10:33:04.199336",
+      "name": "Manager 9BCCEB",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "8394c5b1-be34-49e1-88e1-bb07b54e993d",
+      "username": "user_9bcceb",
+      "email": "user_9bcceb@example.com",
+      "password_hash": "$2b$12$JnNS2YTb/vO5l.dOUl1IF.y8w8D.czkaVmM8acKaQ0G8GwVIG9v.m",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-07T10:33:15.246614",
+      "updated_at": "2026-10-07T10:33:15.246614",
+      "name": "Employee 9BCCEB",
+      "phone": "+91 8888877777",
+      "manager_id": "ed422772-d568-468f-bbb9-7dc585a566bb"
+    },
+    {
+      "id": "a789382e-b21d-45e0-9d8d-209ff8b79d38",
+      "username": "wfuser_b2921c",
+      "email": "wfuser_b2921c@company.com",
+      "password_hash": "$2b$12$Wk7kSKEtRTuaCGPTUFb7HObOuHXBURRRWNTPon7f/s8gFk5bnBjq.",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:10:40.261952",
+      "updated_at": "2026-10-08T06:10:52.004996",
+      "name": "Workflow Test User b2921c",
+      "phone": "+91 9999900000",
+      "manager_id": null
+    },
+    {
+      "id": "c1e85fbb-341d-41fe-92a4-d1ca794a06f2",
+      "username": "manager_9f5f0f",
+      "email": "manager_9f5f0f@example.com",
+      "password_hash": "$2b$12$E/74YT6JGgSbblb09TBwruxKPcGUL48zAxK39MAmnnONJCqWZTTje",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:45:59.235989",
+      "updated_at": "2026-10-09T09:45:59.235989",
+      "name": "Manager 9F5F0F",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "a10945f1-a764-44cc-8207-03820db72716",
+      "username": "manager_dc8600",
+      "email": "manager_dc8600@example.com",
+      "password_hash": "$2b$12$ksClYMVGMeMtsJxA2DgqCO0gXjb01mQw6.d69NaLJDaeKIdlfWQ2W",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:20:19.083899",
+      "updated_at": "2026-10-08T06:20:19.083899",
+      "name": "Manager DC8600",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "1e82e135-8c70-4367-a169-d0bf938e8594",
+      "username": "user_dc8600",
+      "email": "user_dc8600@example.com",
+      "password_hash": "$2b$12$SRR9gA0swsj5u7fTCocs8O/NvIJ7tkjo2SIHcUnPMzqS3pDFI0XKK",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:20:45.593938",
+      "updated_at": "2026-10-08T06:20:45.593938",
+      "name": "Employee DC8600",
+      "phone": "+91 8888877777",
+      "manager_id": "a10945f1-a764-44cc-8207-03820db72716"
+    },
+    {
+      "id": "79169cd1-6443-4c9d-a03a-8d58ebac1dad",
+      "username": "test_crm_admin_isolated",
+      "email": "test_crm_admin_isolated@revyportal.com",
+      "password_hash": "$2b$12$0ow9DbkY/YLNvgg8bPHXtesfbFICXrYVEIdy.ReWwOeXhr0nfb9Si",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:19:43.383817",
+      "updated_at": "2026-10-09T09:19:43.383817",
+      "name": "Test Crm Admin Isolated",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "bed446ac-573d-4c4a-9925-a792bbf5b037",
+      "username": "test_bf_manager",
+      "email": "test_bf_manager@company.com",
+      "password_hash": "$2b$12$9jyzTCaLNMFEW/eRgCA83.VDIOQmxOWzg0p7wWs0WLHz3AkgQKQ0a",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:14:11.903526",
+      "updated_at": "2026-10-09T09:14:11.903526",
+      "name": "BMS BF Manager Test",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "5c112478-38f8-4b77-974c-6cc631184a3b",
+      "username": "central_user_859553",
+      "email": "central_user_859553@company.com",
+      "password_hash": "$2b$12$QfY8aWjoHE.S9nBhlUg6SOWulO6OFcsG.qrbeVLH89bcWvRa9aVEa",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:31:31.950212",
+      "updated_at": "2026-10-09T09:33:42.742945",
+      "name": "Central User 859553",
+      "phone": "9876543210",
+      "manager_id": null
+    },
+    {
+      "id": "12476e52-3dad-47ec-a7e6-0634789a3940",
+      "username": "user_9f5f0f",
+      "email": "user_9f5f0f@example.com",
+      "password_hash": "$2b$12$vNeryFONsJc8O5N0AOxs2ek0ClglKY3TiT8.N0HnBT6FEylUP3KLu",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:46:11.057405",
+      "updated_at": "2026-10-09T09:46:11.057405",
+      "name": "Employee 9F5F0F",
+      "phone": "+91 8888877777",
+      "manager_id": "c1e85fbb-341d-41fe-92a4-d1ca794a06f2"
+    },
+    {
+      "id": "262c535e-c5a9-4347-9071-4945e5b1b3c7",
+      "username": "manager_35922c",
+      "email": "manager_35922c@example.com",
+      "password_hash": "$2b$12$sIt590thyO4.8dcYz4vMWeTdd1l6faqiO7JV0Kke5.Sf3A54nu/Sq",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T10:37:30.890597",
+      "updated_at": "2026-10-09T10:37:30.890597",
+      "name": "Manager 35922C",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "c570279a-f5ab-4e7b-88be-0babda057625",
+      "username": "user_35922c",
+      "email": "user_35922c@example.com",
+      "password_hash": "$2b$12$F47tiVHeR1VS7x4EQgbJK.01IAdSvmBVmFsMJ/xU46rkS9acTvbcO",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T10:37:42.985481",
+      "updated_at": "2026-10-09T10:37:42.985481",
+      "name": "Employee 35922C",
+      "phone": "+91 8888877777",
+      "manager_id": "262c535e-c5a9-4347-9071-4945e5b1b3c7"
+    },
+    {
+      "id": "96a05daa-bb58-4e46-8b9c-f0bed022d0b6",
+      "username": "manager_a294c9",
+      "email": "manager_a294c9@example.com",
+      "password_hash": "$2b$12$PBBg2A5ElW3xkRty6IaxpOgPuBf.qwpXlx7ZTvqU.UDvOgHIEfH0q",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T11:07:06.728810",
+      "updated_at": "2026-10-09T11:07:06.728810",
+      "name": "Manager A294C9",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "60ec1d6b-5c28-49ab-8e0c-f0775db9581f",
+      "username": "user_a294c9",
+      "email": "user_a294c9@example.com",
+      "password_hash": "$2b$12$SzwE6OCQ/RBUhO5LcqSLJu9bpgm8oSth.RQddm6bii.ilkh9tuVQy",
+      "status": "inactive",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T11:07:17.962596",
+      "updated_at": "2026-10-09T11:08:21.803108",
+      "name": "Employee A294C9",
+      "phone": "+91 8888877777",
+      "manager_id": "96a05daa-bb58-4e46-8b9c-f0bed022d0b6"
+    },
+    {
+      "id": "60c5193c-5b66-4e4c-974a-281281f1a91b",
+      "username": "central_user_379ecf",
+      "email": "central_user_379ecf@company.com",
+      "password_hash": "$2b$12$F0mvaFcegSHHUEcB4u0oq.oqpui4e1LtAJb9jVyeeu2tfWTHlhmXC",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T11:14:32.306323",
+      "updated_at": "2026-10-09T11:16:28.527285",
+      "name": "Central User 379ecf",
+      "phone": "9876543210",
+      "manager_id": null
+    },
+    {
+      "id": "541e80ec-d3d4-49ae-aa9e-ca37170906cc",
+      "username": "test_admin_runner",
+      "email": "test_admin_runner@company.com",
+      "password_hash": "$2b$12$tzqBXWOojKe2.V3KhqVTzewNWeysSvcjbaj4Bme08OftMEm.7D0QS",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-07T10:32:54.526558",
+      "updated_at": "2026-10-11T10:04:34.266199",
+      "name": "Test Admin Runner",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "07363ef6-f948-425e-98e7-7fe3a2d2c6b7",
+      "username": "test_sec_it_admin",
+      "email": "test_sec_it_admin@company.com",
+      "password_hash": "$2b$12$szzaItLeyeTMHgXdBYR7ou4Zs93P4o4p8lPAl5TtAYKE2Qixi1tuS",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:41:56.635250",
+      "updated_at": "2026-10-10T07:41:56.635250",
+      "name": "Security IT Admin",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "eccff318-e336-4512-89d1-176356731ebd",
+      "username": "test_sec_director",
+      "email": "test_sec_director@company.com",
+      "password_hash": "$2b$12$N1e87UL2tF21qBA68dOiDeKSrgy5qmuCCfwqlSBOzpEWUa4.IdaTm",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:01.387381",
+      "updated_at": "2026-10-10T07:42:01.387381",
+      "name": "Security Director",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "3d2de805-37fb-40d1-bc5f-d7de1f76ea4f",
+      "username": "test_sec_bms_admin",
+      "email": "test_sec_bms_admin@company.com",
+      "password_hash": "$2b$12$aUvl4yEYH8NZDIUKViq4ceU0pVM.9DEnj145I.BQR.ZgDP3YVW7u.",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:10.654894",
+      "updated_at": "2026-10-10T07:42:10.654894",
+      "name": "Security BMS Admin",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "6915b040-a937-4403-8ed4-ade8789d7381",
+      "username": "test_sec_bf_mgr",
+      "email": "test_sec_bf_mgr@company.com",
+      "password_hash": "$2b$12$8s0WoWu7phVhjq5ygmnyaOYIRRP4Vq8EJNKXvvrN3CIwgXx818e0C",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:16.318061",
+      "updated_at": "2026-10-10T07:42:16.318061",
+      "name": "Security BF Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "110b0c75-c426-43b3-8d57-44a55842b1ae",
+      "username": "test_sec_candidate_1",
+      "email": "candidate_1@company.com",
+      "password_hash": "$2b$12$spl2CezyFja6BeRRhs78Du5abe.Mub4LmA5uwaU096kfHOt237bCq",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:21.562589",
+      "updated_at": "2026-10-10T07:42:21.562589",
+      "name": "Candidate User 1",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "738dad04-2e1f-4655-8204-b7ff3c0b8243",
+      "username": "test_sec_candidate_2",
+      "email": "candidate_2@company.com",
+      "password_hash": "$2b$12$EY9z10D0yJXk2CVFB8QpjuJ4ofNgUxeLLPVEdRbS11JnF9TR8hyHG",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:23.271494",
+      "updated_at": "2026-10-10T07:42:23.271494",
+      "name": "Candidate User 2",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "2a532d29-4a48-49cc-9501-456ce57a0bf8",
+      "username": "test_sec_candidate_3",
+      "email": "candidate_3@company.com",
+      "password_hash": "$2b$12$zW7D/m59kNnl/d0m5JtiremRkAve84OueBT0OkXXTUZ4jJueSr8ZK",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:25.186489",
+      "updated_at": "2026-10-10T07:42:25.186489",
+      "name": "Candidate User 3",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "e94aabda-5032-49f0-bfa9-050a10b2c4bc",
+      "username": "test_sec_candidate_4",
+      "email": "candidate_4@company.com",
+      "password_hash": "$2b$12$K8Cx.v07vzrTkmv4jpHRW.RV3/aWZiPo/8ZfNjUhHJPbOpuT0oRW.",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:26.942181",
+      "updated_at": "2026-10-10T07:42:26.942181",
+      "name": "Candidate User 4",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "28c243e2-644c-48d1-be3c-6b0525806205",
+      "username": "test_sec_candidate_5",
+      "email": "candidate_5@company.com",
+      "password_hash": "$2b$12$GOxu3mk60cAMjjDf8cWOBuGl1QxLiK5ViNZgs42RrldEma1RWH3lm",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:29.045946",
+      "updated_at": "2026-10-10T07:42:29.045946",
+      "name": "Candidate User 5",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "0fb2a3aa-b6b2-4d98-b6b6-3c852825028b",
+      "username": "test_bms_only_no_crm",
+      "email": "bms_only@revy.test",
+      "password_hash": "$2b$12$MJiA62aAX7q86UIYLnN9de727sTy1Q.YKkOSA5YbAHo6P643kxu5S",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T11:55:41.518655",
+      "updated_at": "2026-10-10T11:55:41.518655",
+      "name": "BMS Only User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "d6759840-a668-4cd6-a62a-53658520bc24",
+      "username": "test_crm_admin_user",
+      "email": "crm_admin@revy.test",
+      "password_hash": "$2b$12$v0gw.zecuXYGBZ5cGBtluOwFxfBkfe3z.PnfIRO2vRZoTARopjME2",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T11:55:20.073835",
+      "updated_at": "2026-10-10T11:55:20.073835",
+      "name": "CRM Admin User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "5192764e-0b53-4f7c-94f0-cd504d82a15f",
+      "username": "test_crm_sales_mgr_user",
+      "email": "sales_mgr@revy.test",
+      "password_hash": "$2b$12$f5SpO4AaagDJbS0jt1Hk4.QF6Zdn0Tfl5ZPthacCJk.3ImfE21dCC",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T11:55:26.423721",
+      "updated_at": "2026-10-10T11:55:26.423721",
+      "name": "CRM Sales Manager User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "6db38e1d-3663-4d4a-95a6-9bfc661a7709",
+      "username": "test_crm_target_candidate",
+      "email": "candidate_crm@revy.test",
+      "password_hash": "$2b$12$0jXVeH0R7o95z2dmRrvulOFsx.pwo3k1aITNkvACYcyMtScBMTCuO",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T11:55:32.506674",
+      "updated_at": "2026-10-10T11:55:32.506674",
+      "name": "Candidate For CRM",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "8e4a7869-b16d-413e-b4ca-e82171c5991f",
+      "username": "stg4_crm_admin",
+      "email": "stg4_admin@revy.test",
+      "password_hash": "$2b$12$hzZ6dtNJUFbATqXQIz0snem2b1WZe.USN8rebi66H4.HeDVgHtmoe",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T17:23:12.357840",
+      "updated_at": "2026-10-10T17:23:12.357840",
+      "name": "Stage4 Admin",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "c12ef7fd-2fb4-4f81-bf86-975057760453",
+      "username": "stg4_sales_mgr",
+      "email": "stg4_mgr@revy.test",
+      "password_hash": "$2b$12$cGEFrdRxTFHin9EPoX0kr.LRk.gZODA2uM8ooNPiQiDnf.aPPSpci",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T17:23:16.506203",
+      "updated_at": "2026-10-10T17:23:16.506203",
+      "name": "Stage4 Sales Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "76a311fb-34f5-4c0a-a381-b35c52fda26c",
+      "username": "stg4_sales_exec",
+      "email": "stg4_exec@revy.test",
+      "password_hash": "$2b$12$UVzoW4aY8tLf0cDIz/16QO7CBnBeIST18.epw5GRqVuClShk1aMZS",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T17:23:20.833521",
+      "updated_at": "2026-10-10T17:23:20.833521",
+      "name": "Stage4 Sales Exec",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "9c65648b-3ba1-4f72-b07d-86246a95d471",
+      "username": "stg4_finance_mgr",
+      "email": "stg4_fin@revy.test",
+      "password_hash": "$2b$12$3EKUtvNYyN2wafNe0z3n.eg5IBm6U7b4pzKWJ3zvn1Mt1hXb86EIm",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T17:23:25.464544",
+      "updated_at": "2026-10-10T17:23:25.464544",
+      "name": "Stage4 Finance Mgr",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "dcf292ac-5640-4ea3-bdae-3ed366d1ccc4",
+      "username": "stg4_non_crm",
+      "email": "stg4_noncrm@revy.test",
+      "password_hash": "$2b$12$MHL5Clc7OjlyuulzFnwDSePHD85EIhOQNelSFYJe1WwoXVokWdCla",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T17:23:31.145099",
+      "updated_at": "2026-10-10T17:23:31.145099",
+      "name": "Stage4 Non-CRM",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "8fb5b2ad-f697-4a45-adc5-4317d32f07d4",
+      "username": "faiz",
+      "email": "faiz@company.com",
+      "password_hash": "$2b$12$w4OwmSA0DA224m0h9qAGAe8aJa056lH2U5SvcUsGPna2SGJ6tG8pO",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:19.019378",
+      "updated_at": "2026-10-11T09:42:26.958398",
+      "name": "Faiz Saiyad",
+      "phone": "+91 9876543211",
+      "manager_id": null
+    },
+    {
+      "id": "1032a93f-8d97-4d52-80cd-2d8060853842",
+      "username": "rajneesh",
+      "email": "rajneesh@company.com",
+      "password_hash": "$2b$12$aTDmbglSal.PsMQQB48ny.Au88GdJb4cchwaSXnu5raTETePeEGB6",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:21.276502",
+      "updated_at": "2026-10-11T09:42:30.524868",
+      "name": "Rajneesh Prasad",
+      "phone": "+91 9876543212",
+      "manager_id": null
+    },
+    {
+      "id": "895708db-d606-4bee-ae48-866afcf2a3c0",
+      "username": "jyoti",
+      "email": "jyoti@company.com",
+      "password_hash": "$2b$12$ohVPXikTuqFUG.LXMBALm.Mt6s3tnhFgNz4RqqaEpinGY8EtxyLZy",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:23.425831",
+      "updated_at": "2026-10-11T09:42:34.106452",
+      "name": "Jyoti Dutta",
+      "phone": "+91 9876543213",
+      "manager_id": null
+    },
+    {
+      "id": "88811246-cce1-4b5f-9541-58de57ad3c44",
+      "username": "hritika",
+      "email": "hritika@company.com",
+      "password_hash": "$2b$12$V9gU0.V/e8sE40s.z5wMOuEUNSdkVyyzCrinwwbSz7Um48wFEARg.",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:25.184730",
+      "updated_at": "2026-10-11T09:42:37.776507",
+      "name": "Hritika",
+      "phone": "+91 9876543214",
+      "manager_id": null
+    },
+    {
+      "id": "f01907af-f7ae-411e-954b-3679bbae2761",
+      "username": "nisha",
+      "email": "nisha@company.com",
+      "password_hash": "$2b$12$WI95.UN3LVq2wlNe4enonOXcRdicMMW19bXqeggY54KtdnuuvFnqu",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:27.006546",
+      "updated_at": "2026-10-11T09:42:41.473002",
+      "name": "Nisha",
+      "phone": "+91 9876543215",
+      "manager_id": null
+    },
+    {
+      "id": "3fe18348-fbcc-4b9c-b71a-edc87d99ef95",
+      "username": "himani",
+      "email": "himani@company.com",
+      "password_hash": "$2b$12$kS2CJVTj1RkgWXNN63KRLeGGGXmfL.y1cc1NvrJKe1j4DTnNOp5/W",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:28.950066",
+      "updated_at": "2026-10-11T09:42:44.793062",
+      "name": "Himani",
+      "phone": "+91 9876543216",
+      "manager_id": null
+    },
+    {
+      "id": "83adc42c-1c0d-4016-8984-c341547979fc",
+      "username": "shahil",
+      "email": "shahil@company.com",
+      "password_hash": "$2b$12$w2IYvf3pn2JgcBNWenUwYeoD5zMT8f.V8jyKzYzzAYlyoeVQRWmwu",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:30.794294",
+      "updated_at": "2026-10-11T09:42:48.082174",
+      "name": "Shahil",
+      "phone": "+91 9876543217",
+      "manager_id": null
+    },
+    {
+      "id": "4cd30bd9-094f-4d2e-a2a2-7061ce47a069",
+      "username": "finance.manager",
+      "email": "finance@company.com",
+      "password_hash": "$2b$12$WjY6qJUy/JIqAPD2nVI9W.P/jqqcOzwKI.0qxoC44U1nIhk7M94r.",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:32.737178",
+      "updated_at": "2026-10-11T09:42:51.383193",
+      "name": "Finance Manager",
+      "phone": "+91 9876543218",
+      "manager_id": null
+    },
+    {
+      "id": "dbca2449-80c4-42bc-b513-593c5c255ef0",
+      "username": "central_user_0c331f",
+      "email": "central_user_0c331f@company.com",
+      "password_hash": "$2b$12$0xuRjXy8n4RlA3m9P/ciieb2CuPwFK/DFvnEu8e/gHMc8ff9t1I1m",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T09:48:12.011427",
+      "updated_at": "2026-10-11T09:49:49.107807",
+      "name": "Central User 0c331f",
+      "phone": "9876543210",
+      "manager_id": null
+    },
+    {
+      "id": "b9e373bc-b881-4d04-b1cb-9e07a6859abf",
+      "username": "manager_8a1242",
+      "email": "manager_8a1242@example.com",
+      "password_hash": "$2b$12$ryQwoigonq14OX2xI9RZRedujdXN2cVkubWMBjE5aQmjExOIBtX.i",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:04:44.183886",
+      "updated_at": "2026-10-11T10:04:44.183886",
+      "name": "Manager 8A1242",
+      "phone": "+91 9999988888",
+      "manager_id": null
+    },
+    {
+      "id": "53c8b5b0-556f-42eb-99f1-fe5a924633cf",
+      "username": "user_8a1242",
+      "email": "user_8a1242@example.com",
+      "password_hash": "$2b$12$Gky8.N1cnjhuJPlr5eyl/.izkS7ZGlbfmHboQ604Xgyf96dgZX7eS",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:04:55.110111",
+      "updated_at": "2026-10-11T10:04:55.110111",
+      "name": "Employee 8A1242",
+      "phone": "+91 8888877777",
+      "manager_id": "b9e373bc-b881-4d04-b1cb-9e07a6859abf"
+    },
+    {
+      "id": "2594bffe-7154-4ba5-8251-bacb29b6dbac",
+      "username": "crm_test_admin",
+      "email": "crm_test_admin@example.com",
+      "password_hash": "$2b$12$N6HYDmMwUagQ88fLwDBGHe3U6y1La.PTIN3YYMtAoBo98Pm/lRhFO",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:35:55.185058",
+      "updated_at": "2026-10-11T10:35:55.185058",
+      "name": "Admin User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "d6b12b9e-f353-454c-8347-45e6a5e93cc5",
+      "username": "crm_test_manager",
+      "email": "crm_test_manager@example.com",
+      "password_hash": "$2b$12$Oepcj6UnY4ehQdI9vq.kWeoe1XGI01TGJEAe3jK0oCrmsx5AtRkGq",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:36:04.598578",
+      "updated_at": "2026-10-11T10:36:04.598578",
+      "name": "Sales Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "c048887a-f0df-412a-8abc-460da14b63a4",
+      "username": "crm_test_rep",
+      "email": "crm_test_rep@example.com",
+      "password_hash": "$2b$12$IQOz..4w6TTbBVMBpH0HZeJzGxejjt70Y0bi.VUOCGcHNtke9tOxS",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:36:13.827132",
+      "updated_at": "2026-10-11T10:36:13.827132",
+      "name": "Sales Rep",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "33f6b970-e0de-48a6-b1b4-c0e45e7b91d2",
+      "username": "crm_test_finance",
+      "email": "crm_test_finance@example.com",
+      "password_hash": "$2b$12$h/32FLIagyFHrTf.NRkKwuBsdsGM4/fkMF8HJ6aSDzxbdT767B.Pm",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:36:23.206752",
+      "updated_at": "2026-10-11T10:36:23.206752",
+      "name": "Finance Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "a5a210c1-972b-480f-8f27-029bfb2e2b7c",
+      "username": "crm_test_non_member",
+      "email": "crm_test_non_member@example.com",
+      "password_hash": "$2b$12$rr.W3Z20v.4i39GwchNQZO/gXRVQMoMjsES5jk5rQXckkijhfu1xy",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:36:32.494869",
+      "updated_at": "2026-10-11T10:36:32.494869",
+      "name": "Non-CRM Employee",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "bfef470b-0c33-4227-8fbf-ea7f5513c049",
+      "username": "uat_crm_admin",
+      "email": "uat_crm_admin@revy.test",
+      "password_hash": "$2b$12$forIp4Ft1rIkEUVD8Z2qCeiYRm7HYbisClILQNHQxtN1ydaern7dm",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:48:29.253811",
+      "updated_at": "2026-10-11T10:48:29.253811",
+      "name": "UAT CRM Admin",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "ca6c7beb-6c45-41b7-96bd-308cc04a78bd",
+      "username": "uat_sales_mgr",
+      "email": "uat_sales_mgr@revy.test",
+      "password_hash": "$2b$12$glMFQsBR9mZz2sNVHVvmF.v3Q7SFXR3i6OV0MS6hE9TbAeYvK8OvC",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:48:41.859678",
+      "updated_at": "2026-10-11T10:48:41.859678",
+      "name": "UAT Sales Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "9b963853-55c9-45e3-b2f2-242cfe2fcc2e",
+      "username": "uat_sales_rep",
+      "email": "uat_sales_rep@revy.test",
+      "password_hash": "$2b$12$FuHlWYUt/wd8FD/CjG3A0.uWrctfXvIqRraHcsCxqQ596rkIxNMIy",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:48:54.998560",
+      "updated_at": "2026-10-11T10:48:54.998560",
+      "name": "UAT Sales Rep",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "f48599c6-913f-4475-94b6-8c4a078f4368",
+      "username": "uat_fin_mgr",
+      "email": "uat_fin_mgr@revy.test",
+      "password_hash": "$2b$12$guk74W2ZlbRD4AoanF8kX.qmVJx6yXNvbwM3uSsAG27LH1GbmKkcG",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:49:06.875305",
+      "updated_at": "2026-10-11T10:49:06.875305",
+      "name": "UAT Finance Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "81e3b567-9008-4593-bdcf-00d9c4bfbfe4",
+      "username": "uat_non_crm",
+      "email": "uat_non_crm@revy.test",
+      "password_hash": "$2b$12$vjaWmMlFiiy8sqoWcG36SOVWm7CFcZ50ec0E/6jer.sOe0nMjhFSC",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:49:18.846905",
+      "updated_at": "2026-10-11T10:49:18.846905",
+      "name": "UAT Non CRM User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "b75be02b-c365-4b83-a4b4-522a67f407d1",
+      "username": "crm_admin_user",
+      "email": "crm_admin_user@example.com",
+      "password_hash": "$2b$12$v7ijKA62Fad3p7OfRbyM6uQ23/vXQHTrazQwj.7AsYp.RIfY0LFLa",
+      "status": "active",
+      "force_password_change": true,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:33:23.257179",
+      "updated_at": "2026-10-12T10:36:27.006815",
+      "name": "Admin User",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "34a799fc-3881-4e8a-9680-4367de7b5b64",
+      "username": "crm.admin",
+      "email": "crm.admin@revy.test",
+      "password_hash": "$2b$12$vQPIRYT3yxODMKjKObVmBeqws8XYwUk0oVuijVMp65iM.qx9m7whG",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-12T11:04:24.019044",
+      "updated_at": "2026-10-12T11:04:24.019044",
+      "name": "CRM Administrator",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "0f17b001-7423-4a97-bd65-79243b133e53",
+      "username": "crm.salesmgr",
+      "email": "crm.salesmgr@revy.test",
+      "password_hash": "$2b$12$JxHstzfeu2MKI0iuENwT3.Y0OHshvYo.f8rj6e6as9BhCPXG9jkM2",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-12T11:06:14.276144",
+      "updated_at": "2026-10-12T11:06:14.276144",
+      "name": "CRM Sales Manager",
+      "phone": "",
+      "manager_id": null
+    },
+    {
+      "id": "44f152ed-9a93-4098-bbca-45328f9067d0",
+      "username": "crm.finmgr",
+      "email": "crm.finmgr@revy.test",
+      "password_hash": "$2b$12$EbZoE7zbXWmUy.zwW0JHUOYNr1hXfwR3CUQ4pY4BO3/Kv1MUyx8mK",
+      "status": "active",
+      "force_password_change": false,
+      "is_hard_deleted": false,
+      "created_at": "2026-10-12T11:06:16.034809",
+      "updated_at": "2026-10-12T11:06:16.034809",
+      "name": "CRM Finance Manager",
+      "phone": "",
+      "manager_id": null
+    }
+  ],
+  "roles": [
+    {
+      "id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "code": "IT_ADMIN",
+      "name": "IT Admin",
+      "description": "Global IT Administrator with full unrestricted access across all modules",
+      "created_at": "2026-10-02T15:14:03.458211",
+      "updated_at": "2026-10-08T04:38:44.317502"
+    },
+    {
+      "id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "code": "DIRECTOR",
+      "name": "Director",
+      "description": "Global Executive Director with full unrestricted access across all modules",
+      "created_at": "2026-10-02T15:14:08.822997",
+      "updated_at": "2026-10-08T04:38:44.641898"
+    },
+    {
+      "id": "912386a8-8265-4972-9a64-e06a1db8dc52",
+      "code": "BREAKFAST_ADMIN",
+      "name": "Breakfast Administrator",
+      "description": "Manages daily breakfast process, orders, reports, and holidays",
+      "created_at": "2026-10-09T11:38:27.299509",
+      "updated_at": "2026-10-09T11:38:27.299509"
+    },
+    {
+      "id": "8cd4ec19-7d66-40cc-bb98-7c21848373d6",
+      "code": "FINANCE_MANAGER",
+      "name": "Finance Manager",
+      "description": "Manages fund approvals, provisions, and financial reports",
+      "created_at": "2026-10-09T11:38:29.916235",
+      "updated_at": "2026-10-09T11:38:29.916235"
+    },
+    {
+      "id": "6bcd5403-1065-4bd0-bd9e-24349460af44",
+      "code": "EMPLOYEE",
+      "name": "Standard Employee",
+      "description": "Standard employee submitting daily breakfast status",
+      "created_at": "2026-10-09T11:38:31.138422",
+      "updated_at": "2026-10-09T11:38:31.138422"
+    },
+    {
+      "id": "0edd35d6-b836-49c9-b144-203dfe27c603",
+      "code": "DIRECTOR_ANALYTICS",
+      "name": "Director Analytics",
+      "description": "Executive Director Analytics dashboard and management insights",
+      "created_at": "2026-10-09T11:38:32.328686",
+      "updated_at": "2026-10-09T11:38:32.328686"
+    }
+  ],
+  "user_roles": [
+    {
+      "user_id": "0e3e5376-7078-4a9c-9bbe-cedfb8b0828e",
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd"
+    },
+    {
+      "user_id": "07363ef6-f948-425e-98e7-7fe3a2d2c6b7",
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd"
+    },
+    {
+      "user_id": "541e80ec-d3d4-49ae-aa9e-ca37170906cc",
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd"
+    },
+    {
+      "user_id": "eccff318-e336-4512-89d1-176356731ebd",
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f"
+    },
+    {
+      "user_id": "e8648b18-0220-4265-bc5f-e4ade8afb72c",
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd"
+    },
+    {
+      "user_id": "0e1234e2-4335-41bc-8e23-a5d9d92e70b7",
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd"
+    },
+    {
+      "user_id": "e7d381e6-30f3-470c-85f0-dc9bf9260431",
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f"
+    },
+    {
+      "user_id": "1032a93f-8d97-4d52-80cd-2d8060853842",
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f"
+    }
+  ],
+  "permissions": [
+    {
+      "id": "cc528a7c-4b8f-477e-ba2e-d029c84f170c",
+      "code": "*",
+      "name": "Full Administrative Access",
+      "module": "PLATFORM",
+      "description": "Unrestricted system access",
+      "created_at": "2026-10-02T15:13:40.150704",
+      "updated_at": "2026-10-02T15:13:40.150704"
+    },
+    {
+      "id": "46fd1c02-078e-4ca4-bf50-2b4386e7d9bf",
+      "code": "breakfast.view_own",
+      "name": "View Own Breakfast Status",
+      "module": "BREAKFAST",
+      "description": "View daily form and history",
+      "created_at": "2026-10-02T15:13:40.827564",
+      "updated_at": "2026-10-02T15:13:40.827564"
+    },
+    {
+      "id": "9795a62a-d5f7-4e0a-88a2-c965d18db77b",
+      "code": "breakfast.submit",
+      "name": "Submit Daily Breakfast Status",
+      "module": "BREAKFAST",
+      "description": "Submit YES/NO daily response",
+      "created_at": "2026-10-02T15:13:41.548719",
+      "updated_at": "2026-10-02T15:13:41.548719"
+    },
+    {
+      "id": "99593fff-3cea-49cd-8fb4-2d560a3320e2",
+      "code": "breakfast.history_own",
+      "name": "View Own Breakfast History",
+      "module": "BREAKFAST",
+      "description": "View personal historical records",
+      "created_at": "2026-10-02T15:13:42.147415",
+      "updated_at": "2026-10-02T15:13:42.147415"
+    },
+    {
+      "id": "bfad7a92-17c4-4619-879b-98d24da9e636",
+      "code": "breakfast.view",
+      "name": "View All Breakfast Status",
+      "module": "BREAKFAST",
+      "description": "View company wide daily status",
+      "created_at": "2026-10-02T15:13:42.743022",
+      "updated_at": "2026-10-02T15:13:42.743022"
+    },
+    {
+      "id": "7582f9eb-86d3-47f9-b892-8b56952c3274",
+      "code": "breakfast.manage",
+      "name": "Manage Daily Breakfast Operations",
+      "module": "BREAKFAST",
+      "description": "Manage records, actual status, and orders",
+      "created_at": "2026-10-02T15:13:43.300221",
+      "updated_at": "2026-10-02T15:13:43.300221"
+    },
+    {
+      "id": "16e4dc06-f344-4786-905b-ecce7dffe895",
+      "code": "breakfast.report",
+      "name": "Generate Breakfast Reports",
+      "module": "BREAKFAST",
+      "description": "Access daily and monthly reports",
+      "created_at": "2026-10-02T15:13:44.103096",
+      "updated_at": "2026-10-02T15:13:44.103096"
+    },
+    {
+      "id": "3f4cbb57-d9aa-4003-86bc-b6dfcbab4144",
+      "code": "breakfast.employee.create",
+      "name": "Create Employees",
+      "module": "BREAKFAST",
+      "description": "Add new employee records",
+      "created_at": "2026-10-02T15:13:45.227760",
+      "updated_at": "2026-10-02T15:13:45.227760"
+    },
+    {
+      "id": "b987cd0c-aab8-4abe-9278-132729955618",
+      "code": "breakfast.employee.read",
+      "name": "Read Employee Records",
+      "module": "BREAKFAST",
+      "description": "View employee profiles and status",
+      "created_at": "2026-10-02T15:13:46.048888",
+      "updated_at": "2026-10-02T15:13:46.048888"
+    },
+    {
+      "id": "1b4e5d97-25b9-4dab-96f5-0fab9bcf43c7",
+      "code": "breakfast.employee.update",
+      "name": "Update Employee Records",
+      "module": "BREAKFAST",
+      "description": "Modify employee info, participation types, and roles",
+      "created_at": "2026-10-02T15:13:46.662950",
+      "updated_at": "2026-10-02T15:13:46.662950"
+    },
+    {
+      "id": "cee744da-df60-4550-894b-514b9141e623",
+      "code": "breakfast.employee.deactivate",
+      "name": "Deactivate Employees",
+      "module": "BREAKFAST",
+      "description": "Soft deactivate employee accounts",
+      "created_at": "2026-10-02T15:13:47.584822",
+      "updated_at": "2026-10-02T15:13:47.584822"
+    },
+    {
+      "id": "772c02ae-3edf-414e-a5a8-258c16acf653",
+      "code": "breakfast.holiday.manage",
+      "name": "Manage Public Holidays",
+      "module": "BREAKFAST",
+      "description": "Add, view, and delete public company holidays",
+      "created_at": "2026-10-02T15:13:48.403531",
+      "updated_at": "2026-10-02T15:13:48.403531"
+    },
+    {
+      "id": "0013a152-e2fd-4b69-8a34-6cd182a71cc6",
+      "code": "breakfast.settings.manage",
+      "name": "Manage System Settings",
+      "module": "BREAKFAST",
+      "description": "Configure cutoff times and reason options",
+      "created_at": "2026-10-02T15:13:49.222949",
+      "updated_at": "2026-10-02T15:13:49.222949"
+    },
+    {
+      "id": "c3c83f52-f240-4cec-a3b8-7bd8596f9bfc",
+      "code": "breakfast.money.view",
+      "name": "View Breakfast Money Ledger",
+      "module": "MONEY",
+      "description": "View money balance and transactions",
+      "created_at": "2026-10-02T15:13:50.042845",
+      "updated_at": "2026-10-02T15:13:50.042845"
+    },
+    {
+      "id": "d810fe6e-caf9-4fa3-a62b-8ab5400a4720",
+      "code": "breakfast.money.request",
+      "name": "Request Breakfast Money",
+      "module": "MONEY",
+      "description": "Request fund replenishment from Finance",
+      "created_at": "2026-10-02T15:13:50.962796",
+      "updated_at": "2026-10-02T15:13:50.962796"
+    },
+    {
+      "id": "d660dde7-a3c5-4cb7-8233-b6b635fb9c18",
+      "code": "breakfast.money.receive",
+      "name": "Receive Money from Finance",
+      "module": "MONEY",
+      "description": "Record cash received from Finance",
+      "created_at": "2026-10-02T15:13:52.131313",
+      "updated_at": "2026-10-02T15:13:52.131313"
+    },
+    {
+      "id": "54d71457-c230-497a-8b7c-2dfb47ffdcbf",
+      "code": "breakfast.money.receipt.verify",
+      "name": "Verify Money Receipt",
+      "module": "MONEY",
+      "description": "Confirm money received",
+      "created_at": "2026-10-02T15:13:52.805330",
+      "updated_at": "2026-10-02T15:13:52.805330"
+    },
+    {
+      "id": "dffbbc06-6e50-4670-b0f0-b89d9ca9e59b",
+      "code": "breakfast.money.expense.view",
+      "name": "View Breakfast Expenses",
+      "module": "MONEY",
+      "description": "View expenses breakdown",
+      "created_at": "2026-10-02T15:13:53.728378",
+      "updated_at": "2026-10-02T15:13:53.728378"
+    },
+    {
+      "id": "88e1d0d4-e2b8-4b2e-b409-c7dcf9e1f7cf",
+      "code": "breakfast.money.expense.create",
+      "name": "Record Breakfast Expenses",
+      "module": "MONEY",
+      "description": "Create manual breakfast expenses",
+      "created_at": "2026-10-02T15:13:54.425488",
+      "updated_at": "2026-10-02T15:13:54.425488"
+    },
+    {
+      "id": "2c8efcd8-bd75-41df-a36b-d430d90c78fa",
+      "code": "breakfast.money.adjust",
+      "name": "Adjust Money Ledger",
+      "module": "MONEY",
+      "description": "Perform ledger adjustments",
+      "created_at": "2026-10-02T15:13:54.957459",
+      "updated_at": "2026-10-02T15:13:54.957459"
+    },
+    {
+      "id": "fe595044-7cec-4e1a-8b37-91c51538e441",
+      "code": "breakfast.money.report",
+      "name": "Generate Money Statements",
+      "module": "MONEY",
+      "description": "Access daily and monthly money statements",
+      "created_at": "2026-10-02T15:13:55.681412",
+      "updated_at": "2026-10-02T15:13:55.681412"
+    },
+    {
+      "id": "ac18feac-da76-464f-911a-dfc47f497d63",
+      "code": "finance.breakfast_fund.view",
+      "name": "View Finance Breakfast Fund Dashboard",
+      "module": "FINANCE",
+      "description": "Access Finance Manager dashboard",
+      "created_at": "2026-10-02T15:13:56.413573",
+      "updated_at": "2026-10-02T15:13:56.413573"
+    },
+    {
+      "id": "d04112c1-361e-4bbb-9aa5-168a7f7ecafc",
+      "code": "finance.breakfast_fund.request.view",
+      "name": "View Fund Requests",
+      "module": "FINANCE",
+      "description": "View pending and past fund requests",
+      "created_at": "2026-10-02T15:13:57.431407",
+      "updated_at": "2026-10-02T15:13:57.431407"
+    },
+    {
+      "id": "6e03a090-faae-4da7-b6f9-c8e960e170bf",
+      "code": "finance.breakfast_fund.request.approve",
+      "name": "Approve Fund Requests",
+      "module": "FINANCE",
+      "description": "Approve breakfast fund request",
+      "created_at": "2026-10-02T15:13:58.160877",
+      "updated_at": "2026-10-02T15:13:58.160877"
+    },
+    {
+      "id": "e26f84d1-a2b2-4511-9275-2997415a8579",
+      "code": "finance.breakfast_fund.request.reject",
+      "name": "Reject Fund Requests",
+      "module": "FINANCE",
+      "description": "Reject breakfast fund request",
+      "created_at": "2026-10-02T15:13:58.887871",
+      "updated_at": "2026-10-02T15:13:58.887871"
+    },
+    {
+      "id": "78f6c9e8-6e9e-45b0-b0fd-15747f2256fc",
+      "code": "finance.breakfast_fund.provide",
+      "name": "Provide Money for Fund Request",
+      "module": "FINANCE",
+      "description": "Record money provision for approved request",
+      "created_at": "2026-10-02T15:13:59.563592",
+      "updated_at": "2026-10-02T15:13:59.563592"
+    },
+    {
+      "id": "4ae6a102-f309-4542-8748-a02d31389b15",
+      "code": "finance.breakfast_fund.report",
+      "name": "Finance Fund Reports",
+      "module": "FINANCE",
+      "description": "View financial fund reports",
+      "created_at": "2026-10-02T15:14:00.177347",
+      "updated_at": "2026-10-02T15:14:00.177347"
+    },
+    {
+      "id": "d5ff54fc-588f-4d12-bc68-6be5c097285e",
+      "code": "breakfast.actual_status.override",
+      "name": "Override Employee Actual Status",
+      "module": "BREAKFAST",
+      "description": "Override employee actual breakfast status",
+      "created_at": "2026-10-02T15:14:00.998105",
+      "updated_at": "2026-10-02T15:14:00.998105"
+    },
+    {
+      "id": "04570c51-ec56-4e5d-a8b5-f77768a95a55",
+      "code": "breakfast.audit.view",
+      "name": "View Audit Logs",
+      "module": "AUDIT",
+      "description": "View system audit logs",
+      "created_at": "2026-10-02T15:14:01.921595",
+      "updated_at": "2026-10-02T15:14:01.921595"
+    },
+    {
+      "id": "5f16414a-a91c-4db8-967b-ccbf51bcced3",
+      "code": "user.password.reset",
+      "name": "Reset User Passwords",
+      "module": "PLATFORM",
+      "description": "Reset employee login passwords",
+      "created_at": "2026-10-02T15:14:02.739664",
+      "updated_at": "2026-10-02T15:14:02.739664"
+    },
+    {
+      "id": "626e49c3-13dd-4bf3-a941-ba32658c90da",
+      "code": "breakfast.orders.view",
+      "name": "View All Breakfast Orders",
+      "module": "BREAKFAST",
+      "description": "View all company breakfast orders and order history",
+      "created_at": "2026-10-06T06:57:31.686278",
+      "updated_at": "2026-10-06T06:57:31.686278"
+    },
+    {
+      "id": "4cedd44d-5205-48a6-a306-d2f2d4ba47fa",
+      "code": "breakfast.dashboard.view",
+      "name": "View Director Analytics Dashboard",
+      "module": "BREAKFAST",
+      "description": "Executive view of summary analytics",
+      "created_at": "2026-10-02T15:13:44.625384",
+      "updated_at": "2026-10-06T06:57:33.122084"
+    },
+    {
+      "id": "aeb70bac-ba09-4a7b-8e89-3ffbfc4fb0cd",
+      "code": "users.view",
+      "name": "View Users",
+      "module": "USERS",
+      "description": "View Users",
+      "created_at": "2026-10-08T04:38:40.885060",
+      "updated_at": "2026-10-08T04:38:40.885060"
+    },
+    {
+      "id": "443ea23f-9207-405a-b923-9c4407681859",
+      "code": "users.create",
+      "name": "Create Users",
+      "module": "USERS",
+      "description": "Create Users",
+      "created_at": "2026-10-08T04:38:41.547598",
+      "updated_at": "2026-10-08T04:38:41.547598"
+    },
+    {
+      "id": "453dcd33-2b53-4bca-b355-ed67358cdc90",
+      "code": "users.edit",
+      "name": "Edit Users",
+      "module": "USERS",
+      "description": "Edit Users",
+      "created_at": "2026-10-08T04:38:42.140872",
+      "updated_at": "2026-10-08T04:38:42.140872"
+    },
+    {
+      "id": "66b65479-7c67-4fca-acf7-73b9661575a8",
+      "code": "users.deactivate",
+      "name": "Deactivate Users",
+      "module": "USERS",
+      "description": "Deactivate Users",
+      "created_at": "2026-10-08T04:38:42.728109",
+      "updated_at": "2026-10-08T04:38:42.728109"
+    },
+    {
+      "id": "9d0da43d-5c9f-4598-a661-92cb26e2b8f1",
+      "code": "crm.dashboard.view",
+      "name": "View CRM Dashboard",
+      "module": "CRM",
+      "description": "View CRM Dashboard",
+      "created_at": "2026-10-10T11:52:09.392499",
+      "updated_at": "2026-10-10T11:52:09.392499"
+    },
+    {
+      "id": "303fa258-f0ba-4d36-8dc6-5d098f39f87e",
+      "code": "crm.lead.view",
+      "name": "View Leads",
+      "module": "CRM",
+      "description": "View Leads",
+      "created_at": "2026-10-10T11:52:09.690304",
+      "updated_at": "2026-10-10T11:52:09.690304"
+    },
+    {
+      "id": "f5de014f-185b-43bc-8b0b-27a09e25cf12",
+      "code": "crm.lead.create",
+      "name": "Create Leads",
+      "module": "CRM",
+      "description": "Create Leads",
+      "created_at": "2026-10-10T11:52:10.012683",
+      "updated_at": "2026-10-10T11:52:10.012683"
+    },
+    {
+      "id": "b64a0cb1-a929-4ef3-bf16-4bbb5457d931",
+      "code": "crm.lead.edit",
+      "name": "Edit Leads",
+      "module": "CRM",
+      "description": "Edit Leads",
+      "created_at": "2026-10-10T11:52:10.429071",
+      "updated_at": "2026-10-10T11:52:10.429071"
+    },
+    {
+      "id": "59a27a9c-e4bb-40c2-9d61-d3ae411d7b29",
+      "code": "crm.lead.status.update",
+      "name": "Update Lead Lifecycle Status",
+      "module": "CRM",
+      "description": "Update Lead Lifecycle Status",
+      "created_at": "2026-10-10T11:52:10.761021",
+      "updated_at": "2026-10-10T11:52:10.761021"
+    },
+    {
+      "id": "daf310b4-d914-4876-b1b6-874c853f8727",
+      "code": "crm.lead.assign",
+      "name": "Assign Leads",
+      "module": "CRM",
+      "description": "Assign Leads",
+      "created_at": "2026-10-10T11:52:11.123364",
+      "updated_at": "2026-10-10T11:52:11.123364"
+    },
+    {
+      "id": "cd3fadf2-9b10-4129-842c-e184c0e57684",
+      "code": "crm.account.view",
+      "name": "View Accounts",
+      "module": "CRM",
+      "description": "View Accounts",
+      "created_at": "2026-10-10T11:52:11.461675",
+      "updated_at": "2026-10-10T11:52:11.461675"
+    },
+    {
+      "id": "50b0eb02-7f0e-4611-8329-e427b5e797b7",
+      "code": "crm.account.create",
+      "name": "Create Accounts",
+      "module": "CRM",
+      "description": "Create Accounts",
+      "created_at": "2026-10-10T11:52:11.817094",
+      "updated_at": "2026-10-10T11:52:11.817094"
+    },
+    {
+      "id": "b512acc6-0c55-4008-bd7e-d7f8e42c71cb",
+      "code": "crm.contact.view",
+      "name": "View Contacts",
+      "module": "CRM",
+      "description": "View Contacts",
+      "created_at": "2026-10-10T11:52:12.131642",
+      "updated_at": "2026-10-10T11:52:12.131642"
+    },
+    {
+      "id": "4c9741f8-f85d-4fbd-a5cb-a77807a5db2d",
+      "code": "crm.contact.create",
+      "name": "Create Contacts",
+      "module": "CRM",
+      "description": "Create Contacts",
+      "created_at": "2026-10-10T11:52:12.503564",
+      "updated_at": "2026-10-10T11:52:12.503564"
+    },
+    {
+      "id": "64f556f5-c453-4379-adaa-6c22806ff2e1",
+      "code": "crm.communication.view",
+      "name": "View Communication History",
+      "module": "CRM",
+      "description": "View Communication History",
+      "created_at": "2026-10-10T11:52:12.831839",
+      "updated_at": "2026-10-10T11:52:12.831839"
+    },
+    {
+      "id": "3a8b49a3-62f5-4bac-acf7-9ba6d5dd0271",
+      "code": "crm.communication.create",
+      "name": "Add Communication Entries",
+      "module": "CRM",
+      "description": "Add Communication Entries",
+      "created_at": "2026-10-10T11:52:13.152070",
+      "updated_at": "2026-10-10T11:52:13.152070"
+    },
+    {
+      "id": "4babaccd-2409-4dec-ada2-34bc6e23b82e",
+      "code": "crm.user.manage",
+      "name": "Manage CRM User Hub Access and Roles",
+      "module": "CRM",
+      "description": "Manage CRM User Hub Access and Roles",
+      "created_at": "2026-10-10T11:52:13.475395",
+      "updated_at": "2026-10-10T11:52:13.475395"
+    },
+    {
+      "id": "06bab52f-59d0-42e8-bb94-9948076bcfcf",
+      "code": "crm.account.edit",
+      "name": "Edit Accounts",
+      "module": "CRM",
+      "description": "Edit Accounts",
+      "created_at": "2026-11-15T18:23:19.437564",
+      "updated_at": "2026-11-15T18:23:19.437564"
+    },
+    {
+      "id": "f4e5722c-91a7-4414-84ef-242c1c4cfaa6",
+      "code": "crm.contact.edit",
+      "name": "Edit Contacts",
+      "module": "CRM",
+      "description": "Edit Contacts",
+      "created_at": "2026-11-15T18:23:19.679726",
+      "updated_at": "2026-11-15T18:23:19.679726"
+    },
+    {
+      "id": "937ab045-5d47-445c-aaff-f32b5444fe51",
+      "code": "crm.catalogue.manage",
+      "name": "Manage Product and Service Catalogue Masters, Pricing and Packages",
+      "module": "CRM",
+      "description": "Manage Product and Service Catalogue Masters, Pricing and Packages",
+      "created_at": "2026-11-15T18:23:19.979590",
+      "updated_at": "2026-11-15T18:23:19.979590"
+    },
+    {
+      "id": "7a850024-14ca-45ec-80f5-1a380667ab57",
+      "code": "crm.catalogue.view",
+      "name": "View Active Services, Packages, and Use in Quotations",
+      "module": "CRM",
+      "description": "View Active Services, Packages, and Use in Quotations",
+      "created_at": "2026-11-15T18:23:20.300001",
+      "updated_at": "2026-11-15T18:23:20.300001"
+    },
+    {
+      "id": "23d97ad7-3363-4f63-821b-51c4cda4610c",
+      "code": "bms.beverages.view",
+      "name": "View Beverage Log and Catalogue",
+      "module": "BEVERAGE",
+      "description": "View Beverage Log and Catalogue",
+      "created_at": "2026-11-21T09:05:04.618433",
+      "updated_at": "2026-11-21T09:05:04.618433"
+    },
+    {
+      "id": "bb642cee-4d64-4db3-afa6-5149adc71db7",
+      "code": "bms.beverages.submit",
+      "name": "Submit Daily Beverage Log",
+      "module": "BEVERAGE",
+      "description": "Submit Daily Beverage Log",
+      "created_at": "2026-11-21T09:05:04.921778",
+      "updated_at": "2026-11-21T09:05:04.921778"
+    },
+    {
+      "id": "efb6e268-70c3-4a38-a2d0-50af49dcac94",
+      "code": "bms.beverages.manage",
+      "name": "Manage Beverage Catalogue and Entries",
+      "module": "BEVERAGE",
+      "description": "Manage Beverage Catalogue and Entries",
+      "created_at": "2026-11-21T09:05:05.185506",
+      "updated_at": "2026-11-21T09:05:05.185506"
+    }
+  ],
+  "role_permissions": [
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "5f16414a-a91c-4db8-967b-ccbf51bcced3"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "6e03a090-faae-4da7-b6f9-c8e960e170bf"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "88e1d0d4-e2b8-4b2e-b409-c7dcf9e1f7cf"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "16e4dc06-f344-4786-905b-ecce7dffe895"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "3f4cbb57-d9aa-4003-86bc-b6dfcbab4144"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "c3c83f52-f240-4cec-a3b8-7bd8596f9bfc"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "54d71457-c230-497a-8b7c-2dfb47ffdcbf"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "04570c51-ec56-4e5d-a8b5-f77768a95a55"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "d810fe6e-caf9-4fa3-a62b-8ab5400a4720"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "ac18feac-da76-464f-911a-dfc47f497d63"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "fe595044-7cec-4e1a-8b37-91c51538e441"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "9795a62a-d5f7-4e0a-88a2-c965d18db77b"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "0013a152-e2fd-4b69-8a34-6cd182a71cc6"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "e26f84d1-a2b2-4511-9275-2997415a8579"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "2c8efcd8-bd75-41df-a36b-d430d90c78fa"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "1b4e5d97-25b9-4dab-96f5-0fab9bcf43c7"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "d04112c1-361e-4bbb-9aa5-168a7f7ecafc"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "772c02ae-3edf-414e-a5a8-258c16acf653"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "bfad7a92-17c4-4619-879b-98d24da9e636"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "d660dde7-a3c5-4cb7-8233-b6b635fb9c18"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "99593fff-3cea-49cd-8fb4-2d560a3320e2"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "cc528a7c-4b8f-477e-ba2e-d029c84f170c"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "4ae6a102-f309-4542-8748-a02d31389b15"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "78f6c9e8-6e9e-45b0-b0fd-15747f2256fc"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "b987cd0c-aab8-4abe-9278-132729955618"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "dffbbc06-6e50-4670-b0f0-b89d9ca9e59b"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "d5ff54fc-588f-4d12-bc68-6be5c097285e"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "7582f9eb-86d3-47f9-b892-8b56952c3274"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "46fd1c02-078e-4ca4-bf50-2b4386e7d9bf"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "cee744da-df60-4550-894b-514b9141e623"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "9d0da43d-5c9f-4598-a661-92cb26e2b8f1"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "4c9741f8-f85d-4fbd-a5cb-a77807a5db2d"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "64f556f5-c453-4379-adaa-6c22806ff2e1"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "4babaccd-2409-4dec-ada2-34bc6e23b82e"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "b64a0cb1-a929-4ef3-bf16-4bbb5457d931"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "50b0eb02-7f0e-4611-8329-e427b5e797b7"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "303fa258-f0ba-4d36-8dc6-5d098f39f87e"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "3a8b49a3-62f5-4bac-acf7-9ba6d5dd0271"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "59a27a9c-e4bb-40c2-9d61-d3ae411d7b29"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "f5de014f-185b-43bc-8b0b-27a09e25cf12"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "cd3fadf2-9b10-4129-842c-e184c0e57684"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "daf310b4-d914-4876-b1b6-874c853f8727"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "b512acc6-0c55-4008-bd7e-d7f8e42c71cb"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "b987cd0c-aab8-4abe-9278-132729955618"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "16e4dc06-f344-4786-905b-ecce7dffe895"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "3f4cbb57-d9aa-4003-86bc-b6dfcbab4144"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "9795a62a-d5f7-4e0a-88a2-c965d18db77b"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "cee744da-df60-4550-894b-514b9141e623"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "46fd1c02-078e-4ca4-bf50-2b4386e7d9bf"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "99593fff-3cea-49cd-8fb4-2d560a3320e2"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "1b4e5d97-25b9-4dab-96f5-0fab9bcf43c7"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "772c02ae-3edf-414e-a5a8-258c16acf653"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "626e49c3-13dd-4bf3-a941-ba32658c90da"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "4cedd44d-5205-48a6-a306-d2f2d4ba47fa"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "0013a152-e2fd-4b69-8a34-6cd182a71cc6"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "453dcd33-2b53-4bca-b355-ed67358cdc90"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "ac18feac-da76-464f-911a-dfc47f497d63"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "d660dde7-a3c5-4cb7-8233-b6b635fb9c18"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "54d71457-c230-497a-8b7c-2dfb47ffdcbf"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "d04112c1-361e-4bbb-9aa5-168a7f7ecafc"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "dffbbc06-6e50-4670-b0f0-b89d9ca9e59b"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "66b65479-7c67-4fca-acf7-73b9661575a8"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "7582f9eb-86d3-47f9-b892-8b56952c3274"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "cc528a7c-4b8f-477e-ba2e-d029c84f170c"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "6e03a090-faae-4da7-b6f9-c8e960e170bf"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "88e1d0d4-e2b8-4b2e-b409-c7dcf9e1f7cf"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "443ea23f-9207-405a-b923-9c4407681859"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "2c8efcd8-bd75-41df-a36b-d430d90c78fa"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "e26f84d1-a2b2-4511-9275-2997415a8579"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "fe595044-7cec-4e1a-8b37-91c51538e441"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "aeb70bac-ba09-4a7b-8e89-3ffbfc4fb0cd"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "78f6c9e8-6e9e-45b0-b0fd-15747f2256fc"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "4ae6a102-f309-4542-8748-a02d31389b15"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "5f16414a-a91c-4db8-967b-ccbf51bcced3"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "bfad7a92-17c4-4619-879b-98d24da9e636"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "d5ff54fc-588f-4d12-bc68-6be5c097285e"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "d810fe6e-caf9-4fa3-a62b-8ab5400a4720"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "04570c51-ec56-4e5d-a8b5-f77768a95a55"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "c3c83f52-f240-4cec-a3b8-7bd8596f9bfc"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "aeb70bac-ba09-4a7b-8e89-3ffbfc4fb0cd"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "f5de014f-185b-43bc-8b0b-27a09e25cf12"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "4cedd44d-5205-48a6-a306-d2f2d4ba47fa"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "4c9741f8-f85d-4fbd-a5cb-a77807a5db2d"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "b512acc6-0c55-4008-bd7e-d7f8e42c71cb"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "66b65479-7c67-4fca-acf7-73b9661575a8"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "50b0eb02-7f0e-4611-8329-e427b5e797b7"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "cd3fadf2-9b10-4129-842c-e184c0e57684"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "b64a0cb1-a929-4ef3-bf16-4bbb5457d931"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "4babaccd-2409-4dec-ada2-34bc6e23b82e"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "59a27a9c-e4bb-40c2-9d61-d3ae411d7b29"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "daf310b4-d914-4876-b1b6-874c853f8727"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "453dcd33-2b53-4bca-b355-ed67358cdc90"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "64f556f5-c453-4379-adaa-6c22806ff2e1"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "9d0da43d-5c9f-4598-a661-92cb26e2b8f1"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "303fa258-f0ba-4d36-8dc6-5d098f39f87e"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "443ea23f-9207-405a-b923-9c4407681859"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "626e49c3-13dd-4bf3-a941-ba32658c90da"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "3a8b49a3-62f5-4bac-acf7-9ba6d5dd0271"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "937ab045-5d47-445c-aaff-f32b5444fe51"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "937ab045-5d47-445c-aaff-f32b5444fe51"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "7a850024-14ca-45ec-80f5-1a380667ab57"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "7a850024-14ca-45ec-80f5-1a380667ab57"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "06bab52f-59d0-42e8-bb94-9948076bcfcf"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "06bab52f-59d0-42e8-bb94-9948076bcfcf"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "f4e5722c-91a7-4414-84ef-242c1c4cfaa6"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "f4e5722c-91a7-4414-84ef-242c1c4cfaa6"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "efb6e268-70c3-4a38-a2d0-50af49dcac94"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "efb6e268-70c3-4a38-a2d0-50af49dcac94"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "23d97ad7-3363-4f63-821b-51c4cda4610c"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "23d97ad7-3363-4f63-821b-51c4cda4610c"
+    },
+    {
+      "role_id": "271c684f-0883-43ed-86d5-7a18d79580cd",
+      "permission_id": "bb642cee-4d64-4db3-afa6-5149adc71db7"
+    },
+    {
+      "role_id": "e008b988-59d3-400c-b5ce-27598083710f",
+      "permission_id": "bb642cee-4d64-4db3-afa6-5149adc71db7"
+    }
+  ],
+  "employees": [
+    {
+      "id": "984f57f9-1b2d-4743-a993-9fcb0a9686ca",
+      "user_id": "0e3e5376-7078-4a9c-9bbe-cedfb8b0828e",
+      "employee_id": "EMP-0001",
+      "name": "Vasudev Kava",
+      "email": "vasudev@company.com",
+      "phone": "+91 9876543210",
+      "department": "IT Infrastructure",
+      "designation": "IT Administrator",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:20.062280",
+      "updated_at": "2026-10-02T15:14:20.062280"
+    },
+    {
+      "id": "ce31f33e-bedf-4699-94f4-0c80dbc3583b",
+      "user_id": "8fb5b2ad-f697-4a45-adc5-4317d32f07d4",
+      "employee_id": "EMP-0002",
+      "name": "Faiz Saiyad",
+      "email": "faiz@company.com",
+      "phone": "+91 9876543211",
+      "department": "Administration",
+      "designation": "Breakfast Manager",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:22.193642",
+      "updated_at": "2026-10-02T15:14:22.193642"
+    },
+    {
+      "id": "9741671f-c07c-4bb1-afac-85bd46058e28",
+      "user_id": "1032a93f-8d97-4d52-80cd-2d8060853842",
+      "employee_id": "EMP-0003",
+      "name": "Rajneesh Prasad",
+      "email": "rajneesh@company.com",
+      "phone": "+91 9876543212",
+      "department": "Executive Office",
+      "designation": "Chief Executive Officer",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:24.038749",
+      "updated_at": "2026-10-02T15:14:24.038749"
+    },
+    {
+      "id": "aa4d3ab3-3dc6-44cd-9050-1baadeb6caf1",
+      "user_id": "895708db-d606-4bee-ae48-866afcf2a3c0",
+      "employee_id": "EMP-0004",
+      "name": "Jyoti Dutta",
+      "email": "jyoti@company.com",
+      "phone": "+91 9876543213",
+      "department": "Engineering",
+      "designation": "Software Engineer",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:25.809484",
+      "updated_at": "2026-10-02T15:14:25.809484"
+    },
+    {
+      "id": "7eefa49b-92b6-4f3f-8dac-e09c30ac300f",
+      "user_id": "88811246-cce1-4b5f-9541-58de57ad3c44",
+      "employee_id": "EMP-0005",
+      "name": "Hritika",
+      "email": "hritika@company.com",
+      "phone": "+91 9876543214",
+      "department": "Quality Assurance",
+      "designation": "QA Specialist",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:27.825884",
+      "updated_at": "2026-10-02T15:14:27.825884"
+    },
+    {
+      "id": "15c42e97-0197-45b4-ba4f-4a6274c88852",
+      "user_id": "3fe18348-fbcc-4b9c-b71a-edc87d99ef95",
+      "employee_id": "EMP-0007",
+      "name": "Himani",
+      "email": "himani@company.com",
+      "phone": "+91 9876543216",
+      "department": "Human Resources",
+      "designation": "HR Executive",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:31.550595",
+      "updated_at": "2026-10-02T15:14:31.550595"
+    },
+    {
+      "id": "4c119a4d-0ef5-4b94-97fd-a0a5dd9f2a83",
+      "user_id": "4cd30bd9-094f-4d2e-a2a2-7061ce47a069",
+      "employee_id": "EMP-0009",
+      "name": "Finance Manager",
+      "email": "finance@company.com",
+      "phone": "+91 9876543218",
+      "department": "Finance & Accounts",
+      "designation": "Finance Manager",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:33.868808",
+      "updated_at": "2026-10-02T15:14:33.868808"
+    },
+    {
+      "id": "3c17b610-c499-4103-b152-bdf8429a93c7",
+      "user_id": "83adc42c-1c0d-4016-8984-c341547979fc",
+      "employee_id": "EMP-0008",
+      "name": "Shahil",
+      "email": "shahil@company.com",
+      "phone": "+91 9876543217",
+      "department": "Operations",
+      "designation": "Operations Associate",
+      "status": "active",
+      "breakfast_participation_type": "PERMANENT_NON_TAKER",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:33.560822",
+      "updated_at": "2026-10-02T15:32:58.756269"
+    },
+    {
+      "id": "ac097430-6971-417d-8058-41168b3b92b9",
+      "user_id": "f01907af-f7ae-411e-954b-3679bbae2761",
+      "employee_id": "EMP-0006",
+      "name": "Nisha",
+      "email": "nisha@company.com",
+      "phone": "+91 9876543215",
+      "department": "Research & Development",
+      "designation": "R&D Analyst",
+      "status": "active",
+      "breakfast_participation_type": "PERMANENT_NOT_TAKING",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-02T15:14:29.567119",
+      "updated_at": "2026-10-06T06:49:06.528579"
+    },
+    {
+      "id": "1137b42d-26a1-4d69-82c1-fc8626e44e79",
+      "user_id": "bae0e0cb-ec83-4483-a1f2-622ad6ade1a5",
+      "employee_id": "EMP-DIR01",
+      "name": "Director Analytics User",
+      "email": "director.analytics@company.com",
+      "phone": "",
+      "department": "Executive Office",
+      "designation": "Director Analytics",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-06T07:01:00.527660",
+      "updated_at": "2026-10-06T07:01:00.527660"
+    },
+    {
+      "id": "7e2b37d4-fd91-426d-a734-bdc2d021efe5",
+      "user_id": "4001d89d-95aa-4174-ac17-548f1c643124",
+      "employee_id": "EMP-0011",
+      "name": "Employee 239CF0",
+      "email": "user_239cf0@example.com",
+      "phone": "+91 8888877777",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "inactive",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-07T10:40:44.790360",
+      "updated_at": "2026-10-07T10:40:57.275344"
+    },
+    {
+      "id": "713f1670-61f4-4631-9a47-3ca1d3266c04",
+      "user_id": "8a35fde0-dceb-4a69-a580-7ed9e4260f9b",
+      "employee_id": "EMP-0012",
+      "name": "Employee 3901D5",
+      "email": "user_3901d5@example.com",
+      "phone": "+91 8888877777",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T04:29:53.183314",
+      "updated_at": "2026-10-08T04:29:53.183314"
+    },
+    {
+      "id": "f95a22c9-9365-4e7a-a620-3e3d875ffe70",
+      "user_id": "e414268b-7d5f-48ca-9a0b-cf50d4ed75fc",
+      "employee_id": "EMP-0013",
+      "name": "Workflow Test User 16adbd",
+      "email": "wfuser_16adbd@company.com",
+      "phone": "+91 9999900000",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:05:04.469550",
+      "updated_at": "2026-10-08T06:05:04.469550"
+    },
+    {
+      "id": "45d5992f-7dba-4002-97c4-9fa984d530c3",
+      "user_id": "88dab49f-5612-4d90-9933-ecf9b577930a",
+      "employee_id": "EMP-0014",
+      "name": "BMS Only Admin aa831a",
+      "email": "bms_admin_aa831a@company.com",
+      "phone": "+91 9888877777",
+      "department": "General",
+      "designation": "BMS Admin",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:05:50.318532",
+      "updated_at": "2026-10-08T06:05:50.318532"
+    },
+    {
+      "id": "5c7a5972-b17c-4daf-86b5-d7e646656677",
+      "user_id": "1e82e135-8c70-4367-a169-d0bf938e8594",
+      "employee_id": "EMP-0015",
+      "name": "Employee DC8600",
+      "email": "user_dc8600@example.com",
+      "phone": "+91 8888877777",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:21:43.726824",
+      "updated_at": "2026-10-08T06:21:43.726824"
+    },
+    {
+      "id": "42e53f7d-7274-485b-aae4-41a4b0e9b78f",
+      "user_id": "2a4245f2-b773-44db-bbbd-ea35e80a974d",
+      "employee_id": "EMP-0016",
+      "name": "Workflow Test User 16a17c",
+      "email": "wf_16a17c@example.com",
+      "phone": "+91 9123456789",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "inactive",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-08T06:38:16.693320",
+      "updated_at": "2026-10-08T06:39:28.915130"
+    },
+    {
+      "id": "20b87076-6dba-4aa1-862c-994d1e0e768b",
+      "user_id": "bed446ac-573d-4c4a-9925-a792bbf5b037",
+      "employee_id": "EMP-BFMGR",
+      "name": "BMS BF Manager Test",
+      "email": "test_bf_manager@company.com",
+      "phone": "",
+      "department": "Operations",
+      "designation": "BF Manager",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:14:14.233622",
+      "updated_at": "2026-10-09T09:14:14.233622"
+    },
+    {
+      "id": "07abd172-4524-44c9-ba4f-35f288bd43d9",
+      "user_id": "60c5193c-5b66-4e4c-974a-281281f1a91b",
+      "employee_id": "EMP-0021",
+      "name": "Central User 379ecf",
+      "email": "central_user_379ecf@company.com",
+      "phone": "9876543210",
+      "department": "Engineering",
+      "designation": "Lead Engineer",
+      "status": "inactive",
+      "breakfast_participation_type": "ALL_DAYS",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T11:14:51.012321",
+      "updated_at": "2026-10-09T11:15:45.547301"
+    },
+    {
+      "id": "837cbc6d-a2e7-4c27-b18c-b6940a343c04",
+      "user_id": "5c112478-38f8-4b77-974c-6cc631184a3b",
+      "employee_id": "EMP-0018",
+      "name": "Central User 859553",
+      "email": "central_user_859553@company.com",
+      "phone": "9876543210",
+      "department": "Engineering",
+      "designation": "Lead Engineer",
+      "status": "inactive",
+      "breakfast_participation_type": "ALL_DAYS",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T09:31:50.550329",
+      "updated_at": "2026-10-09T09:33:00.020297"
+    },
+    {
+      "id": "8337ea9a-7b4b-43e1-accb-ea3a6f40a332",
+      "user_id": "c570279a-f5ab-4e7b-88be-0babda057625",
+      "employee_id": "EMP-0019",
+      "name": "Employee 35922C",
+      "email": "user_35922c@example.com",
+      "phone": "+91 8888877777",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T10:38:19.211839",
+      "updated_at": "2026-10-09T10:38:19.211839"
+    },
+    {
+      "id": "850345e8-6072-4eaf-b49c-d857300045aa",
+      "user_id": "60ec1d6b-5c28-49ab-8e0c-f0775db9581f",
+      "employee_id": "EMP-0020",
+      "name": "Employee A294C9",
+      "email": "user_a294c9@example.com",
+      "phone": "+91 8888877777",
+      "department": "General",
+      "designation": "BMS Employee",
+      "status": "inactive",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-09T11:07:50.281952",
+      "updated_at": "2026-10-09T11:08:22.066907"
+    },
+    {
+      "id": "bb72acb2-ae57-4255-860d-186cc4ff03f5",
+      "user_id": "3d2de805-37fb-40d1-bc5f-d7de1f76ea4f",
+      "employee_id": "EMP-SEC-ADMIN",
+      "name": "Security BMS Admin",
+      "email": "test_sec_bms_admin@company.com",
+      "phone": "",
+      "department": "Management",
+      "designation": "BMS Admin",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:14.055359",
+      "updated_at": "2026-10-10T07:42:14.055359"
+    },
+    {
+      "id": "e3ab5e5e-1873-484d-956b-826332b8c3df",
+      "user_id": "6915b040-a937-4403-8ed4-ade8789d7381",
+      "employee_id": "EMP-SEC-BFMGR",
+      "name": "Security BF Manager",
+      "email": "test_sec_bf_mgr@company.com",
+      "phone": "",
+      "department": "Kitchen Operations",
+      "designation": "BF Manager",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-10T07:42:19.624799",
+      "updated_at": "2026-10-10T07:42:19.624799"
+    },
+    {
+      "id": "a9021bc8-ee73-4581-8f48-6cf3cd92b0cf",
+      "user_id": "dbca2449-80c4-42bc-b513-593c5c255ef0",
+      "employee_id": "EMP-0026",
+      "name": "Central User 0c331f",
+      "email": "central_user_0c331f@company.com",
+      "phone": "9876543210",
+      "department": "Engineering",
+      "designation": "Lead Engineer",
+      "status": "inactive",
+      "breakfast_participation_type": "ALL_DAYS",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T09:48:24.546653",
+      "updated_at": "2026-10-11T09:49:09.434003"
+    },
+    {
+      "id": "4d1ebfb5-503c-49a9-a4ad-599518005142",
+      "user_id": "110b0c75-c426-43b3-8d57-44a55842b1ae",
+      "employee_id": "EMP-0025",
+      "name": "Candidate User 1",
+      "email": "candidate_1@company.com",
+      "phone": "",
+      "department": "Engineering",
+      "designation": "Software Engineer",
+      "status": "active",
+      "breakfast_participation_type": "NORMAL",
+      "is_hard_deleted": false,
+      "created_at": "2026-10-11T10:01:31.799238",
+      "updated_at": "2026-10-11T10:01:31.799238"
+    }
+  ],
+  "departments": [
+    {
+      "id": "7dbfddf6-cf39-428e-b260-3cf435e78f03",
+      "name": "Engineering",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "515f8e9a-ff02-4466-ae2d-23f988bf3d00",
+      "name": "Operations",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "aac14f63-8c2a-4140-bebc-4269cba901b0",
+      "name": "Finance & Accounts",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "d8984570-d770-4d92-8c22-284850b898fb",
+      "name": "Administration",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "432ff098-551d-462b-89ac-6d57559f2585",
+      "name": "IT Infrastructure",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "1225b963-3308-4ccb-bdd7-5178cca92a26",
+      "name": "Research & Development",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "00cfef11-183e-46d0-b856-bd88e584fbb6",
+      "name": "Human Resources",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "659ef3ff-13f2-4a00-808e-aeaa46501f41",
+      "name": "Quality Assurance",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    },
+    {
+      "id": "54da15a3-7735-4357-ad65-b7a6763b5a71",
+      "name": "Executive Office",
+      "code": null,
+      "description": null,
+      "created_at": "2026-10-02T15:14:16.769645",
+      "updated_at": "2026-10-02T15:14:16.769645"
+    }
+  ],
+  "breakfast_records": [
+    {
+      "id": "48d75b33-9953-4245-9b9a-3ad6d12ddb7b",
+      "record_id": "BRK-20261002-EMP-0008",
+      "employee_id": "EMP-0008",
+      "business_date": "2026-10-02",
+      "response": "YES",
+      "employee_response": "TAKING",
+      "actual_status": "TAKEN",
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": "ONE_DAY_REQUEST",
+      "reason_text": "One-day request (1.5 portions)",
+      "source": "TEMPORARY_REQUEST",
+      "submitted_at": "2026-10-02T16:26:56.180702",
+      "history": [],
+      "created_at": "2026-10-02T16:26:56.182707",
+      "updated_at": "2026-10-02T16:26:56.182707",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "da64ed44-c275-41c0-93d4-8e9f5e14239f",
+      "record_id": "BRK-20261007-EMP-0001",
+      "employee_id": "EMP-0001",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:50:41.459612",
+      "history": [],
+      "created_at": "2026-10-07T08:50:41.459612",
+      "updated_at": "2026-10-07T08:50:41.459612",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "75d43067-44c7-4ccc-b195-a07d617c44c3",
+      "record_id": "BRK-20261007-EMP-0002",
+      "employee_id": "EMP-0002",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:50:57.494295",
+      "history": [],
+      "created_at": "2026-10-07T08:50:57.494295",
+      "updated_at": "2026-10-07T08:50:57.494295",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "8227657d-610c-4219-87ab-085c5e9c6cb8",
+      "record_id": "BRK-20261007-EMP-0003",
+      "employee_id": "EMP-0003",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:51:14.217059",
+      "history": [],
+      "created_at": "2026-10-07T08:51:14.217059",
+      "updated_at": "2026-10-07T08:51:14.217059",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "449b1014-9de7-4f47-8081-8f3e18d85d98",
+      "record_id": "BRK-20261007-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:51:31.038518",
+      "history": [],
+      "created_at": "2026-10-07T08:51:31.038518",
+      "updated_at": "2026-10-07T08:51:31.038518",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "f33cab1a-0dde-4bd4-8b6d-c5ea7ccb66ae",
+      "record_id": "BRK-20261007-EMP-0005",
+      "employee_id": "EMP-0005",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:51:49.713588",
+      "history": [],
+      "created_at": "2026-10-07T08:51:49.713588",
+      "updated_at": "2026-10-07T08:51:49.713588",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "48677549-1ab2-40f4-a36f-0d3514285cff",
+      "record_id": "BRK-20261007-EMP-0007",
+      "employee_id": "EMP-0007",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:52:07.455247",
+      "history": [],
+      "created_at": "2026-10-07T08:52:07.455247",
+      "updated_at": "2026-10-07T08:52:07.455247",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "54616841-3dc0-4a99-8aaf-b17c54de0ea2",
+      "record_id": "BRK-20261007-EMP-0009",
+      "employee_id": "EMP-0009",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:52:35.177624",
+      "history": [],
+      "created_at": "2026-10-07T08:52:35.177624",
+      "updated_at": "2026-10-07T08:52:35.177624",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "2d86fa98-353e-43f2-893a-8e42d59f4fdb",
+      "record_id": "BRK-20261007-EMP-DIR01",
+      "employee_id": "EMP-DIR01",
+      "business_date": "2026-10-07",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-07T08:52:54.818311",
+      "history": [],
+      "created_at": "2026-10-07T08:52:54.818311",
+      "updated_at": "2026-10-07T08:52:54.818311",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "03c98c2c-349e-45c5-874c-c9bb4f64385b",
+      "record_id": "BRK-20261001-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-01",
+      "response": "NO",
+      "employee_response": "NOT_TAKING",
+      "actual_status": null,
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": "ON_LEAVE",
+      "reason_text": "On Leave",
+      "source": "EMPLOYEE",
+      "submitted_at": "2026-10-09T09:18:28.963268",
+      "history": [],
+      "created_at": "2026-10-09T09:18:29.804444",
+      "updated_at": "2026-10-09T09:18:29.804444",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "aed6027e-7c8c-4dca-9e4a-538bee9c368f",
+      "record_id": "BRK-20261002-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-02",
+      "response": "NO",
+      "employee_response": "NOT_TAKING",
+      "actual_status": null,
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": "ON_LEAVE",
+      "reason_text": "On Leave",
+      "source": "EMPLOYEE",
+      "submitted_at": "2026-10-09T09:18:29.247864",
+      "history": [],
+      "created_at": "2026-10-09T09:18:29.804444",
+      "updated_at": "2026-10-09T09:18:29.804444",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "c4c4d750-765c-4c42-ae32-cb5a15f64b58",
+      "record_id": "BRK-20261003-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-03",
+      "response": "NO",
+      "employee_response": "NOT_TAKING",
+      "actual_status": null,
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": "ON_LEAVE",
+      "reason_text": "On Leave",
+      "source": "EMPLOYEE",
+      "submitted_at": "2026-10-09T09:18:29.513203",
+      "history": [],
+      "created_at": "2026-10-09T09:18:29.804444",
+      "updated_at": "2026-10-09T09:18:29.804444",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "0095e32d-e6b9-497d-a482-766c8703d680",
+      "record_id": "BRK-20261010-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-10",
+      "response": "YES",
+      "employee_response": "TAKING",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "EMPLOYEE",
+      "submitted_at": "2026-10-09T11:47:04.303597",
+      "history": [
+        {
+          "response": "YES",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null,
+          "updatedAt": "2026-10-09T11:47:19.412865+00:00",
+          "updatedBy": "Faiz Saiyad"
+        }
+      ],
+      "created_at": "2026-10-09T11:47:04.304692",
+      "updated_at": "2026-10-09T11:47:19.699261",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "bb36ac23-591a-4be4-ba48-ab07e72a8f61",
+      "record_id": "BRK-20261010-EMP-0005",
+      "employee_id": "EMP-0005",
+      "business_date": "2026-10-10",
+      "response": "NO",
+      "employee_response": "NO_RESPONSE",
+      "actual_status": "TAKEN",
+      "actual_status_source": "ADMIN_OVERRIDE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "ADMIN",
+      "submitted_at": "2026-10-09T11:47:34.634716",
+      "history": [],
+      "created_at": "2026-10-09T11:47:34.634716",
+      "updated_at": "2026-10-09T11:47:34.634716",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "bf9a69cf-dab1-42c9-89b3-87e6ddc864da",
+      "record_id": "BRK-20261015-EMP-0006",
+      "employee_id": "EMP-0006",
+      "business_date": "2026-10-15",
+      "response": "NO",
+      "employee_response": "NOT_TAKING",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": "CANCELLED_REQUEST",
+      "reason_text": "Temporary request cancelled",
+      "source": "TEMPORARY_REQUEST",
+      "submitted_at": "2026-10-06T06:49:11.302516",
+      "history": [],
+      "created_at": "2026-10-06T06:49:11.303433",
+      "updated_at": "2026-10-11T09:24:09.833580",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "2bfe8a4c-fa8e-4ad7-916e-1b9889fad455",
+      "record_id": "BRK-20261012-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-12",
+      "response": "NO",
+      "employee_response": "NOT_TAKING",
+      "actual_status": "NOT_TAKEN",
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": "FASTING",
+      "reason_text": "Fasting",
+      "source": "EMPLOYEE",
+      "submitted_at": "2026-10-11T08:45:21.771827",
+      "history": [
+        {
+          "response": "YES",
+          "actualStatus": "TAKEN",
+          "reasonCode": null,
+          "reasonText": null,
+          "updatedAt": "2026-10-11T08:45:31.356652Z",
+          "updatedBy": "Jyoti Dutta"
+        }
+      ],
+      "created_at": "2026-10-11T08:45:21.772829",
+      "updated_at": "2026-10-11T08:45:31.357660",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    },
+    {
+      "id": "f3d44189-99c2-4857-9e84-7e8068310c8f",
+      "record_id": "BRK-20261011-EMP-0004",
+      "employee_id": "EMP-0004",
+      "business_date": "2026-10-11",
+      "response": "YES",
+      "employee_response": "TAKING",
+      "actual_status": "TAKEN",
+      "actual_status_source": "EMPLOYEE_RESPONSE",
+      "reason_code": null,
+      "reason_text": null,
+      "source": "EMPLOYEE",
+      "submitted_at": "2026-10-11T09:41:02.521770",
+      "history": [],
+      "created_at": "2026-10-11T09:41:02.521770",
+      "updated_at": "2026-10-11T09:41:02.521770",
+      "employee_name": null,
+      "record_type": "CURRENT",
+      "snack": null,
+      "snack_quantity": null,
+      "snack_cost": 0.0,
+      "fruit": null,
+      "fruit_quantity": null,
+      "fruit_cost": 0.0,
+      "total_cost": 0.0,
+      "paid_by": null,
+      "payment_type": null,
+      "source_id": null,
+      "external_reference": null
+    }
+  ],
+  "breakfast_orders": [
+    {
+      "id": "f0bf5eb5-93cd-4c35-9528-39d5345978c6",
+      "order_id": "ORD-20261121-5130",
+      "business_date": "2026-11-21",
+      "vendor_name": "Decimal Vendor",
+      "notes": "",
+      "created_by_employee_id": "EMP-0002",
+      "created_by_employee_name": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:49:17.684311",
+      "updated_at": "2026-10-09T11:49:17.684311",
+      "head_count": null,
+      "client_name": null
+    }
+  ],
+  "breakfast_order_items": [
+    {
+      "id": "da988e96-1269-40cb-9bbf-1d9e559a4444",
+      "item_id": "ITM-3893d2bb",
+      "order_id": "ORD-20261121-5130",
+      "business_date": "2026-11-21",
+      "order_type": "COMMON",
+      "employee_id": null,
+      "employee_name": null,
+      "item_name": "Bulk Coffee",
+      "price": 200.0,
+      "quantity": 2.5,
+      "total": 500.0,
+      "created_at": "2026-10-09T11:49:17.982508",
+      "updated_at": "2026-10-09T11:49:17.982508"
+    }
+  ],
+  "breakfast_daily_entries": [
+    {
+      "id": "38f573ec-334b-4d68-8714-528c097cf4ac",
+      "business_date": "2026-10-02",
+      "employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "department": "IT Infrastructure",
+          "designation": "IT Administrator",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "department": "Administration",
+          "designation": "Breakfast Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "department": "Executive Office",
+          "designation": "Chief Executive Officer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "department": "Engineering",
+          "designation": "Software Engineer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "department": "Quality Assurance",
+          "designation": "QA Specialist",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "department": "Research & Development",
+          "designation": "R&D Analyst",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "department": "Human Resources",
+          "designation": "HR Executive",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "department": "Operations",
+          "designation": "Operations Associate",
+          "participationType": "PERMANENT_NON_TAKER",
+          "isTemporaryRequest": true,
+          "temporaryRequestId": "REQ-20261002-C240",
+          "requestedQuantity": 1.5,
+          "response": "TAKING",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": "ONE_DAY_REQUEST",
+          "reasonText": "One-day request (1.5 portions)"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "department": "Finance & Accounts",
+          "designation": "Finance Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        }
+      ],
+      "summary": {
+        "totalActive": 9,
+        "permanentNotTaking": 0,
+        "onLeave": 0,
+        "applicableCount": 9,
+        "takingCount": 1,
+        "notTakingCount": 0,
+        "noResponseCount": 8,
+        "temporaryRequestsCount": 1,
+        "temporaryRequestsQuantity": 1.5,
+        "employeeRequestQuantity": 1.5,
+        "actualResponseQuantity": 1.5,
+        "totalQuantity": 7.5,
+        "actualTakenCount": 1,
+        "actualNotTakenCount": 0,
+        "actualNoResponseCount": 8
+      },
+      "breakfast_items": [],
+      "common_items": [],
+      "total_cost": 0.0,
+      "created_by": "Vasudev Kava",
+      "updated_by": null,
+      "created_at": "2026-10-02T17:04:20.067382",
+      "updated_at": "2026-10-02T17:04:20.067382",
+      "record_type": "CURRENT",
+      "paid_by": null,
+      "payment_type": null,
+      "source": "OPERATIONAL",
+      "source_id": null,
+      "total_quantity": 7.5
+    },
+    {
+      "id": "d4bb03dd-f639-420e-b06a-0e57719c8071",
+      "business_date": "2026-10-07",
+      "employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "department": "IT Infrastructure",
+          "designation": "IT Administrator",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "NOT_TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "department": "Administration",
+          "designation": "Breakfast Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "NOT_TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "department": "Executive Office",
+          "designation": "Chief Executive Officer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "NOT_TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "department": "Engineering",
+          "designation": "Software Engineer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "department": "Quality Assurance",
+          "designation": "QA Specialist",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "department": "Human Resources",
+          "designation": "HR Executive",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "department": "Finance & Accounts",
+          "designation": "Finance Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "NOT_TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "department": "Executive Office",
+          "designation": "Director Analytics",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NOT_TAKING",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "ADMIN_OVERRIDE",
+          "reasonCode": null,
+          "reasonText": null
+        }
+      ],
+      "summary": {
+        "totalActive": 10,
+        "permanentNotTaking": 2,
+        "onLeave": 0,
+        "applicableCount": 8,
+        "takingCount": 0,
+        "notTakingCount": 8,
+        "noResponseCount": 0,
+        "temporaryRequestsCount": 0,
+        "temporaryRequestsQuantity": 0,
+        "employeeRequestQuantity": 0.0,
+        "actualResponseQuantity": 4.0,
+        "totalQuantity": 4.0,
+        "actualTakenCount": 4,
+        "actualNotTakenCount": 4,
+        "actualNoResponseCount": 0
+      },
+      "breakfast_items": [
+        {
+          "name": "Dal Wada",
+          "unitPrice": 20.0,
+          "quantity": 4.0,
+          "total": 80.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 80.0,
+      "created_by": "Vasudev Kava",
+      "updated_by": null,
+      "created_at": "2026-10-07T08:55:20.838747",
+      "updated_at": "2026-10-07T08:55:20.838747",
+      "record_type": "CURRENT",
+      "paid_by": null,
+      "payment_type": null,
+      "source": "OPERATIONAL",
+      "source_id": null,
+      "total_quantity": 4.0
+    },
+    {
+      "id": "7705a87c-5920-4abe-a213-229676ec19fe",
+      "business_date": "2026-10-15",
+      "employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "department": "IT Infrastructure",
+          "designation": "IT Administrator",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "department": "Administration",
+          "designation": "Breakfast Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "department": "Executive Office",
+          "designation": "Chief Executive Officer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "department": "Engineering",
+          "designation": "Software Engineer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "department": "Quality Assurance",
+          "designation": "QA Specialist",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "department": "Research & Development",
+          "designation": "R&D Analyst",
+          "participationType": "PERMANENT_NOT_TAKING",
+          "isTemporaryRequest": true,
+          "temporaryRequestId": "REQ-20261015-7F8F",
+          "requestedQuantity": 1.5,
+          "response": "TAKING",
+          "actualStatus": "TAKEN",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": "ONE_DAY_REQUEST",
+          "reasonText": "One-day request (1.5 portions)"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "department": "Human Resources",
+          "designation": "HR Executive",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "department": "Finance & Accounts",
+          "designation": "Finance Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "department": "General",
+          "designation": "BMS Admin",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "department": "Operations",
+          "designation": "BF Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "department": "Executive Office",
+          "designation": "Director Analytics",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        }
+      ],
+      "summary": {
+        "totalActive": 16,
+        "permanentNotTaking": 1,
+        "onLeave": 0,
+        "applicableCount": 15,
+        "takingCount": 1,
+        "notTakingCount": 0,
+        "noResponseCount": 14,
+        "temporaryRequestsCount": 1,
+        "temporaryRequestsQuantity": 1.5,
+        "employeeRequestQuantity": 1.5,
+        "actualResponseQuantity": 1.5,
+        "totalQuantity": 1.5,
+        "actualTakenCount": 1,
+        "actualNotTakenCount": 0,
+        "actualNoResponseCount": 14
+      },
+      "breakfast_items": [
+        {
+          "name": "Poha",
+          "unitPrice": 30.0,
+          "quantity": 5.0,
+          "total": 150.0
+        }
+      ],
+      "common_items": [
+        {
+          "name": "Milk Packet",
+          "unitPrice": 40.0,
+          "quantity": 1.0,
+          "total": 40.0
+        }
+      ],
+      "total_cost": 190.0,
+      "created_by": "Faiz Saiyad",
+      "updated_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:34:04.916948",
+      "updated_at": "2026-10-09T11:44:37.927448",
+      "record_type": "CURRENT",
+      "paid_by": null,
+      "payment_type": null,
+      "source": "OPERATIONAL",
+      "source_id": null,
+      "total_quantity": 1.5
+    },
+    {
+      "id": "d83dd5ab-74d9-4426-a267-28a4047aac61",
+      "business_date": "2026-11-21",
+      "employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "department": "IT Infrastructure",
+          "designation": "IT Administrator",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "department": "Administration",
+          "designation": "Breakfast Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "department": "Executive Office",
+          "designation": "Chief Executive Officer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "department": "Engineering",
+          "designation": "Software Engineer",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "department": "Quality Assurance",
+          "designation": "QA Specialist",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "department": "Human Resources",
+          "designation": "HR Executive",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "department": "Finance & Accounts",
+          "designation": "Finance Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "department": "General",
+          "designation": "BMS Admin",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "department": "General",
+          "designation": "BMS Employee",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "department": "Operations",
+          "designation": "BF Manager",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "department": "Executive Office",
+          "designation": "Director Analytics",
+          "participationType": "NORMAL",
+          "isTemporaryRequest": false,
+          "temporaryRequestId": null,
+          "requestedQuantity": 0.0,
+          "response": "NO_RESPONSE",
+          "actualStatus": "NO_RESPONSE",
+          "actualStatusSource": "EMPLOYEE_RESPONSE",
+          "reasonCode": null,
+          "reasonText": null
+        }
+      ],
+      "summary": {
+        "totalActive": 16,
+        "permanentNotTaking": 2,
+        "onLeave": 0,
+        "applicableCount": 14,
+        "takingCount": 0,
+        "notTakingCount": 0,
+        "noResponseCount": 14,
+        "temporaryRequestsCount": 0,
+        "temporaryRequestsQuantity": 0,
+        "employeeRequestQuantity": 0.0,
+        "actualResponseQuantity": 0.0,
+        "totalQuantity": 25.75,
+        "actualTakenCount": 0,
+        "actualNotTakenCount": 0,
+        "actualNoResponseCount": 14
+      },
+      "breakfast_items": [
+        {
+          "name": "Poha",
+          "unitPrice": 20.0,
+          "quantity": 10.5,
+          "total": 210.0
+        },
+        {
+          "name": "Upma",
+          "unitPrice": 30.0,
+          "quantity": 0.5,
+          "total": 15.0
+        }
+      ],
+      "common_items": [
+        {
+          "name": "Shared Milk",
+          "unitPrice": 60.0,
+          "quantity": 1.5,
+          "total": 90.0
+        }
+      ],
+      "total_cost": 315.0,
+      "created_by": "Faiz Saiyad",
+      "updated_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:37:39.159350",
+      "updated_at": "2026-10-09T11:48:49.848523",
+      "record_type": "CURRENT",
+      "paid_by": null,
+      "payment_type": null,
+      "source": "OPERATIONAL",
+      "source_id": null,
+      "total_quantity": 25.75
+    }
+  ],
+  "breakfast_additional_orders": [
+    {
+      "id": "e43b9f8c-a5b0-4012-ac79-95f0a38d3fc9",
+      "order_id": "ADD-ORD-20261121-4499",
+      "business_date": "2026-11-21",
+      "order_title": "Afternoon Refreshment",
+      "order_time": "05:07 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        }
+      ],
+      "applicable_employee_count": 16,
+      "breakfast_items": [
+        {
+          "name": "Tea",
+          "unitPrice": 10.0,
+          "quantity": 7.25,
+          "total": 72.5
+        }
+      ],
+      "common_items": [
+        {
+          "name": "Biscuits Packets",
+          "unitPrice": 40.0,
+          "quantity": 0.75,
+          "total": 30.0
+        }
+      ],
+      "total_cost": 102.5,
+      "created_by": "Faiz Saiyad",
+      "updated_by": null,
+      "created_at": "2026-10-09T11:37:57.769049",
+      "updated_at": "2026-10-09T11:37:57.769049",
+      "total_quantity": 0.0,
+      "head_count": null,
+      "client_name": null
+    },
+    {
+      "id": "6b8f03cb-c4bb-4f61-b459-72f60a9cdbb9",
+      "order_id": "ADD-ORD-20261121-7108",
+      "business_date": "2026-11-21",
+      "order_title": "Afternoon Refreshment",
+      "order_time": "05:19 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        }
+      ],
+      "applicable_employee_count": 16,
+      "breakfast_items": [
+        {
+          "name": "Tea",
+          "unitPrice": 10.0,
+          "quantity": 7.25,
+          "total": 72.5
+        }
+      ],
+      "common_items": [
+        {
+          "name": "Biscuits Packets",
+          "unitPrice": 40.0,
+          "quantity": 0.75,
+          "total": 30.0
+        }
+      ],
+      "total_cost": 102.5,
+      "created_by": "Faiz Saiyad",
+      "updated_by": null,
+      "created_at": "2026-10-09T11:49:10.363096",
+      "updated_at": "2026-10-09T11:49:10.363096",
+      "total_quantity": 0.0,
+      "head_count": null,
+      "client_name": null
+    },
+    {
+      "id": "78b3ee04-bf98-47d5-a0ad-8006a507007d",
+      "order_id": "ADD-ORD-20261015-7976",
+      "business_date": "2026-10-15",
+      "order_title": "Client A Breakfast Order",
+      "order_time": "11:35 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        }
+      ],
+      "applicable_employee_count": 16,
+      "breakfast_items": [
+        {
+          "name": "Poha Plate",
+          "unitPrice": 25.0,
+          "quantity": 6.0,
+          "total": 150.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 150.0,
+      "created_by": "BMS BF Manager Test",
+      "updated_by": null,
+      "created_at": "2026-10-09T18:05:31.404100",
+      "updated_at": "2026-10-09T18:05:31.404100",
+      "total_quantity": 0.0,
+      "head_count": 6,
+      "client_name": "Client A"
+    },
+    {
+      "id": "47e2898c-a9dc-4aa6-959e-ade35f375285",
+      "order_id": "ADD-ORD-20261015-8444",
+      "business_date": "2026-10-15",
+      "order_title": "Client B Executive Snacks",
+      "order_time": "11:35 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        }
+      ],
+      "applicable_employee_count": 16,
+      "breakfast_items": [
+        {
+          "name": "Sandwich",
+          "unitPrice": 40.0,
+          "quantity": 3.0,
+          "total": 120.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 120.0,
+      "created_by": "BMS BF Manager Test",
+      "updated_by": null,
+      "created_at": "2026-10-09T18:05:41.227481",
+      "updated_at": "2026-10-09T18:05:41.227481",
+      "total_quantity": 0.0,
+      "head_count": 3,
+      "client_name": "Client B"
+    },
+    {
+      "id": "819b13b0-57b8-41fd-a9bf-abdf0d1634a1",
+      "order_id": "ADD-ORD-20261015-5049",
+      "business_date": "2026-10-15",
+      "order_title": "Client A Breakfast Order",
+      "order_time": "02:19 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0024",
+          "employeeName": "Candidate User 1",
+          "name": "Candidate User 1",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0025",
+          "employeeName": "Candidate User 5",
+          "name": "Candidate User 5",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-SEC-ADMIN",
+          "employeeName": "Security BMS Admin",
+          "name": "Security BMS Admin",
+          "department": "Management"
+        },
+        {
+          "employeeId": "EMP-SEC-BFMGR",
+          "employeeName": "Security BF Manager",
+          "name": "Security BF Manager",
+          "department": "Kitchen Operations"
+        }
+      ],
+      "applicable_employee_count": 20,
+      "breakfast_items": [
+        {
+          "name": "Poha Plate",
+          "unitPrice": 25.0,
+          "quantity": 6.0,
+          "total": 150.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 150.0,
+      "created_by": "BMS BF Manager Test",
+      "updated_by": null,
+      "created_at": "2026-10-11T08:49:19.860953",
+      "updated_at": "2026-10-11T08:49:19.860953",
+      "total_quantity": 0.0,
+      "head_count": 6,
+      "client_name": "Client A"
+    },
+    {
+      "id": "69baf247-1ccf-47cc-bc76-e5977dd53ea3",
+      "order_id": "ADD-ORD-20261015-1828",
+      "business_date": "2026-10-15",
+      "order_title": "Client B Executive Snacks",
+      "order_time": "02:19 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0024",
+          "employeeName": "Candidate User 1",
+          "name": "Candidate User 1",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0025",
+          "employeeName": "Candidate User 5",
+          "name": "Candidate User 5",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-SEC-ADMIN",
+          "employeeName": "Security BMS Admin",
+          "name": "Security BMS Admin",
+          "department": "Management"
+        },
+        {
+          "employeeId": "EMP-SEC-BFMGR",
+          "employeeName": "Security BF Manager",
+          "name": "Security BF Manager",
+          "department": "Kitchen Operations"
+        }
+      ],
+      "applicable_employee_count": 20,
+      "breakfast_items": [
+        {
+          "name": "Sandwich",
+          "unitPrice": 40.0,
+          "quantity": 3.0,
+          "total": 120.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 120.0,
+      "created_by": "BMS BF Manager Test",
+      "updated_by": null,
+      "created_at": "2026-10-11T08:49:35.843889",
+      "updated_at": "2026-10-11T08:49:35.843889",
+      "total_quantity": 0.0,
+      "head_count": 3,
+      "client_name": "Client B"
+    },
+    {
+      "id": "6a40c8f0-ec84-4c01-9c26-f926a5240a63",
+      "order_id": "ADD-ORD-20261015-3714",
+      "business_date": "2026-10-15",
+      "order_title": "Client A Breakfast Order",
+      "order_time": "02:43 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0024",
+          "employeeName": "Candidate User 1",
+          "name": "Candidate User 1",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0025",
+          "employeeName": "Candidate User 5",
+          "name": "Candidate User 5",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-SEC-ADMIN",
+          "employeeName": "Security BMS Admin",
+          "name": "Security BMS Admin",
+          "department": "Management"
+        },
+        {
+          "employeeId": "EMP-SEC-BFMGR",
+          "employeeName": "Security BF Manager",
+          "name": "Security BF Manager",
+          "department": "Kitchen Operations"
+        }
+      ],
+      "applicable_employee_count": 20,
+      "breakfast_items": [
+        {
+          "name": "Poha Plate",
+          "unitPrice": 25.0,
+          "quantity": 6.0,
+          "total": 150.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 150.0,
+      "created_by": "BMS BF Manager Test",
+      "updated_by": null,
+      "created_at": "2026-10-11T09:13:16.498236",
+      "updated_at": "2026-10-11T09:13:16.498236",
+      "total_quantity": 0.0,
+      "head_count": 6,
+      "client_name": "Client A"
+    },
+    {
+      "id": "51b1927e-020a-41e6-8dd8-b1218adfe356",
+      "order_id": "ADD-ORD-20261015-3421",
+      "business_date": "2026-10-15",
+      "order_title": "Client B Executive Snacks",
+      "order_time": "02:43 PM",
+      "applicable_employee_snapshot": [
+        {
+          "employeeId": "EMP-0001",
+          "employeeName": "Vasudev Kava",
+          "name": "Vasudev Kava",
+          "department": "IT Infrastructure"
+        },
+        {
+          "employeeId": "EMP-0002",
+          "employeeName": "Faiz Saiyad",
+          "name": "Faiz Saiyad",
+          "department": "Administration"
+        },
+        {
+          "employeeId": "EMP-0003",
+          "employeeName": "Rajneesh Prasad",
+          "name": "Rajneesh Prasad",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-0004",
+          "employeeName": "Jyoti Dutta",
+          "name": "Jyoti Dutta",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0005",
+          "employeeName": "Hritika",
+          "name": "Hritika",
+          "department": "Quality Assurance"
+        },
+        {
+          "employeeId": "EMP-0006",
+          "employeeName": "Nisha",
+          "name": "Nisha",
+          "department": "Research & Development"
+        },
+        {
+          "employeeId": "EMP-0007",
+          "employeeName": "Himani",
+          "name": "Himani",
+          "department": "Human Resources"
+        },
+        {
+          "employeeId": "EMP-0008",
+          "employeeName": "Shahil",
+          "name": "Shahil",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-0009",
+          "employeeName": "Finance Manager",
+          "name": "Finance Manager",
+          "department": "Finance & Accounts"
+        },
+        {
+          "employeeId": "EMP-0012",
+          "employeeName": "Employee 3901D5",
+          "name": "Employee 3901D5",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0013",
+          "employeeName": "Workflow Test User 16adbd",
+          "name": "Workflow Test User 16adbd",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0014",
+          "employeeName": "BMS Only Admin aa831a",
+          "name": "BMS Only Admin aa831a",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0015",
+          "employeeName": "Employee DC8600",
+          "name": "Employee DC8600",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0019",
+          "employeeName": "Employee 35922C",
+          "name": "Employee 35922C",
+          "department": "General"
+        },
+        {
+          "employeeId": "EMP-0024",
+          "employeeName": "Candidate User 1",
+          "name": "Candidate User 1",
+          "department": "Engineering"
+        },
+        {
+          "employeeId": "EMP-0025",
+          "employeeName": "Candidate User 5",
+          "name": "Candidate User 5",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-BFMGR",
+          "employeeName": "BMS BF Manager Test",
+          "name": "BMS BF Manager Test",
+          "department": "Operations"
+        },
+        {
+          "employeeId": "EMP-DIR01",
+          "employeeName": "Director Analytics User",
+          "name": "Director Analytics User",
+          "department": "Executive Office"
+        },
+        {
+          "employeeId": "EMP-SEC-ADMIN",
+          "employeeName": "Security BMS Admin",
+          "name": "Security BMS Admin",
+          "department": "Management"
+        },
+        {
+          "employeeId": "EMP-SEC-BFMGR",
+          "employeeName": "Security BF Manager",
+          "name": "Security BF Manager",
+          "department": "Kitchen Operations"
+        }
+      ],
+      "applicable_employee_count": 20,
+      "breakfast_items": [
+        {
+          "name": "Sandwich",
+          "unitPrice": 40.0,
+          "quantity": 3.0,
+          "total": 120.0
+        }
+      ],
+      "common_items": [],
+      "total_cost": 120.0,
+      "created_by": "BMS BF Manager Test",
+      "updated_by": null,
+      "created_at": "2026-10-11T09:13:26.206952",
+      "updated_at": "2026-10-11T09:13:26.206952",
+      "total_quantity": 0.0,
+      "head_count": 3,
+      "client_name": "Client B"
+    }
+  ],
+  "breakfast_money_transactions": [
+    {
+      "id": "b2b9f30d-ab49-4344-bd87-9557241806b0",
+      "transaction_id": "TXN-RECV-20261007-273405",
+      "transaction_date": "2026-10-07",
+      "transaction_time": "02:24 PM",
+      "type": "MONEY_RECEIVED",
+      "amount": 2500.0,
+      "balance_after_transaction": 2500.0,
+      "source": "Finance Replenishment",
+      "reference_type": "BREAKFAST_FUND_REQUEST",
+      "reference_id": "REQ-20261007-4496",
+      "expense_category": "MONEY_RECEIVED",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Received \u20b92,500.00 from Finance Replenishment",
+      "note": "Replenishment verified by Vasudev Kava.",
+      "created_by": "Vasudev Kava",
+      "created_at": "2026-10-07T08:54:33.405300",
+      "updated_at": "2026-10-07T08:54:33.408321"
+    },
+    {
+      "id": "da666e4e-29d0-4bc3-8b2b-ebaf48aafe9b",
+      "transaction_id": "TXN-EXP-20261007-318801",
+      "transaction_date": "2026-10-07",
+      "transaction_time": "12:00 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 80.0,
+      "balance_after_transaction": 2420.0,
+      "source": "Daily Breakfast Entry",
+      "reference_type": "DAILY_ENTRY",
+      "reference_id": "2026-10-07",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Daily breakfast expense for 2026-10-07 (\u20b980.00)",
+      "note": "",
+      "created_by": "Vasudev Kava",
+      "created_at": "2026-10-07T08:55:18.801310",
+      "updated_at": "2026-10-07T08:55:18.803310"
+    },
+    {
+      "id": "1474f217-7410-4543-8e82-8051617013d5",
+      "transaction_id": "TXN-TEST-e32dbc",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "10:00 AM",
+      "type": "MONEY_RECEIVED",
+      "amount": 50000.0,
+      "balance_after_transaction": 50000.0,
+      "source": "Finance Test Deposit",
+      "reference_type": "DIRECT_DEPOSIT",
+      "reference_id": "DEP-f9e5",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Fund replenishment for client order tests",
+      "note": "",
+      "created_by": "Test Admin",
+      "created_at": "2026-10-09T09:15:34.259865",
+      "updated_at": "2026-10-09T09:15:34.259865"
+    },
+    {
+      "id": "022fc41c-2557-4272-ba0a-5ba60e22e62a",
+      "transaction_id": "TXN-EXP-20261009-650215",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "03:57 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 49500.0,
+      "balance_after_transaction": 500.0,
+      "source": "Manual Expense",
+      "reference_type": "MANUAL_EXPENSE",
+      "reference_id": "TXN-EXP-20261009-650215",
+      "expense_category": "OTHER_BREAKFAST_EXPENSE",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Reset test balance",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T10:27:30.215913",
+      "updated_at": "2026-10-09T10:27:30.216994"
+    },
+    {
+      "id": "d200ad41-cc69-4627-bf95-c470255d6acd",
+      "transaction_id": "TXN-RECV-20261009-692490",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "03:58 PM",
+      "type": "MONEY_RECEIVED",
+      "amount": 500.0,
+      "balance_after_transaction": 1000.0,
+      "source": "Finance Replenishment",
+      "reference_type": "BREAKFAST_FUND_REQUEST",
+      "reference_id": "REQ-20261009-5215",
+      "expense_category": "MONEY_RECEIVED",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Received \u20b9500.00 from Finance Replenishment",
+      "note": "Replenishment verified by Faiz Saiyad.",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T10:28:12.490413",
+      "updated_at": "2026-10-09T10:28:12.491483"
+    },
+    {
+      "id": "e7003cf5-db27-4f1b-80b4-26ffbbf1904a",
+      "transaction_id": "TXN-EXP-20261009-707250",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "03:58 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 200.0,
+      "balance_after_transaction": 800.0,
+      "source": "Manual Expense",
+      "reference_type": "MANUAL_EXPENSE",
+      "reference_id": "TXN-EXP-20261009-707250",
+      "expense_category": "OTHER_BREAKFAST_EXPENSE",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Biscuits and tea bags",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T10:28:27.250904",
+      "updated_at": "2026-10-09T10:28:27.251925"
+    },
+    {
+      "id": "34249e13-4678-4bf9-a63d-f849ffda2bd7",
+      "transaction_id": "TXN-RECV-20261009-632956",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "05:03 PM",
+      "type": "MONEY_RECEIVED",
+      "amount": 500.0,
+      "balance_after_transaction": 1300.0,
+      "source": "Finance Advance",
+      "reference_type": "MONEY_RECEIVED",
+      "reference_id": "TXN-RECV-20261009-632956",
+      "expense_category": "MONEY_RECEIVED",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Received \u20b9500.00 from Finance Advance",
+      "note": "Funds for daily entry",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:33:52.956413",
+      "updated_at": "2026-10-09T11:33:52.956413"
+    },
+    {
+      "id": "43463a2e-d666-484b-a20b-7bcbbea8a6ee",
+      "transaction_id": "TXN-EXP-20261015-643161",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "12:00 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 190.0,
+      "balance_after_transaction": 1110.0,
+      "source": "Daily Breakfast Entry",
+      "reference_type": "DAILY_ENTRY",
+      "reference_id": "2026-10-15",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Daily breakfast expense for 2026-10-15 (\u20b9190.00)",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:34:03.161202",
+      "updated_at": "2026-10-09T11:34:03.162223"
+    },
+    {
+      "id": "3c422eb9-853f-4dd6-b6b5-2efff895e603",
+      "transaction_id": "TXN-EXP-20261015-654460",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "05:04 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 150.0,
+      "balance_after_transaction": 960.0,
+      "source": "Additional Order: Evening Samosa",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-2680",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Evening Samosa) on 2026-10-15 - \u20b9150.00",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:34:14.460590",
+      "updated_at": "2026-10-09T11:34:14.460590"
+    },
+    {
+      "id": "28c509e4-2e28-4084-a847-67feda036ef2",
+      "transaction_id": "TXN-REV-20261015-669636",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "05:04 PM",
+      "type": "REVERSAL",
+      "amount": 150.0,
+      "balance_after_transaction": 1110.0,
+      "source": "Order Deletion Reversal (Evening Samosa)",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-2680",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Reversal of \u20b9150.00 for deleted order ADD-ORD-20261015-2680",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:34:29.636053",
+      "updated_at": "2026-10-09T11:34:29.636053"
+    },
+    {
+      "id": "962fa799-abda-47be-b98d-b81bccfb77c6",
+      "transaction_id": "TXN-RECV-20261009-846754",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "05:07 PM",
+      "type": "MONEY_RECEIVED",
+      "amount": 2000.0,
+      "balance_after_transaction": 3110.0,
+      "source": "Finance",
+      "reference_type": "MONEY_RECEIVED",
+      "reference_id": "TXN-RECV-20261009-846754",
+      "expense_category": "MONEY_RECEIVED",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Received \u20b92,000.00 from Finance",
+      "note": "Funds for testing",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:37:26.754898",
+      "updated_at": "2026-10-09T11:37:26.755919"
+    },
+    {
+      "id": "b3ea1bd0-27ec-4a26-a8c0-0c25e0276e8b",
+      "transaction_id": "TXN-EXP-20261121-857294",
+      "transaction_date": "2026-11-21",
+      "transaction_time": "12:00 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 315.0,
+      "balance_after_transaction": 2795.0,
+      "source": "Daily Breakfast Entry",
+      "reference_type": "DAILY_ENTRY",
+      "reference_id": "2026-11-21",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Daily breakfast expense for 2026-11-21 (\u20b9315.00)",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:37:37.294924",
+      "updated_at": "2026-10-09T11:37:37.294924"
+    },
+    {
+      "id": "e30c4350-c055-44dd-af9c-548a1dfd743f",
+      "transaction_id": "TXN-EXP-20261121-876278",
+      "transaction_date": "2026-11-21",
+      "transaction_time": "05:07 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 102.5,
+      "balance_after_transaction": 2692.5,
+      "source": "Additional Order: Afternoon Refreshment",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261121-4499",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Afternoon Refreshment) on 2026-11-21 - \u20b9102.50",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:37:56.278832",
+      "updated_at": "2026-10-09T11:37:56.278832"
+    },
+    {
+      "id": "3aa80b07-cc07-484f-b147-7d8a9a1556f7",
+      "transaction_id": "TXN-RECV-20261009-267654",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "05:14 PM",
+      "type": "MONEY_RECEIVED",
+      "amount": 500.0,
+      "balance_after_transaction": 3192.5,
+      "source": "Finance Advance",
+      "reference_type": "MONEY_RECEIVED",
+      "reference_id": "TXN-RECV-20261009-267654",
+      "expense_category": "MONEY_RECEIVED",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Received \u20b9500.00 from Finance Advance",
+      "note": "Funds for daily entry",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:44:27.654737",
+      "updated_at": "2026-10-09T11:44:27.655822"
+    },
+    {
+      "id": "593a931b-8f67-4775-ab58-b62632e7a7d4",
+      "transaction_id": "TXN-EXP-20261015-288546",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "05:14 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 150.0,
+      "balance_after_transaction": 3042.5,
+      "source": "Additional Order: Evening Samosa",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-6584",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Evening Samosa) on 2026-10-15 - \u20b9150.00",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:44:48.546535",
+      "updated_at": "2026-10-09T11:44:48.546535"
+    },
+    {
+      "id": "07bd5843-cbd5-42ac-80ca-e034fef94394",
+      "transaction_id": "TXN-REV-20261015-304261",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "05:15 PM",
+      "type": "REVERSAL",
+      "amount": 150.0,
+      "balance_after_transaction": 3192.5,
+      "source": "Order Deletion Reversal (Evening Samosa)",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-6584",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Reversal of \u20b9150.00 for deleted order ADD-ORD-20261015-6584",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:45:04.261194",
+      "updated_at": "2026-10-09T11:45:04.261194"
+    },
+    {
+      "id": "63061a72-99a5-485d-a0ca-0464c42dbebb",
+      "transaction_id": "TXN-RECV-20261009-517206",
+      "transaction_date": "2026-10-09",
+      "transaction_time": "05:18 PM",
+      "type": "MONEY_RECEIVED",
+      "amount": 2000.0,
+      "balance_after_transaction": 5192.5,
+      "source": "Finance",
+      "reference_type": "MONEY_RECEIVED",
+      "reference_id": "TXN-RECV-20261009-517206",
+      "expense_category": "MONEY_RECEIVED",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Received \u20b92,000.00 from Finance",
+      "note": "Funds for testing",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:48:37.207167",
+      "updated_at": "2026-10-09T11:48:37.207167"
+    },
+    {
+      "id": "8b5da455-9693-46e1-88a9-484c779b2bc2",
+      "transaction_id": "TXN-EXP-20261121-548932",
+      "transaction_date": "2026-11-21",
+      "transaction_time": "05:19 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 102.5,
+      "balance_after_transaction": 5090.0,
+      "source": "Additional Order: Afternoon Refreshment",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261121-7108",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Afternoon Refreshment) on 2026-11-21 - \u20b9102.50",
+      "note": "",
+      "created_by": "Faiz Saiyad",
+      "created_at": "2026-10-09T11:49:08.932051",
+      "updated_at": "2026-10-09T11:49:08.932051"
+    },
+    {
+      "id": "550209e3-b8ce-4d36-9efd-8053ee4b1f3f",
+      "transaction_id": "TXN-TEST-a787e9",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "10:00 AM",
+      "type": "MONEY_RECEIVED",
+      "amount": 50000.0,
+      "balance_after_transaction": 50000.0,
+      "source": "Finance Test Deposit",
+      "reference_type": "DIRECT_DEPOSIT",
+      "reference_id": "DEP-ad05",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Fund replenishment for client order tests",
+      "note": "",
+      "created_by": "Test Admin",
+      "created_at": "2026-10-09T18:05:14.450813",
+      "updated_at": "2026-10-09T18:05:14.450813"
+    },
+    {
+      "id": "f09d83c4-7118-45ca-976a-81db3ac55f5b",
+      "transaction_id": "TXN-EXP-20261015-130065",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "11:35 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 150.0,
+      "balance_after_transaction": 49850.0,
+      "source": "Additional Order: Client A Breakfast Order",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-7976",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Client A Breakfast Order) on 2026-10-15 - \u20b9150.00",
+      "note": "",
+      "created_by": "BMS BF Manager Test",
+      "created_at": "2026-10-09T18:05:30.065758",
+      "updated_at": "2026-10-09T18:05:30.065758"
+    },
+    {
+      "id": "13b167e8-0791-4790-92bb-76e441089fbe",
+      "transaction_id": "TXN-EXP-20261015-139896",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "11:35 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 120.0,
+      "balance_after_transaction": 49730.0,
+      "source": "Additional Order: Client B Executive Snacks",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-8444",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Client B Executive Snacks) on 2026-10-15 - \u20b9120.00",
+      "note": "",
+      "created_by": "BMS BF Manager Test",
+      "created_at": "2026-10-09T18:05:39.896365",
+      "updated_at": "2026-10-09T18:05:39.897382"
+    },
+    {
+      "id": "64afc422-8f00-47a5-a351-57bf4c26b3ae",
+      "transaction_id": "TXN-TEST-aea308",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "10:00 AM",
+      "type": "MONEY_RECEIVED",
+      "amount": 50000.0,
+      "balance_after_transaction": 50000.0,
+      "source": "Finance Test Deposit",
+      "reference_type": "DIRECT_DEPOSIT",
+      "reference_id": "DEP-dbda",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Fund replenishment for client order tests",
+      "note": "",
+      "created_by": "Test Admin",
+      "created_at": "2026-10-11T08:48:57.630518",
+      "updated_at": "2026-10-11T08:48:57.630518"
+    },
+    {
+      "id": "4f515e46-ff1a-4b09-9e4c-f9a695d66c36",
+      "transaction_id": "TXN-EXP-20261015-557430",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "02:19 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 150.0,
+      "balance_after_transaction": 49850.0,
+      "source": "Additional Order: Client A Breakfast Order",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-5049",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Client A Breakfast Order) on 2026-10-15 - \u20b9150.00",
+      "note": "",
+      "created_by": "BMS BF Manager Test",
+      "created_at": "2026-10-11T08:49:17.430665",
+      "updated_at": "2026-10-11T08:49:17.432153"
+    },
+    {
+      "id": "5c3de682-2a9f-41e4-8f0b-60068b94c09b",
+      "transaction_id": "TXN-EXP-20261015-574147",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "02:19 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 120.0,
+      "balance_after_transaction": 49730.0,
+      "source": "Additional Order: Client B Executive Snacks",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-1828",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Client B Executive Snacks) on 2026-10-15 - \u20b9120.00",
+      "note": "",
+      "created_by": "BMS BF Manager Test",
+      "created_at": "2026-10-11T08:49:34.147843",
+      "updated_at": "2026-10-11T08:49:34.147843"
+    },
+    {
+      "id": "36c9fd55-8c1b-4c32-99c0-b44d7ca665b1",
+      "transaction_id": "TXN-TEST-9bcdf1",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "10:00 AM",
+      "type": "MONEY_RECEIVED",
+      "amount": 50000.0,
+      "balance_after_transaction": 50000.0,
+      "source": "Finance Test Deposit",
+      "reference_type": "DIRECT_DEPOSIT",
+      "reference_id": "DEP-3627",
+      "expense_category": "DAILY_BREAKFAST",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Fund replenishment for client order tests",
+      "note": "",
+      "created_by": "Test Admin",
+      "created_at": "2026-10-11T09:13:02.552322",
+      "updated_at": "2026-10-11T09:13:02.552322"
+    },
+    {
+      "id": "948b864b-7fd9-4fdd-bb2a-f4db7a1ad2dd",
+      "transaction_id": "TXN-EXP-20261015-995247",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "02:43 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 150.0,
+      "balance_after_transaction": 49850.0,
+      "source": "Additional Order: Client A Breakfast Order",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-3714",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Client A Breakfast Order) on 2026-10-15 - \u20b9150.00",
+      "note": "",
+      "created_by": "BMS BF Manager Test",
+      "created_at": "2026-10-11T09:13:15.247616",
+      "updated_at": "2026-10-11T09:13:15.248611"
+    },
+    {
+      "id": "97294897-9cf7-4be6-812d-7bd332529a5c",
+      "transaction_id": "TXN-EXP-20261015-004905",
+      "transaction_date": "2026-10-15",
+      "transaction_time": "02:43 PM",
+      "type": "BREAKFAST_EXPENSE",
+      "amount": 120.0,
+      "balance_after_transaction": 49730.0,
+      "source": "Additional Order: Client B Executive Snacks",
+      "reference_type": "ADDITIONAL_ORDER",
+      "reference_id": "ADD-ORD-20261015-3421",
+      "expense_category": "ADDITIONAL_ORDER",
+      "expense_purpose": "EMPLOYEE",
+      "description": "Additional order (Client B Executive Snacks) on 2026-10-15 - \u20b9120.00",
+      "note": "",
+      "created_by": "BMS BF Manager Test",
+      "created_at": "2026-10-11T09:13:24.905696",
+      "updated_at": "2026-10-11T09:13:24.905696"
+    }
+  ],
+  "breakfast_settings": [
+    {
+      "id": "a9a57233-4c58-4f50-a68c-24cec7ddfc07",
+      "cutoff_time": "12:00",
+      "timezone": "Asia/Kolkata",
+      "auto_lock_enabled": true,
+      "breakfast_fund_limit": 2500.0,
+      "created_at": "2026-10-02T15:14:16.332888",
+      "updated_at": "2026-10-11T09:53:42.561000",
+      "request_open_time": "17:30",
+      "request_close_time": "12:00"
+    }
+  ],
+  "breakfast_reasons": [
+    {
+      "id": "10d5b0f3-de0a-4ca9-a72d-1e3afc52ece2",
+      "code": "FASTING",
+      "label": "Fasting",
+      "is_custom_allowed": false,
+      "is_active": true,
+      "display_order": 1,
+      "created_at": "2026-10-02T15:14:15.901884",
+      "updated_at": "2026-10-02T15:14:15.901884"
+    },
+    {
+      "id": "819ca236-d0cd-4286-9002-95048c2a2187",
+      "code": "ON_LEAVE",
+      "label": "On Leave",
+      "is_custom_allowed": false,
+      "is_active": true,
+      "display_order": 2,
+      "created_at": "2026-10-02T15:14:15.901884",
+      "updated_at": "2026-10-02T15:14:15.901884"
+    },
+    {
+      "id": "35f004d9-f081-4907-aa53-6791cbf53e3b",
+      "code": "WORKING_OUTSIDE",
+      "label": "Working Outside",
+      "is_custom_allowed": false,
+      "is_active": true,
+      "display_order": 3,
+      "created_at": "2026-10-02T15:14:15.901884",
+      "updated_at": "2026-10-02T15:14:15.901884"
+    },
+    {
+      "id": "5e0ed5b1-70d7-4d79-bedc-d603fffe1f7e",
+      "code": "PERSONAL",
+      "label": "Personal Reason",
+      "is_custom_allowed": false,
+      "is_active": true,
+      "display_order": 4,
+      "created_at": "2026-10-02T15:14:15.901884",
+      "updated_at": "2026-10-02T15:14:15.901884"
+    },
+    {
+      "id": "2ac4498a-4c43-414b-b249-164fb9f65e03",
+      "code": "NOT_REQUIRED",
+      "label": "Not Required",
+      "is_custom_allowed": false,
+      "is_active": true,
+      "display_order": 5,
+      "created_at": "2026-10-02T15:14:15.901884",
+      "updated_at": "2026-10-02T15:14:15.901884"
+    },
+    {
+      "id": "c52c490c-96c7-48f2-8f72-0667fa5f4cce",
+      "code": "OTHER",
+      "label": "Other",
+      "is_custom_allowed": true,
+      "is_active": true,
+      "display_order": 6,
+      "created_at": "2026-10-02T15:14:15.901884",
+      "updated_at": "2026-10-02T15:14:15.901884"
+    }
+  ],
+  "crm_opportunities": [],
+  "leads": [],
+  "lead_communications": [],
+  "accounts": [],
+  "contacts": [],
+  "bms_beverages": [],
+  "bms_beverage_entries": []
+}

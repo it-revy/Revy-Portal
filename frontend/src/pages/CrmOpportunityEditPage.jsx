@@ -22,10 +22,9 @@ import {
 } from 'lucide-react';
 import crmService from '../services/crmService';
 import { invoiceService } from '../services/invoiceService';
-import QuotationManagerModal from '../components/crm/QuotationManagerModal';
-import InvoicePreparationModal from '../components/crm/InvoicePreparationModal';
 import StatusBadge from '../components/ui/StatusBadge';
 import { PageHeader, Button } from '../components/ui';
+import CurrencySelect from '../components/crm/CurrencySelect';
 
 const CANONICAL_STAGES = [
   'Enquiry',
@@ -49,13 +48,8 @@ const STAGE_ORDER = {
 
 const BUSINESS_AREAS = [
   'Biogas',
-  'Wastewater Treatment (WWT)',
-  'R&D Lab',
-  'Solid Waste',
-  'Other'
+  'WWT'
 ];
-
-const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 
 export default function CrmOpportunityEditPage() {
   const { id } = useParams();
@@ -96,7 +90,9 @@ export default function CrmOpportunityEditPage() {
     actualCloseDate: '',
     businessArea: 'Biogas',
     estimatedValue: '',
+    currencyId: '',
     currency: 'INR',
+    clientStatus: '',
     expectedCloseDate: '',
     assignedToUserId: '',
     subStatus: '',
@@ -108,10 +104,8 @@ export default function CrmOpportunityEditPage() {
 
   // Collateral & Quotation State
   const [currentQuotation, setCurrentQuotation] = useState(null);
+  const [quotationsCount, setQuotationsCount] = useState(0);
   const [proformaInvoices, setProformaInvoices] = useState([]);
-  const [loadingCollateral, setLoadingCollateral] = useState(false);
-  const [quotationModalOpen, setQuotationModalOpen] = useState(false);
-  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (msg) => {
@@ -121,23 +115,21 @@ export default function CrmOpportunityEditPage() {
 
   const fetchQuotationAndInvoices = React.useCallback(async () => {
     if (!id) return;
-    setLoadingCollateral(true);
     try {
-      const [quoteRes, colRes] = await Promise.allSettled([
-        invoiceService.getCurrentQuotation(id),
-        invoiceService.getCollateral({ search: id })
+      const [quoteRes, piRes] = await Promise.allSettled([
+        invoiceService.getOpportunityQuotations(id),
+        invoiceService.getOpportunityProformaInvoices(id)
       ]);
       if (quoteRes.status === 'fulfilled' && quoteRes.value.data?.success) {
-        setCurrentQuotation(quoteRes.value.data.quotation);
+        const list = quoteRes.value.data.quotations || [];
+        setQuotationsCount(list.length);
+        setCurrentQuotation(quoteRes.value.data.activeQuotation || list[0] || null);
       }
-      if (colRes.status === 'fulfilled' && colRes.value.data?.success) {
-        const matching = (colRes.value.data.items || []).filter(it => it.opportunityId === id || it.opportunityNumber === id);
-        setProformaInvoices(matching.filter(m => m.piId));
+      if (piRes.status === 'fulfilled' && piRes.value.data?.success) {
+        setProformaInvoices(piRes.value.data.proformaInvoices || []);
       }
     } catch (err) {
-      console.error('Error fetching opportunity collateral:', err);
-    } finally {
-      setLoadingCollateral(false);
+      console.error('Error fetching opportunity commercial data:', err);
     }
   }, [id]);
 
@@ -197,7 +189,7 @@ export default function CrmOpportunityEditPage() {
           setOriginalOpp(opp);
 
           let initialStage = opp.stage || 'Enquiry';
-          if (initialStage === 'Propose') initialStage = 'Propose/Offer';
+          if (initialStage === 'Propose') initialStage = 'Offer';
 
           let initialStatus = opp.status || 'Open';
           let initialOutcome = 'Open Pipeline';
@@ -211,14 +203,7 @@ export default function CrmOpportunityEditPage() {
 
           if (targetStageParam && CANONICAL_STAGES.includes(targetStageParam)) {
             pendingStage = targetStageParam;
-            if (pendingStage === 'Close') {
-              // If moving to Close, default to Won unless already Lost
-              if (pendingStatus !== 'Won' && pendingStatus !== 'Lost') {
-                pendingStatus = 'Won';
-                pendingOutcome = 'Closed Won';
-              }
-            } else {
-              // If moving to earlier stage, outcome becomes Open Pipeline
+            if (pendingStatus !== 'Won' && pendingStatus !== 'Lost') {
               pendingStatus = 'Open';
               pendingOutcome = 'Open Pipeline';
             }
@@ -236,7 +221,9 @@ export default function CrmOpportunityEditPage() {
             actualCloseDate: opp.actualCloseDate ? opp.actualCloseDate.slice(0, 10) : '',
             businessArea: opp.businessArea || 'Biogas',
             estimatedValue: opp.estimatedValue !== null && opp.estimatedValue !== undefined ? String(opp.estimatedValue) : '',
+            currencyId: opp.currencyId || '',
             currency: opp.currency || 'INR',
+            clientStatus: opp.clientStatus || '',
             expectedCloseDate: opp.expectedCloseDate ? opp.expectedCloseDate.slice(0, 10) : '',
             assignedToUserId: opp.assignedToUserId || opp.assigned_to_user_id || '',
             subStatus: opp.subStatus || opp.sub_status || '',
@@ -267,7 +254,7 @@ export default function CrmOpportunityEditPage() {
   // Stage change handler
   const handleStageChange = (newStage) => {
     setIsDirty(true);
-    const originalStage = originalOpp?.stage === 'Propose' ? 'Propose/Offer' : (originalOpp?.stage || 'Enquiry');
+    const originalStage = originalOpp?.stage === 'Propose' ? 'Offer' : (originalOpp?.stage || 'Enquiry');
     const origOrder = STAGE_ORDER[originalStage] ?? 0;
     const newOrder = STAGE_ORDER[newStage] ?? 0;
 
@@ -409,6 +396,7 @@ export default function CrmOpportunityEditPage() {
           : null,
         businessArea: formData.businessArea || null,
         estimatedValue: formData.estimatedValue !== '' ? Number(formData.estimatedValue) : null,
+        currencyId: formData.currencyId || null,
         currency: formData.currency,
         expectedCloseDate: formData.expectedCloseDate ? `${formData.expectedCloseDate}T00:00:00` : null,
         assignedToUserId: formData.assignedToUserId || null,
@@ -535,7 +523,7 @@ export default function CrmOpportunityEditPage() {
             <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1e40af', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span>Pending Stage Transition:</span>
               <span style={{ textDecoration: 'line-through', opacity: 0.7 }}>
-                {originalOpp.stage === 'Propose' ? 'Propose/Offer' : originalOpp.stage}
+                {originalOpp.stage === 'Propose' ? 'Offer' : originalOpp.stage}
               </span>
               <ArrowRight size={16} />
               <span style={{ background: '#dbeafe', padding: '2px 8px', borderRadius: '4px' }}>
@@ -700,20 +688,17 @@ export default function CrmOpportunityEditPage() {
               {/* Estimated Value & Currency */}
               <div>
                 <label className="form-label" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-                  Estimated Commercial Value (&ge; 0)
+                  Currency & Estimated Commercial Value (&ge; 0)
                 </label>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <select
-                    name="currency"
-                    className="form-control"
-                    value={formData.currency}
-                    onChange={handleChange}
-                    style={{ width: '90px' }}
-                  >
-                    {CURRENCIES.map(curr => (
-                      <option key={curr} value={curr}>{curr}</option>
-                    ))}
-                  </select>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', alignItems: 'start' }}>
+                  <CurrencySelect
+                    currencyId={formData.currencyId}
+                    currency={formData.currency}
+                    onChange={({ currencyId, currency }) => {
+                      setFormData(prev => ({ ...prev, currencyId, currency }));
+                      setIsDirty(true);
+                    }}
+                  />
                   <input
                     type="number"
                     name="estimatedValue"
@@ -723,7 +708,7 @@ export default function CrmOpportunityEditPage() {
                     value={formData.estimatedValue}
                     onChange={handleChange}
                     placeholder="0.00"
-                    style={{ flex: 1 }}
+                    style={{ width: '100%' }}
                   />
                 </div>
                 {fieldErrors.estimatedValue && (
@@ -731,6 +716,28 @@ export default function CrmOpportunityEditPage() {
                     {fieldErrors.estimatedValue}
                   </div>
                 )}
+              </div>
+
+              {/* Client Relationship Status (Read-only, auto-determined) */}
+              <div>
+                <label className="form-label" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                  Client Relationship Status
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  readOnly
+                  disabled
+                  value={
+                    formData.clientStatus === 'New'
+                      ? 'New – First time enquiry'
+                      : (formData.clientStatus === 'Existing' ? 'Existing' : 'Not specified')
+                  }
+                  style={{ background: '#f8fafc', color: 'var(--text-primary)', cursor: 'not-allowed' }}
+                />
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
+                  Automatically determined from the Account and cannot be edited manually.
+                </span>
               </div>
 
               {/* Expected Close Date */}
@@ -1047,20 +1054,20 @@ export default function CrmOpportunityEditPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <FileText size={18} color="#38bdf8" />
                   <span style={{ fontWeight: 600, fontSize: '0.95rem', color: '#f8fafc' }}>
-                    Current Quotation
+                    Commercial Quotations ({quotationsCount})
                   </span>
                   {currentQuotation?.quotationNumber ? (
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, backgroundColor: '#0369a1', color: '#e0f2fe', padding: '2px 8px', borderRadius: '4px' }}>
-                      {currentQuotation.quotationNumber}
+                      {currentQuotation.quotationNumber} {currentQuotation.version || `V${currentQuotation.revisionNumber || 1}`}
                     </span>
                   ) : (
                     <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-                      (No active quotation)
+                      (No quotations yet)
                     </span>
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   {currentQuotation ? (
                     <>
                       <button
@@ -1075,32 +1082,32 @@ export default function CrmOpportunityEditPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setQuotationModalOpen(true)}
-                        className="btn btn-secondary"
-                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        onClick={() => navigate(`/crm/quotations/${currentQuotation.id}`)}
+                        className="btn btn-primary"
+                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <FileCheck size={14} />
-                        Edit Quotation
+                        Open in Commercial Workspace
                       </button>
                       <button
                         type="button"
-                        onClick={() => setInvoiceModalOpen(true)}
-                        className="btn btn-primary"
-                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.85rem', backgroundColor: '#10b981', borderColor: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        onClick={() => navigate(`/crm/opportunities/${id}/quotations`)}
+                        className="btn btn-secondary"
+                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
-                        <Receipt size={14} />
-                        Approve & Create Invoice
+                        <Plus size={14} />
+                        New Draft Version
                       </button>
                     </>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setQuotationModalOpen(true)}
+                      onClick={() => navigate(`/crm/opportunities/${id}/quotations`)}
                       className="btn btn-primary"
                       style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
                       <Plus size={14} />
-                      Create Quotation
+                      Create Draft Quotation
                     </button>
                   )}
                 </div>
@@ -1118,16 +1125,20 @@ export default function CrmOpportunityEditPage() {
                   </div>
                   <div>
                     <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Subtotal (Excl. Tax)</span>
-                    <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.85rem' }}>₹{Number(currentQuotation.subtotal || 0).toLocaleString('en-IN')}</div>
+                    <div style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.85rem' }}>
+                      {currentQuotation.currency || 'INR'} {Number(currentQuotation.subtotal || 0).toLocaleString('en-IN')}
+                    </div>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Grand Total (Incl. Tax)</span>
-                    <div style={{ fontWeight: 700, color: '#38bdf8', fontSize: '1rem' }}>₹{Number(currentQuotation.amount || 0).toLocaleString('en-IN')}</div>
+                    <div style={{ fontWeight: 700, color: '#38bdf8', fontSize: '1rem' }}>
+                      {currentQuotation.currency || 'INR'} {Number(currentQuotation.amount || 0).toLocaleString('en-IN')}
+                    </div>
                   </div>
                 </div>
               ) : (
                 <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
-                  No commercial quotation has been prepared for this opportunity yet. Click <strong>Create Quotation</strong> to select laboratory tests, packages, or custom items.
+                  No commercial quotation has been prepared for this opportunity yet. Click <strong>Create Draft Quotation</strong> to build a quotation in the Commercial Workspace.
                 </p>
               )}
             </div>
@@ -1150,7 +1161,7 @@ export default function CrmOpportunityEditPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   {proformaInvoices.map((inv) => (
                     <div
-                      key={inv.piId}
+                      key={inv.id}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1164,19 +1175,27 @@ export default function CrmOpportunityEditPage() {
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                           <span style={{ fontWeight: 600, color: '#34d399', fontSize: '0.88rem' }}>{inv.piNumber}</span>
-                          <span style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: '4px', backgroundColor: '#065f46', color: '#d1fae5', fontWeight: 600 }}>
-                            Rev {inv.piRevisionNumber || 1}
+                          <span style={{
+                            fontSize: '0.7rem',
+                            padding: '1px 6px',
+                            borderRadius: '4px',
+                            backgroundColor: inv.isActive ? '#065f46' : '#475569',
+                            color: inv.isActive ? '#d1fae5' : '#e2e8f0',
+                            fontWeight: 600
+                          }}>
+                            {inv.isActive ? 'Active' : 'Superseded (Issued)'}
                           </span>
                         </div>
                         <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px' }}>
-                          Amount: <strong>₹{Number(inv.piAmount || 0).toLocaleString('en-IN')}</strong> • Updated: {new Date(inv.lastUpdatedDate).toLocaleDateString('en-IN')}
+                          Amount: <strong>{inv.currency || 'INR'} {Number(inv.grandTotal || 0).toLocaleString('en-IN')}</strong>
+                          {(inv.piDate || inv.issuedAt || inv.createdAt) ? ` • Issued: ${new Date(inv.piDate || inv.issuedAt || inv.createdAt).toLocaleDateString('en-IN')}` : ''}
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', gap: '0.4rem' }}>
                         <button
                           type="button"
-                          onClick={() => navigate(`/crm/proforma-invoices/${inv.piId}`)}
+                          onClick={() => navigate(`/crm/proforma-invoices/${inv.id}`)}
                           className="btn btn-secondary"
                           style={{ fontSize: '0.78rem', padding: '0.3rem 0.65rem', display: 'flex', alignItems: 'center', gap: '3px' }}
                         >
@@ -1185,7 +1204,14 @@ export default function CrmOpportunityEditPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => window.open(invoiceService.getInvoiceHtmlUrl(inv.piId), '_blank')}
+                          onClick={async () => {
+                            try {
+                              const res = await invoiceService.getProformaInvoiceHtml(inv.id);
+                              invoiceService.openPreviewInNewTab(res.data);
+                            } catch (err) {
+                              alert(err.response?.data?.message || 'Failed to open Proforma Invoice print view.');
+                            }
+                          }}
                           className="btn btn-secondary"
                           style={{ fontSize: '0.78rem', padding: '0.3rem 0.65rem', display: 'flex', alignItems: 'center', gap: '3px' }}
                           title="Print / PDF"
@@ -1231,46 +1257,6 @@ export default function CrmOpportunityEditPage() {
 
         </div>
       </form>
-
-      {/* Quotation Manager Modal */}
-      {quotationModalOpen && originalOpp && (
-        <QuotationManagerModal
-          isOpen={quotationModalOpen}
-          onClose={() => {
-            setQuotationModalOpen(false);
-            fetchQuotationAndInvoices();
-          }}
-          opportunity={originalOpp}
-          onQuotationSaved={(savedQuote) => {
-            setCurrentQuotation(savedQuote);
-            fetchQuotationAndInvoices();
-          }}
-          onApproveAndCreateInvoice={(savedQuote) => {
-            setQuotationModalOpen(false);
-            setCurrentQuotation(savedQuote);
-            setInvoiceModalOpen(true);
-          }}
-        />
-      )}
-
-      {/* Invoice Preparation Modal */}
-      {invoiceModalOpen && originalOpp && currentQuotation && (
-        <InvoicePreparationModal
-          isOpen={invoiceModalOpen}
-          onClose={() => {
-            setInvoiceModalOpen(false);
-            fetchQuotationAndInvoices();
-          }}
-          opportunity={originalOpp}
-          quotation={currentQuotation}
-          onInvoiceCreated={(piData) => {
-            fetchQuotationAndInvoices();
-            if (piData?.proformaInvoiceId) {
-              navigate(`/crm/proforma-invoices/${piData.proformaInvoiceId}`);
-            }
-          }}
-        />
-      )}
     </div>
   );
 }

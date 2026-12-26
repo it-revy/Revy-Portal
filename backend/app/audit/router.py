@@ -18,7 +18,13 @@ def get_audit_logs(
     db: Session = Depends(get_db)
 ):
     audit_service = AuditService(db)
-    logs = audit_service.get_logs(action=action, employee_id=employeeId, search=search, limit=limit)
+    logs = audit_service.get_logs(
+        action=action,
+        employee_id=employeeId,
+        search=search,
+        limit=limit,
+        exclude_application="CRM",
+    )
 
     from datetime import timezone
     from app.breakfast.date_utils import KOLKATA_TZ

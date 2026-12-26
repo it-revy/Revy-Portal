@@ -1,10 +1,67 @@
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session, joinedload
-from app.core.exceptions import ValidationError
-from app.crm.catalogue_model import TaxConfiguration, TaxRate
+from app.core.exceptions import AppException, ValidationError
+from app.crm.catalogue_model import TaxConfiguration, TaxRate, Currency
 
 CENT = Decimal("0.01")
+
+DEFAULT_CURRENCY_SYMBOLS = {
+    "INR": "₹",
+    "USD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    "AED": "AED ",
+    "SGD": "S$",
+}
+
+GST_STATE_CODES = {
+    "01": "jammu and kashmir",
+    "02": "himachal pradesh",
+    "03": "punjab",
+    "04": "chandigarh",
+    "05": "uttarakhand",
+    "06": "haryana",
+    "07": "delhi",
+    "08": "rajasthan",
+    "09": "uttar pradesh",
+    "10": "bihar",
+    "11": "sikkim",
+    "12": "arunachal pradesh",
+    "13": "nagaland",
+    "14": "manipur",
+    "15": "mizoram",
+    "16": "tripura",
+    "17": "meghalaya",
+    "18": "assam",
+    "19": "west bengal",
+    "20": "jharkhand",
+    "21": "odisha",
+    "22": "chhattisgarh",
+    "23": "madhya pradesh",
+    "24": "gujarat",
+    "26": "dadra and nagar haveli and daman and diu",
+    "27": "maharashtra",
+    "29": "karnataka",
+    "30": "goa",
+    "31": "lakshadweep",
+    "32": "kerala",
+    "33": "tamil nadu",
+    "34": "puducherry",
+    "35": "andaman and nicobar islands",
+    "36": "telangana",
+    "37": "andhra pradesh",
+    "38": "ladakh",
+}
+
+
+def get_currency_symbol(db: Optional[Session], currency_code: Optional[str]) -> str:
+    code = (currency_code or "INR").strip().upper()
+    if db is not None:
+        curr = db.query(Currency).filter(Currency.code == code).first()
+        if curr and curr.symbol:
+            return curr.symbol
+    return DEFAULT_CURRENCY_SYMBOLS.get(code, code)
 
 
 def money(val: Any) -> Decimal:
@@ -59,6 +116,64 @@ class FinancialCalculator:
     """
 
     @staticmethod
+    def validate_gstin_state_tax_regime(
+        address_snapshot: Optional[Dict[str, Any]],
+        company_gstin: Optional[str],
+        tax_type: str,
+        confirm_state_mismatch: bool = False,
+    ) -> Optional[str]:
+        """
+        UQ-02 GSTIN vs Address-State vs TaxType consistency check.
+        Raises 422 GSTIN_STATE_MISMATCH on contradiction unless confirm_state_mismatch=True.
+        """
+        clean_tax_type = (tax_type or "INTRA_STATE").strip().upper()
+        if clean_tax_type == "EXEMPT":
+            return None
+
+        snap = address_snapshot or {}
+        cust_gstin = (snap.get("gstin") or "").strip().upper()
+        cust_state = (snap.get("state") or "").strip().lower()
+        comp_gstin = (company_gstin or "24AAICR4401M1ZD").strip().upper()
+        comp_state_code = comp_gstin[:2] if len(comp_gstin) >= 2 and comp_gstin[:2].isdigit() else "24"
+        comp_state_name = GST_STATE_CODES.get(comp_state_code, "gujarat")
+
+        mismatches = []
+        cust_gstin_code = cust_gstin[:2] if len(cust_gstin) >= 2 and cust_gstin[:2].isdigit() else None
+        cust_gstin_state = GST_STATE_CODES.get(cust_gstin_code) if cust_gstin_code else None
+
+        if cust_gstin_state and cust_state and cust_gstin_state != cust_state:
+            mismatches.append(
+                f"Customer GSTIN state code '{cust_gstin_code}' ({cust_gstin_state.title()}) "
+                f"does not match address state '{snap.get('state')}'."
+            )
+
+        effective_cust_state = cust_gstin_state or cust_state
+        if effective_cust_state:
+            is_same_state = effective_cust_state == comp_state_name
+            if is_same_state and clean_tax_type == "INTER_STATE":
+                mismatches.append(
+                    f"Customer state '{effective_cust_state.title()}' matches company state '{comp_state_name.title()}', "
+                    f"which contradicts INTER_STATE tax."
+                )
+            elif not is_same_state and clean_tax_type == "INTRA_STATE":
+                mismatches.append(
+                    f"Customer state '{effective_cust_state.title()}' differs from company state '{comp_state_name.title()}', "
+                    f"which contradicts INTRA_STATE tax."
+                )
+
+        if mismatches:
+            msg = " ".join(mismatches)
+            if not confirm_state_mismatch:
+                raise AppException(
+                    status_code=422,
+                    message=msg,
+                    error_code="GSTIN_STATE_MISMATCH",
+                    details={"mismatches": mismatches, "taxType": clean_tax_type},
+                )
+            return msg
+        return None
+
+    @staticmethod
     def calculate_commercial_totals(
         db: Optional[Session] = None,
         items: Optional[List[Any]] = None,
@@ -67,6 +182,7 @@ class FinancialCalculator:
         cgst_rate: Optional[Decimal] = None,
         sgst_rate: Optional[Decimal] = None,
         igst_rate: Optional[Decimal] = None,
+        strict_tax_resolution: bool = False,
         **kwargs
     ) -> CommercialTotalsResult:
         """
@@ -110,7 +226,28 @@ class FinancialCalculator:
                         TaxConfiguration.tax_type == "EXEMPT",
                         TaxConfiguration.is_active == True
                     ).first()
-                if not tax_config:
+                    if strict_tax_resolution and not tax_config:
+                        raise AppException(
+                            status_code=422,
+                            message="Selected EXEMPT tax configuration is missing or inactive.",
+                            error_code="INVALID_TAX_CONFIGURATION",
+                        )
+                elif strict_tax_resolution:
+                    exempt_configs = db.query(TaxConfiguration).options(
+                        joinedload(TaxConfiguration.rates)
+                    ).filter(
+                        TaxConfiguration.tax_type == "EXEMPT",
+                        TaxConfiguration.is_active == True
+                    ).all()
+                    if len(exempt_configs) > 1:
+                        raise AppException(
+                            status_code=422,
+                            message="Multiple active EXEMPT tax configurations exist; please select one explicitly.",
+                            error_code="AMBIGUOUS_TAX_CONFIGURATION",
+                            details=[{"id": c.id, "code": c.code, "name": c.name} for c in exempt_configs],
+                        )
+                    tax_config = exempt_configs[0] if len(exempt_configs) == 1 else None
+                if not tax_config and not strict_tax_resolution:
                     tax_config = db.query(TaxConfiguration).options(
                         joinedload(TaxConfiguration.rates)
                     ).filter(
@@ -127,18 +264,45 @@ class FinancialCalculator:
                     TaxConfiguration.tax_type == clean_tax_type,
                     TaxConfiguration.is_active == True
                 ).first()
+                if strict_tax_resolution and not tax_config:
+                    raise AppException(
+                        status_code=422,
+                        message=f"Selected tax configuration does not match active {clean_tax_type} tax type.",
+                        error_code="INVALID_TAX_CONFIGURATION",
+                    )
 
-            # 1b. Fallback to active configuration matching tax_type
+            # 1b. Resolve omitted taxConfigurationId
             if not tax_config:
-                tax_config = db.query(TaxConfiguration).options(
+                matching_configs = db.query(TaxConfiguration).options(
                     joinedload(TaxConfiguration.rates)
                 ).filter(
                     TaxConfiguration.tax_type == clean_tax_type,
                     TaxConfiguration.is_active == True
-                ).first()
+                ).all()
+                if strict_tax_resolution:
+                    if len(matching_configs) == 0:
+                        raise AppException(
+                            status_code=422,
+                            message=f"Active tax configuration not found for '{clean_tax_type}'.",
+                            error_code="TAX_CONFIGURATION_NOT_FOUND",
+                        )
+                    if len(matching_configs) > 1:
+                        raise AppException(
+                            status_code=422,
+                            message=f"Multiple active tax configurations exist for '{clean_tax_type}'; select taxConfigurationId explicitly.",
+                            error_code="AMBIGUOUS_TAX_CONFIGURATION",
+                            details=[{"id": c.id, "code": c.code, "name": c.name} for c in matching_configs],
+                        )
+                tax_config = matching_configs[0] if matching_configs else None
 
             if not tax_config or not tax_config.rates:
                 regime_label = "Intra-State (CGST + SGST)" if clean_tax_type == "INTRA_STATE" else "Inter-State (IGST)"
+                if strict_tax_resolution:
+                    raise AppException(
+                        status_code=422,
+                        message=f"Active tax configuration not found for {regime_label} tax regime ('{clean_tax_type}').",
+                        error_code="TAX_CONFIGURATION_NOT_FOUND",
+                    )
                 raise ValidationError(
                     f"Active tax configuration not found for {regime_label} tax regime ('{clean_tax_type}'). "
                     f"Please verify active GST configurations in CRM settings before proceeding."

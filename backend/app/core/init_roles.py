@@ -1,10 +1,12 @@
 import logging
+import threading
 from app.core.database import SessionLocal
 import app.models  # noqa: F401 ensures all models and table mappers are loaded
 from app.roles.model import Role, Permission
 from app.users.model import User
 
 logger = logging.getLogger("revy.roles")
+_INIT_ROLES_LOCK = threading.Lock()
 
 def ensure_roles_and_permissions():
     """
@@ -15,6 +17,11 @@ def ensure_roles_and_permissions():
     Both global roles are granted unrestricted system access (*).
     Optimized with batch queries for sub-second execution.
     """
+    with _INIT_ROLES_LOCK:
+        _ensure_roles_and_permissions_locked()
+
+
+def _ensure_roles_and_permissions_locked():
     db = SessionLocal()
     try:
         # 1. Fetch all existing permissions in one query
@@ -89,6 +96,13 @@ def ensure_roles_and_permissions():
             ("crm.user.manage", "Manage CRM User Hub Access and Roles", "CRM"),
             ("crm.catalogue.manage", "Manage Product and Service Catalogue Masters, Pricing and Packages", "CRM"),
             ("crm.catalogue.view", "View Active Services, Packages, and Use in Quotations", "CRM"),
+            ("crm.opportunity.view", "View Opportunities", "CRM"),
+            ("crm.opportunity.edit", "Edit Opportunities", "CRM"),
+            ("crm.quotation.view", "View Quotations", "CRM"),
+            ("crm.quotation.write", "Create and Edit Draft Quotations", "CRM"),
+            ("crm.quotation.activate", "Activate and Deactivate Quotations", "CRM"),
+            ("crm.pi.view", "View and Print Proforma Invoices", "CRM"),
+            ("crm.audit.view", "View CRM Audit Logs", "CRM"),
             # --- MIS Module Permissions ---
             ("mis.own.view", "View Own MIS Records", "MIS"),
             ("mis.own.create", "Create and Submit Own MIS", "MIS"),
@@ -157,7 +171,13 @@ def ensure_roles_and_permissions():
                         u.roles.append(dir_role)
                 ceo_role.users = []
                 ceo_role.permissions = []
-                db.delete(ceo_role)
+                existing_retired = db.query(Role).filter(Role.code == "LEGACY_CEO_RETIRED").first()
+                ceo_role.code = (
+                    f"LEGACY_CEO_RETIRED_{str(ceo_role.id)[:8]}"
+                    if existing_retired and existing_retired.id != ceo_role.id
+                    else "LEGACY_CEO_RETIRED"
+                )
+                ceo_role.name = "Retired CEO Role"
 
         dir_role.permissions = all_perms_list
 

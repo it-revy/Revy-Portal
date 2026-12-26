@@ -23,6 +23,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import crmService from '../services/crmService';
+import { invoiceService } from '../services/invoiceService';
 import { PageHeader, Button, SearchInput, FilterBar, Pagination } from '../components/ui';
 
 const DOMAIN_REGEX = /^(?:https?:\/\/)?(?:www\.)?([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}(?::\d+)?(?:\/[^\s]*)?$/i;
@@ -47,6 +48,9 @@ export default function CrmAccountsPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Form states for Create/Edit Modal
+  const [accountModalTab, setAccountModalTab] = useState('general');
+  const [originalParentId, setOriginalParentId] = useState('');
+  const [reconcilingAddress, setReconcilingAddress] = useState(false);
   const [modalFormData, setModalFormData] = useState({
     name: '',
     siteName: '',
@@ -57,14 +61,32 @@ export default function CrmAccountsPage() {
     address: '',
     location: '',
     businessArea: '',
+    officePlotNumber: '',
+    streetAddress: '',
     country: '',
     state: '',
     city: '',
+    pinCode: '',
+    billingOfficePlotNumber: '',
+    billingStreetAddress: '',
+    billingCity: '',
+    billingState: '',
+    billingPinCode: '',
+    billingCountry: '',
+    shippingOfficePlotNumber: '',
+    shippingStreetAddress: '',
+    shippingCity: '',
+    shippingState: '',
+    shippingPinCode: '',
+    shippingCountry: '',
+    addressReconciliationStatus: 'NOT_REVIEWED',
+    addressReconciliationNotes: '',
     billingAddress: '',
     shippingAddress: '',
     gstNumber: '',
     panNumber: '',
     parentAccountId: '',
+    addressSync: false,
     isActive: true,
     confirmDuplicate: false
   });
@@ -153,6 +175,8 @@ export default function CrmAccountsPage() {
 
   const openCreateModal = () => {
     setAccountToEdit(null);
+    setAccountModalTab('general');
+    setOriginalParentId('');
     setModalFormData({
       name: '',
       siteName: '',
@@ -163,14 +187,32 @@ export default function CrmAccountsPage() {
       address: '',
       location: '',
       businessArea: '',
+      officePlotNumber: '',
+      streetAddress: '',
       country: '',
       state: '',
       city: '',
+      pinCode: '',
+      billingOfficePlotNumber: '',
+      billingStreetAddress: '',
+      billingCity: '',
+      billingState: '',
+      billingPinCode: '',
+      billingCountry: '',
+      shippingOfficePlotNumber: '',
+      shippingStreetAddress: '',
+      shippingCity: '',
+      shippingState: '',
+      shippingPinCode: '',
+      shippingCountry: '',
+      addressReconciliationStatus: 'NOT_REVIEWED',
+      addressReconciliationNotes: '',
       billingAddress: '',
       shippingAddress: '',
       gstNumber: '',
       panNumber: '',
       parentAccountId: '',
+      addressSync: false,
       isActive: true,
       confirmDuplicate: false
     });
@@ -182,6 +224,8 @@ export default function CrmAccountsPage() {
 
   const openEditModal = (acc) => {
     setAccountToEdit(acc);
+    setAccountModalTab('general');
+    setOriginalParentId(acc.parentAccountId || '');
     setModalFormData({
       name: acc.name || '',
       siteName: acc.siteName || '',
@@ -192,14 +236,32 @@ export default function CrmAccountsPage() {
       address: acc.address || '',
       location: acc.location || '',
       businessArea: acc.businessArea || '',
-      country: acc.country || '',
-      state: acc.state || '',
-      city: acc.city || '',
+      officePlotNumber: acc.officePlotNumber || acc.officeAddress?.officePlotNumber || '',
+      streetAddress: acc.streetAddress || acc.officeAddress?.streetAddress || '',
+      country: acc.country || acc.officeAddress?.country || '',
+      state: acc.state || acc.officeAddress?.state || '',
+      city: acc.city || acc.officeAddress?.city || '',
+      pinCode: acc.pinCode || acc.officeAddress?.pinCode || '',
+      billingOfficePlotNumber: acc.billingOfficePlotNumber || acc.billingAddressStructured?.officePlotNumber || '',
+      billingStreetAddress: acc.billingStreetAddress || acc.billingAddressStructured?.streetAddress || '',
+      billingCity: acc.billingCity || acc.billingAddressStructured?.city || '',
+      billingState: acc.billingState || acc.billingAddressStructured?.state || '',
+      billingPinCode: acc.billingPinCode || acc.billingAddressStructured?.pinCode || '',
+      billingCountry: acc.billingCountry || acc.billingAddressStructured?.country || '',
+      shippingOfficePlotNumber: acc.shippingOfficePlotNumber || acc.shippingAddressStructured?.officePlotNumber || '',
+      shippingStreetAddress: acc.shippingStreetAddress || acc.shippingAddressStructured?.streetAddress || '',
+      shippingCity: acc.shippingCity || acc.shippingAddressStructured?.city || '',
+      shippingState: acc.shippingState || acc.shippingAddressStructured?.state || '',
+      shippingPinCode: acc.shippingPinCode || acc.shippingAddressStructured?.pinCode || '',
+      shippingCountry: acc.shippingCountry || acc.shippingAddressStructured?.country || '',
+      addressReconciliationStatus: acc.addressReconciliationStatus || 'NOT_REVIEWED',
+      addressReconciliationNotes: acc.addressReconciliationNotes || '',
       billingAddress: acc.billingAddress || '',
       shippingAddress: acc.shippingAddress || '',
       gstNumber: acc.gstNumber || '',
       panNumber: acc.panNumber || '',
       parentAccountId: acc.parentAccountId || '',
+      addressSync: false,
       isActive: acc.isActive !== false,
       confirmDuplicate: false
     });
@@ -265,14 +327,30 @@ export default function CrmAccountsPage() {
       address: modalFormData.address.trim() || undefined,
       location: modalFormData.location.trim() || undefined,
       businessArea: modalFormData.businessArea || undefined,
+      officePlotNumber: modalFormData.officePlotNumber.trim() || undefined,
+      streetAddress: modalFormData.streetAddress.trim() || undefined,
       country: modalFormData.country.trim() || undefined,
       state: modalFormData.state.trim() || undefined,
       city: modalFormData.city.trim() || undefined,
+      pinCode: modalFormData.pinCode.trim() || undefined,
+      billingOfficePlotNumber: modalFormData.billingOfficePlotNumber.trim() || undefined,
+      billingStreetAddress: modalFormData.billingStreetAddress.trim() || undefined,
+      billingCity: modalFormData.billingCity.trim() || undefined,
+      billingState: modalFormData.billingState.trim() || undefined,
+      billingPinCode: modalFormData.billingPinCode.trim() || undefined,
+      billingCountry: modalFormData.billingCountry.trim() || undefined,
+      shippingOfficePlotNumber: modalFormData.shippingOfficePlotNumber.trim() || undefined,
+      shippingStreetAddress: modalFormData.shippingStreetAddress.trim() || undefined,
+      shippingCity: modalFormData.shippingCity.trim() || undefined,
+      shippingState: modalFormData.shippingState.trim() || undefined,
+      shippingPinCode: modalFormData.shippingPinCode.trim() || undefined,
+      shippingCountry: modalFormData.shippingCountry.trim() || undefined,
       billingAddress: modalFormData.billingAddress.trim() || undefined,
       shippingAddress: modalFormData.shippingAddress.trim() || undefined,
       gstNumber: modalFormData.gstNumber.trim() || undefined,
       panNumber: modalFormData.panNumber.trim() || undefined,
       parentAccountId: modalFormData.parentAccountId || undefined,
+      addressSync: Boolean(modalFormData.addressSync),
       isActive: modalFormData.isActive,
       confirmDuplicate: Boolean(modalFormData.confirmDuplicate)
     };
@@ -299,10 +377,66 @@ export default function CrmAccountsPage() {
           'An account with this name already exists. If this is a legitimate distinct account, check the confirmation below to proceed.'
         );
       } else {
-        setFormError(err.response?.data?.message || 'Failed to save account. Please check inputs.');
+        const detail = err.response?.data?.detail;
+        setFormError(
+          (typeof detail === 'object' ? detail.message : detail) ||
+          err.response?.data?.message ||
+          'Failed to save account. Please check inputs.'
+        );
       }
     } finally {
       setFormSubmitting(false);
+    }
+  };
+
+  const handleMarkAddressVerified = async () => {
+    if (!accountToEdit) return;
+    setReconcilingAddress(true);
+    setFormError(null);
+    try {
+      const res = await invoiceService.reconcileAccountAddress(accountToEdit.id, {
+        officeAddress: {
+          officePlotNumber: modalFormData.officePlotNumber.trim() || null,
+          streetAddress: modalFormData.streetAddress.trim() || null,
+          city: modalFormData.city.trim() || null,
+          state: modalFormData.state.trim() || null,
+          pinCode: modalFormData.pinCode.trim() || null,
+          country: modalFormData.country.trim() || null,
+        },
+        billingAddressStructured: {
+          officePlotNumber: modalFormData.billingOfficePlotNumber.trim() || null,
+          streetAddress: modalFormData.billingStreetAddress.trim() || null,
+          city: modalFormData.billingCity.trim() || null,
+          state: modalFormData.billingState.trim() || null,
+          pinCode: modalFormData.billingPinCode.trim() || null,
+          country: modalFormData.billingCountry.trim() || null,
+        },
+        shippingAddressStructured: {
+          officePlotNumber: modalFormData.shippingOfficePlotNumber.trim() || null,
+          streetAddress: modalFormData.shippingStreetAddress.trim() || null,
+          city: modalFormData.shippingCity.trim() || null,
+          state: modalFormData.shippingState.trim() || null,
+          pinCode: modalFormData.shippingPinCode.trim() || null,
+          country: modalFormData.shippingCountry.trim() || null,
+        },
+        notes: modalFormData.addressReconciliationNotes.trim() || 'Reconciled in CRM Accounts Directory',
+        status: 'VERIFIED',
+      });
+      const updated = res.data?.account;
+      setModalFormData((prev) => ({
+        ...prev,
+        addressReconciliationStatus: updated?.addressReconciliationStatus || 'VERIFIED',
+      }));
+      fetchAccounts();
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      setFormError(
+        (typeof detail === 'object' ? detail.message : detail) ||
+        err.response?.data?.message ||
+        'Failed to mark addresses as verified.'
+      );
+    } finally {
+      setReconcilingAddress(false);
     }
   };
 
@@ -380,171 +514,171 @@ export default function CrmAccountsPage() {
       <div className="crm-table-card">
         <div className="crm-table-container">
           <table className="crm-table">
-          <thead>
-            <tr>
-              <th style={{ width: '130px' }}>Account ID</th>
-              <th>Company Name</th>
-              <th>Industry</th>
-              <th>Website & Email</th>
-              <th>Phone & Location</th>
-              <th style={{ width: '100px' }}>Status</th>
-              <th className="sticky-actions-col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
+            <thead>
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '3.5rem', color: 'var(--text-secondary)' }}>
-                  <RefreshCw size={26} className="spin" style={{ margin: '0 auto 0.75rem', display: 'block', color: 'var(--accent-primary)' }} />
-                  <span>Loading accounts...</span>
-                </td>
+                <th style={{ width: '130px' }}>Account ID</th>
+                <th>Company Name</th>
+                <th>Industry</th>
+                <th>Website & Email</th>
+                <th>Phone & Location</th>
+                <th style={{ width: '100px' }}>Status</th>
+                <th className="sticky-actions-col">Actions</th>
               </tr>
-            ) : accounts.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
-                  <Building2 size={40} color="#cbd5e1" style={{ margin: '0 auto 0.85rem', display: 'block' }} />
-                  <h4 style={{ margin: '0 0 0.4rem 0', color: 'var(--text-primary)', fontSize: '1.05rem' }}>No Accounts Found</h4>
-                  <p style={{ margin: 0, fontSize: '0.875rem' }}>
-                    {search ? `No accounts matching "${search}".` : 'No accounts registered yet. Click "New Account" to add one.'}
-                  </p>
-                </td>
-              </tr>
-            ) : (
-              accounts.map(acc => (
-                <tr key={acc.id}>
-                  {/* Account ID */}
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <button
-                      onClick={() => openDetailDrawer(acc)}
-                      className="crm-lead-id-link"
-                      title="View Account Details"
-                    >
-                      <span>{acc.accountId}</span>
-                    </button>
-                  </td>
-
-                  {/* Name */}
-                  <td>
-                    <button
-                      onClick={() => openDetailDrawer(acc)}
-                      style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }}
-                      title="View Account Details"
-                    >
-                      <span style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {acc.name}
-                      </span>
-                    </button>
-                    {acc.siteName && (
-                      <div style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 500 }}>
-                        Site: {acc.siteName}
-                      </div>
-                    )}
-                    {acc.address && (
-                      <div className="crm-cell-secondary" style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <MapPin size={11} /> {acc.address}
-                      </div>
-                    )}
-                  </td>
-
-                  {/* Industry */}
-                  <td>
-                    {acc.industry ? (
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        background: '#f1f5f9',
-                        color: '#334155'
-                      }}>
-                        {acc.industry}
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>—</span>
-                    )}
-                  </td>
-
-                  {/* Website & Email */}
-                  <td>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.82rem' }}>
-                      {acc.website && (
-                        <a
-                          href={acc.website.startsWith('http') ? acc.website : `https://${acc.website}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ color: 'var(--accent-primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                        >
-                          <Globe size={12} /> {acc.website.replace(/^https?:\/\//, '')}
-                        </a>
-                      )}
-                      {acc.email && (
-                        <div style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Mail size={12} /> {acc.email}
-                        </div>
-                      )}
-                      {!acc.website && !acc.email && <span style={{ color: 'var(--text-muted)' }}>—</span>}
-                    </div>
-                  </td>
-
-                  {/* Phone & Location */}
-                  <td>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.82rem' }}>
-                      {acc.phone && (
-                        <div style={{ color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Phone size={12} /> {acc.phone}
-                        </div>
-                      )}
-                      {acc.location && (
-                        <div style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <MapPin size={12} /> {acc.location}
-                        </div>
-                      )}
-                      {!acc.phone && !acc.location && <span style={{ color: 'var(--text-muted)' }}>—</span>}
-                    </div>
-                  </td>
-
-                  {/* Status */}
-                  <td>
-                    <span style={{
-                      padding: '2px 8px',
-                      borderRadius: '12px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      background: acc.isActive !== false ? '#ecfdf5' : '#f1f5f9',
-                      color: acc.isActive !== false ? '#065f46' : '#64748b'
-                    }}>
-                      {acc.isActive !== false ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-
-                  {/* Actions */}
-                  <td className="sticky-actions-col">
-                    <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                      <button
-                        onClick={() => openDetailDrawer(acc)}
-                        className="crm-btn crm-btn-secondary crm-btn-sm"
-                        title="View details"
-                      >
-                        View
-                      </button>
-                      {canEdit && (
-                        <button
-                          onClick={() => openEditModal(acc)}
-                          className="crm-btn crm-btn-secondary crm-btn-sm"
-                          title="Edit Account"
-                        >
-                          <Edit size={13} />
-                          <span>Edit</span>
-                        </button>
-                      )}
-                    </div>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '3.5rem', color: 'var(--text-secondary)' }}>
+                    <RefreshCw size={26} className="spin" style={{ margin: '0 auto 0.75rem', display: 'block', color: 'var(--accent-primary)' }} />
+                    <span>Loading accounts...</span>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : accounts.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
+                    <Building2 size={40} color="#cbd5e1" style={{ margin: '0 auto 0.85rem', display: 'block' }} />
+                    <h4 style={{ margin: '0 0 0.4rem 0', color: 'var(--text-primary)', fontSize: '1.05rem' }}>No Accounts Found</h4>
+                    <p style={{ margin: 0, fontSize: '0.875rem' }}>
+                      {search ? `No accounts matching "${search}".` : 'No accounts registered yet. Click "New Account" to add one.'}
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                accounts.map(acc => (
+                  <tr key={acc.id}>
+                    {/* Account ID */}
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <button
+                        onClick={() => openDetailDrawer(acc)}
+                        className="crm-lead-id-link"
+                        title="View Account Details"
+                      >
+                        <span>{acc.accountId}</span>
+                      </button>
+                    </td>
+
+                    {/* Name */}
+                    <td>
+                      <button
+                        onClick={() => openDetailDrawer(acc)}
+                        style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }}
+                        title="View Account Details"
+                      >
+                        <span style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                          {acc.name}
+                        </span>
+                      </button>
+                      {acc.siteName && (
+                        <div style={{ fontSize: '0.78rem', color: '#0284c7', fontWeight: 500 }}>
+                          Site: {acc.siteName}
+                        </div>
+                      )}
+                      {acc.address && (
+                        <div className="crm-cell-secondary" style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                          <MapPin size={11} /> {acc.address}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Industry */}
+                    <td>
+                      {acc.industry ? (
+                        <span style={{
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          background: '#f1f5f9',
+                          color: '#334155'
+                        }}>
+                          {acc.industry}
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>—</span>
+                      )}
+                    </td>
+
+                    {/* Website & Email */}
+                    <td>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.82rem' }}>
+                        {acc.website && (
+                          <a
+                            href={acc.website.startsWith('http') ? acc.website : `https://${acc.website}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: 'var(--accent-primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          >
+                            <Globe size={12} /> {acc.website.replace(/^https?:\/\//, '')}
+                          </a>
+                        )}
+                        {acc.email && (
+                          <div style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Mail size={12} /> {acc.email}
+                          </div>
+                        )}
+                        {!acc.website && !acc.email && <span style={{ color: 'var(--text-muted)' }}>—</span>}
+                      </div>
+                    </td>
+
+                    {/* Phone & Location */}
+                    <td>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.82rem' }}>
+                        {acc.phone && (
+                          <div style={{ color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Phone size={12} /> {acc.phone}
+                          </div>
+                        )}
+                        {acc.location && (
+                          <div style={{ color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <MapPin size={12} /> {acc.location}
+                          </div>
+                        )}
+                        {!acc.phone && !acc.location && <span style={{ color: 'var(--text-muted)' }}>—</span>}
+                      </div>
+                    </td>
+
+                    {/* Status */}
+                    <td>
+                      <span style={{
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        background: acc.isActive !== false ? '#ecfdf5' : '#f1f5f9',
+                        color: acc.isActive !== false ? '#065f46' : '#64748b'
+                      }}>
+                        {acc.isActive !== false ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+
+                    {/* Actions */}
+                    <td className="sticky-actions-col">
+                      <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                        <button
+                          onClick={() => openDetailDrawer(acc)}
+                          className="crm-btn crm-btn-secondary crm-btn-sm"
+                          title="View details"
+                        >
+                          View
+                        </button>
+                        {canEdit && (
+                          <button
+                            onClick={() => openEditModal(acc)}
+                            className="crm-btn crm-btn-secondary crm-btn-sm"
+                            title="Edit Account"
+                          >
+                            <Edit size={13} />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
 
         {/* Standard Pagination Footer inside Table Card */}
         <Pagination
@@ -590,6 +724,41 @@ export default function CrmAccountsPage() {
             </div>
 
             <form onSubmit={handleSaveAccount} noValidate style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', padding: '0.75rem 1.5rem 0', borderBottom: '1px solid #e2e8f0', background: '#f8fafc' }}>
+                <button
+                  type="button"
+                  onClick={() => setAccountModalTab('general')}
+                  style={{
+                    padding: '0.55rem 1rem',
+                    border: 'none',
+                    borderBottom: accountModalTab === 'general' ? '2px solid #2563eb' : '2px solid transparent',
+                    background: 'transparent',
+                    color: accountModalTab === 'general' ? '#1d4ed8' : '#64748b',
+                    fontWeight: 600,
+                    fontSize: '0.88rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  General & Hierarchy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountModalTab('addresses')}
+                  style={{
+                    padding: '0.55rem 1rem',
+                    border: 'none',
+                    borderBottom: accountModalTab === 'addresses' ? '2px solid #2563eb' : '2px solid transparent',
+                    background: 'transparent',
+                    color: accountModalTab === 'addresses' ? '#1d4ed8' : '#64748b',
+                    fontWeight: 600,
+                    fontSize: '0.88rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Structured Addresses
+                </button>
+              </div>
+
               <div className="modal-body" style={{ flex: 1, overflowY: 'auto', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {formError && (
                   <div style={{
@@ -608,315 +777,386 @@ export default function CrmAccountsPage() {
                   </div>
                 )}
 
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>
-                    Company / Account Name <span style={{ color: 'var(--danger)' }}>*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className={`form-control ${fieldErrors.name ? 'is-invalid' : ''}`}
-                    placeholder="e.g. Praj Industries Ltd."
-                    value={modalFormData.name}
-                    onChange={e => setModalFormData({ ...modalFormData, name: e.target.value })}
-                    required
-                  />
-                  {fieldErrors.name && (
-                    <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '0.25rem' }}>{fieldErrors.name}</div>
-                  )}
-                </div>
+                {accountModalTab === 'general' && (
+                  <>
 
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>Client Site Name</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. Pune Plant / Unit 2"
-                    value={modalFormData.siteName}
-                    onChange={e => setModalFormData({ ...modalFormData, siteName: e.target.value })}
-                  />
-                  <small style={{ color: 'var(--text-muted)' }}>Facility, site, or branch name if this account represents a specific site</small>
-                </div>
-
-                {/* Potential Duplicate / Matching Accounts Panel */}
-                {matchingAccounts.length > 0 && (
-                  <div style={{
-                    padding: '0.85rem 1rem',
-                    background: '#fffbeb',
-                    border: '1px solid #fde68a',
-                    borderRadius: '10px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.65rem'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#92400e', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <AlertCircle size={15} />
-                        Potential Matching Accounts Found ({matchingAccounts.length})
-                      </span>
-                      {isSearchingMatches && (
-                        <span style={{ fontSize: '0.75rem', color: '#b45309' }}>Searching...</span>
+                    <div className="form-group">
+                      <label className="form-label" style={{ fontWeight: 600 }}>
+                        Company / Account Name <span style={{ color: 'var(--danger)' }}>*</span>
+                      </label>
+                      <input
+                        type="text"
+                        className={`form-control ${fieldErrors.name ? 'is-invalid' : ''}`}
+                        placeholder="e.g. Praj Industries Ltd."
+                        value={modalFormData.name}
+                        onChange={e => setModalFormData({ ...modalFormData, name: e.target.value })}
+                        required
+                      />
+                      {fieldErrors.name && (
+                        <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '0.25rem' }}>{fieldErrors.name}</div>
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '160px', overflowY: 'auto' }}>
-                      {matchingAccounts.map(m => (
-                        <div key={m.id} style={{
-                          padding: '0.6rem 0.8rem',
-                          background: '#ffffff',
-                          border: '1px solid #fef3c7',
-                          borderRadius: '8px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.5rem'
-                        }}>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                              <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>{m.name}</span>
-                              <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', background: '#eff6ff', padding: '1px 5px', borderRadius: '4px' }}>
-                                {m.accountId}
-                              </span>
-                            </div>
-                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '2px' }}>
-                              {m.matchReasons?.map((r, idx) => (
-                                <span key={idx} style={{ fontSize: '0.7rem', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: '4px', fontWeight: 500 }}>
-                                  {r}
-                                </span>
-                              ))}
-                              {m.website && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{m.website}</span>}
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsCreateModalOpen(false);
-                              openDetailDrawer(m);
-                            }}
-                            className="crm-btn crm-btn-secondary crm-btn-sm"
-                            style={{ flexShrink: 0, fontSize: '0.75rem' }}
-                          >
-                            Select Existing
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.25rem', borderTop: '1px dashed #fde68a' }}>
+                    <div className="form-group">
+                      <label className="form-label" style={{ fontWeight: 600 }}>Client Site Name</label>
                       <input
-                        type="checkbox"
-                        id="confirmDuplicateAccount"
-                        checked={modalFormData.confirmDuplicate}
-                        onChange={e => setModalFormData({ ...modalFormData, confirmDuplicate: e.target.checked })}
-                        style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                        type="text"
+                        className="form-control"
+                        placeholder="e.g. Pune Plant / Unit 2"
+                        value={modalFormData.siteName}
+                        onChange={e => setModalFormData({ ...modalFormData, siteName: e.target.value })}
                       />
-                      <label htmlFor="confirmDuplicateAccount" style={{ margin: 0, fontSize: '0.8rem', fontWeight: 600, color: '#78350f', cursor: 'pointer' }}>
-                        This is a legitimate distinct account with a similar name
-                      </label>
+                      <small style={{ color: 'var(--text-muted)' }}>Facility, site, or branch name if this account represents a specific site</small>
                     </div>
-                  </div>
+
+                    {/* Potential Duplicate / Matching Accounts Panel */}
+                    {matchingAccounts.length > 0 && (
+                      <div style={{
+                        padding: '0.85rem 1rem',
+                        background: '#fffbeb',
+                        border: '1px solid #fde68a',
+                        borderRadius: '10px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.65rem'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#92400e', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <AlertCircle size={15} />
+                            Potential Matching Accounts Found ({matchingAccounts.length})
+                          </span>
+                          {isSearchingMatches && (
+                            <span style={{ fontSize: '0.75rem', color: '#b45309' }}>Searching...</span>
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '160px', overflowY: 'auto' }}>
+                          {matchingAccounts.map(m => (
+                            <div key={m.id} style={{
+                              padding: '0.6rem 0.8rem',
+                              background: '#ffffff',
+                              border: '1px solid #fef3c7',
+                              borderRadius: '8px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '0.5rem'
+                            }}>
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                  <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>{m.name}</span>
+                                  <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', background: '#eff6ff', padding: '1px 5px', borderRadius: '4px' }}>
+                                    {m.accountId}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '2px' }}>
+                                  {m.matchReasons?.map((r, idx) => (
+                                    <span key={idx} style={{ fontSize: '0.7rem', background: '#fef3c7', color: '#92400e', padding: '1px 6px', borderRadius: '4px', fontWeight: 500 }}>
+                                      {r}
+                                    </span>
+                                  ))}
+                                  {m.website && <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{m.website}</span>}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsCreateModalOpen(false);
+                                  openDetailDrawer(m);
+                                }}
+                                className="crm-btn crm-btn-secondary crm-btn-sm"
+                                style={{ flexShrink: 0, fontSize: '0.75rem' }}
+                              >
+                                Select Existing
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.25rem', borderTop: '1px dashed #fde68a' }}>
+                          <input
+                            type="checkbox"
+                            id="confirmDuplicateAccount"
+                            checked={modalFormData.confirmDuplicate}
+                            onChange={e => setModalFormData({ ...modalFormData, confirmDuplicate: e.target.checked })}
+                            style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                          />
+                          <label htmlFor="confirmDuplicateAccount" style={{ margin: 0, fontSize: '0.8rem', fontWeight: 600, color: '#78350f', cursor: 'pointer' }}>
+                            This is a legitimate distinct account with a similar name
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>Industry</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. Bio-Energy, Distilleries, Dairy"
+                          value={modalFormData.industry}
+                          onChange={e => setModalFormData({ ...modalFormData, industry: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>Website</label>
+                        <input
+                          type="text"
+                          className={`form-control ${fieldErrors.website ? 'is-invalid' : ''}`}
+                          placeholder="e.g. praj.net"
+                          value={modalFormData.website}
+                          onChange={e => setModalFormData({ ...modalFormData, website: e.target.value })}
+                        />
+                        {fieldErrors.website && (
+                          <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '0.25rem' }}>{fieldErrors.website}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>Company Phone</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder="e.g. +91 20 7180 2000"
+                          value={modalFormData.phone}
+                          onChange={e => setModalFormData({ ...modalFormData, phone: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>Company Email</label>
+                        <input
+                          type="email"
+                          className={`form-control ${fieldErrors.email ? 'is-invalid' : ''}`}
+                          placeholder="e.g. info@praj.net"
+                          value={modalFormData.email}
+                          onChange={e => setModalFormData({ ...modalFormData, email: e.target.value })}
+                        />
+                        {fieldErrors.email && (
+                          <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '0.25rem' }}>{fieldErrors.email}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label" style={{ fontWeight: 600 }}>Office / Plant Location</label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        placeholder="e.g. Pune, Maharashtra, India"
+                        value={modalFormData.location}
+                        onChange={e => setModalFormData({ ...modalFormData, location: e.target.value })}
+                      />
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>Business Area</label>
+                        <select
+                          className="form-control"
+                          value={modalFormData.businessArea}
+                          onChange={e => setModalFormData({ ...modalFormData, businessArea: e.target.value })}
+                        >
+                          <option value="">Select Business Area</option>
+                          <option value="Biogas">Biogas</option>
+                          <option value="WWT">WWT (Wastewater Treatment)</option>
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>Parent Account</label>
+                        <select
+                          className="form-control"
+                          value={modalFormData.parentAccountId}
+                          onChange={e =>
+                            setModalFormData({
+                              ...modalFormData,
+                              parentAccountId: e.target.value,
+                              addressSync: false
+                            })
+                          }
+                        >
+                          <option value="">No Parent Account</option>
+                          {accounts
+                            .filter(a => !accountToEdit || a.id !== accountToEdit.id)
+                            .map(a => (
+                              <option key={a.id} value={a.id}>
+                                {a.name} ({a.accountId})
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {accountToEdit && modalFormData.parentAccountId && modalFormData.parentAccountId !== originalParentId && (
+                      <div
+                        style={{
+                          padding: '0.85rem 1rem',
+                          background: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          borderRadius: '8px',
+                          fontSize: '0.84rem',
+                          color: '#1e3a8a'
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, marginBottom: '0.35rem' }}>
+                          Parent Account Changed (P3-DEC-04)
+                        </div>
+                        <p style={{ margin: '0 0 0.5rem', fontSize: '0.8rem', color: '#1e40af' }}>
+                          By default, existing child addresses are preserved when switching Parent Accounts.
+                        </p>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(modalFormData.addressSync)}
+                            onChange={e => setModalFormData({ ...modalFormData, addressSync: e.target.checked })}
+                          />
+                          <span>Sync Office, Billing, and Shipping addresses from the new Parent Account</span>
+                        </label>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>GST Number</label>
+                        <input
+                          type="text"
+                          maxLength={30}
+                          className="form-control"
+                          placeholder="e.g. 27AAAAA0000A1Z5"
+                          value={modalFormData.gstNumber}
+                          onChange={e => setModalFormData({ ...modalFormData, gstNumber: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label" style={{ fontWeight: 600 }}>PAN Number</label>
+                        <input
+                          type="text"
+                          maxLength={20}
+                          className="form-control"
+                          placeholder="e.g. AAAAA0000A"
+                          value={modalFormData.panNumber}
+                          onChange={e => setModalFormData({ ...modalFormData, panNumber: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
+                    {accountToEdit && (
+                      <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                        <input
+                          type="checkbox"
+                          id="accountIsActive"
+                          checked={modalFormData.isActive}
+                          onChange={e => setModalFormData({ ...modalFormData, isActive: e.target.checked })}
+                          style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                        />
+                        <label htmlFor="accountIsActive" style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+                          Account is Active
+                        </label>
+                      </div>
+                    )}
+                  </>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Industry</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Bio-Energy, Distilleries, Dairy"
-                      value={modalFormData.industry}
-                      onChange={e => setModalFormData({ ...modalFormData, industry: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Website</label>
-                    <input
-                      type="text"
-                      className={`form-control ${fieldErrors.website ? 'is-invalid' : ''}`}
-                      placeholder="e.g. praj.net"
-                      value={modalFormData.website}
-                      onChange={e => setModalFormData({ ...modalFormData, website: e.target.value })}
-                    />
-                    {fieldErrors.website && (
-                      <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '0.25rem' }}>{fieldErrors.website}</div>
-                    )}
-                  </div>
-                </div>
+                {accountModalTab === 'addresses' && (
+                  <>
+                    {/* Reconciliation Status Bar */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div>
+                        <span style={{ fontSize: '0.78rem', color: '#64748b', marginRight: '0.5rem' }}>Reconciliation Status:</span>
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            background: modalFormData.addressReconciliationStatus === 'VERIFIED' ? '#dcfce7' : modalFormData.addressReconciliationStatus === 'PARTIALLY_RECONCILED' ? '#fef3c7' : '#e2e8f0',
+                            color: modalFormData.addressReconciliationStatus === 'VERIFIED' ? '#166534' : modalFormData.addressReconciliationStatus === 'PARTIALLY_RECONCILED' ? '#92400e' : '#334155'
+                          }}
+                        >
+                          {modalFormData.addressReconciliationStatus || 'NOT_REVIEWED'}
+                        </span>
+                      </div>
+                      {accountToEdit && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAddressVerified}
+                          disabled={reconcilingAddress}
+                          className="crm-btn crm-btn-secondary crm-btn-sm"
+                        >
+                          <CheckCircle2 size={14} />
+                          {reconcilingAddress ? 'Verifying...' : 'Mark Verified'}
+                        </button>
+                      )}
+                    </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Company Phone</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. +91 20 7180 2000"
-                      value={modalFormData.phone}
-                      onChange={e => setModalFormData({ ...modalFormData, phone: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Company Email</label>
-                    <input
-                      type="email"
-                      className={`form-control ${fieldErrors.email ? 'is-invalid' : ''}`}
-                      placeholder="e.g. info@praj.net"
-                      value={modalFormData.email}
-                      onChange={e => setModalFormData({ ...modalFormData, email: e.target.value })}
-                    />
-                    {fieldErrors.email && (
-                      <div style={{ color: '#dc2626', fontSize: '0.75rem', marginTop: '0.25rem' }}>{fieldErrors.email}</div>
-                    )}
-                  </div>
-                </div>
+                    {/* Office Address */}
+                    <div style={{ padding: '0.85rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.65rem' }}>Office Address</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="Plot / Office No." value={modalFormData.officePlotNumber} onChange={e => setModalFormData({ ...modalFormData, officePlotNumber: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Street / Area" value={modalFormData.streetAddress} onChange={e => setModalFormData({ ...modalFormData, streetAddress: e.target.value })} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="City" value={modalFormData.city} onChange={e => setModalFormData({ ...modalFormData, city: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="State" value={modalFormData.state} onChange={e => setModalFormData({ ...modalFormData, state: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="PIN Code" value={modalFormData.pinCode} onChange={e => setModalFormData({ ...modalFormData, pinCode: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Country" value={modalFormData.country} onChange={e => setModalFormData({ ...modalFormData, country: e.target.value })} />
+                      </div>
+                    </div>
 
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>Office / Plant Location</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. Pune, Maharashtra, India"
-                    value={modalFormData.location}
-                    onChange={e => setModalFormData({ ...modalFormData, location: e.target.value })}
-                  />
-                </div>
+                    {/* Billing Address */}
+                    <div style={{ padding: '0.85rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.65rem' }}>Billing Address</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="Plot / Office No." value={modalFormData.billingOfficePlotNumber} onChange={e => setModalFormData({ ...modalFormData, billingOfficePlotNumber: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Street / Area" value={modalFormData.billingStreetAddress} onChange={e => setModalFormData({ ...modalFormData, billingStreetAddress: e.target.value })} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="City" value={modalFormData.billingCity} onChange={e => setModalFormData({ ...modalFormData, billingCity: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="State" value={modalFormData.billingState} onChange={e => setModalFormData({ ...modalFormData, billingState: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="PIN Code" value={modalFormData.billingPinCode} onChange={e => setModalFormData({ ...modalFormData, billingPinCode: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Country" value={modalFormData.billingCountry} onChange={e => setModalFormData({ ...modalFormData, billingCountry: e.target.value })} />
+                      </div>
+                    </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Business Area</label>
-                    <select
-                      className="form-control"
-                      value={modalFormData.businessArea}
-                      onChange={e => setModalFormData({ ...modalFormData, businessArea: e.target.value })}
-                    >
-                      <option value="">Select Business Area</option>
-                      <option value="Biogas">Biogas</option>
-                      <option value="WWT">WWT (Wastewater Treatment)</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Parent Account</label>
-                    <select
-                      className="form-control"
-                      value={modalFormData.parentAccountId}
-                      onChange={e => setModalFormData({ ...modalFormData, parentAccountId: e.target.value })}
-                    >
-                      <option value="">No Parent Account</option>
-                      {accounts
-                        .filter(a => !accountToEdit || a.id !== accountToEdit.id)
-                        .map(a => (
-                          <option key={a.id} value={a.id}>
-                            {a.name} ({a.accountId})
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                </div>
+                    {/* Shipping Address */}
+                    <div style={{ padding: '0.85rem', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', marginBottom: '0.65rem' }}>Shipping Address</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="Plot / Office No." value={modalFormData.shippingOfficePlotNumber} onChange={e => setModalFormData({ ...modalFormData, shippingOfficePlotNumber: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Street / Area" value={modalFormData.shippingStreetAddress} onChange={e => setModalFormData({ ...modalFormData, shippingStreetAddress: e.target.value })} />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <input type="text" className="form-control" placeholder="City" value={modalFormData.shippingCity} onChange={e => setModalFormData({ ...modalFormData, shippingCity: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="State" value={modalFormData.shippingState} onChange={e => setModalFormData({ ...modalFormData, shippingState: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="PIN Code" value={modalFormData.shippingPinCode} onChange={e => setModalFormData({ ...modalFormData, shippingPinCode: e.target.value })} />
+                        <input type="text" className="form-control" placeholder="Country" value={modalFormData.shippingCountry} onChange={e => setModalFormData({ ...modalFormData, shippingCountry: e.target.value })} />
+                      </div>
+                    </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>City</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Pune"
-                      value={modalFormData.city}
-                      onChange={e => setModalFormData({ ...modalFormData, city: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>State</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. Maharashtra"
-                      value={modalFormData.state}
-                      onChange={e => setModalFormData({ ...modalFormData, state: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Country</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. India"
-                      value={modalFormData.country}
-                      onChange={e => setModalFormData({ ...modalFormData, country: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>GST Number</label>
-                    <input
-                      type="text"
-                      maxLength={30}
-                      className="form-control"
-                      placeholder="e.g. 27AAAAA0000A1Z5"
-                      value={modalFormData.gstNumber}
-                      onChange={e => setModalFormData({ ...modalFormData, gstNumber: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>PAN Number</label>
-                    <input
-                      type="text"
-                      maxLength={20}
-                      className="form-control"
-                      placeholder="e.g. AAAAA0000A"
-                      value={modalFormData.panNumber}
-                      onChange={e => setModalFormData({ ...modalFormData, panNumber: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Billing Address</label>
-                    <textarea
-                      className="form-control"
-                      rows={2}
-                      placeholder="Official billing address..."
-                      value={modalFormData.billingAddress}
-                      onChange={e => setModalFormData({ ...modalFormData, billingAddress: e.target.value })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" style={{ fontWeight: 600 }}>Shipping Address</label>
-                    <textarea
-                      className="form-control"
-                      rows={2}
-                      placeholder="Plant or delivery shipping address..."
-                      value={modalFormData.shippingAddress}
-                      onChange={e => setModalFormData({ ...modalFormData, shippingAddress: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>Street Address</label>
-                  <textarea
-                    className="form-control"
-                    rows={2}
-                    placeholder="Postal address, industrial estate, plot number..."
-                    value={modalFormData.address}
-                    onChange={e => setModalFormData({ ...modalFormData, address: e.target.value })}
-                  />
-                </div>
-
-                {accountToEdit && (
-                  <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                    <input
-                      type="checkbox"
-                      id="accountIsActive"
-                      checked={modalFormData.isActive}
-                      onChange={e => setModalFormData({ ...modalFormData, isActive: e.target.checked })}
-                      style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                    />
-                    <label htmlFor="accountIsActive" style={{ margin: 0, fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
-                      Account is Active
-                    </label>
-                  </div>
+                    {/* Preserved Legacy Addresses */}
+                    <div style={{ padding: '0.85rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#475569', marginBottom: '0.5rem' }}>
+                        Legacy Address Values (Preserved read-only for existing accounts per P3-DEC-05)
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+                        <textarea className="form-control" rows={2} readOnly={Boolean(accountToEdit)} placeholder="Legacy Street Address" value={modalFormData.address} onChange={e => setModalFormData({ ...modalFormData, address: e.target.value })} />
+                        <textarea className="form-control" rows={2} readOnly={Boolean(accountToEdit)} placeholder="Legacy Billing Address" value={modalFormData.billingAddress} onChange={e => setModalFormData({ ...modalFormData, billingAddress: e.target.value })} />
+                        <textarea className="form-control" rows={2} readOnly={Boolean(accountToEdit)} placeholder="Legacy Shipping Address" value={modalFormData.shippingAddress} onChange={e => setModalFormData({ ...modalFormData, shippingAddress: e.target.value })} />
+                      </div>
+                      <input
+                        type="text"
+                        className="form-control"
+                        style={{ marginTop: '0.6rem' }}
+                        placeholder="Reconciliation notes..."
+                        value={modalFormData.addressReconciliationNotes}
+                        onChange={e => setModalFormData({ ...modalFormData, addressReconciliationNotes: e.target.value })}
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -1064,9 +1304,40 @@ export default function CrmAccountsPage() {
                 </div>
 
                 <div>
-                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600 }}>Location / Address</div>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 500, marginTop: '2px' }}>
-                    {[selectedAccountDetail.location, selectedAccountDetail.address].filter(Boolean).join(' • ') || '—'}
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600 }}>Address Reconciliation</div>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 600, marginTop: '2px', color: selectedAccountDetail.addressReconciliationStatus === 'VERIFIED' ? '#15803d' : '#b45309' }}>
+                    {selectedAccountDetail.addressReconciliationStatus || 'NOT_REVIEWED'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Structured Office / Billing / Shipping Addresses */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem' }}>
+                <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#475569' }}>Office Address</div>
+                  <div style={{ fontSize: '0.82rem', color: '#0f172a', marginTop: '4px' }}>
+                    {selectedAccountDetail.officeAddress?.formatted ||
+                      [selectedAccountDetail.officePlotNumber, selectedAccountDetail.streetAddress, selectedAccountDetail.city, selectedAccountDetail.state, selectedAccountDetail.pinCode, selectedAccountDetail.country].filter(Boolean).join(', ') ||
+                      selectedAccountDetail.address ||
+                      '—'}
+                  </div>
+                </div>
+                <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#475569' }}>Billing Address</div>
+                  <div style={{ fontSize: '0.82rem', color: '#0f172a', marginTop: '4px' }}>
+                    {selectedAccountDetail.billingAddressStructured?.formatted ||
+                      [selectedAccountDetail.billingOfficePlotNumber, selectedAccountDetail.billingStreetAddress, selectedAccountDetail.billingCity, selectedAccountDetail.billingState, selectedAccountDetail.billingPinCode, selectedAccountDetail.billingCountry].filter(Boolean).join(', ') ||
+                      selectedAccountDetail.billingAddress ||
+                      '—'}
+                  </div>
+                </div>
+                <div style={{ background: '#f8fafc', padding: '0.85rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', fontWeight: 700, color: '#475569' }}>Shipping Address</div>
+                  <div style={{ fontSize: '0.82rem', color: '#0f172a', marginTop: '4px' }}>
+                    {selectedAccountDetail.shippingAddressStructured?.formatted ||
+                      [selectedAccountDetail.shippingOfficePlotNumber, selectedAccountDetail.shippingStreetAddress, selectedAccountDetail.shippingCity, selectedAccountDetail.shippingState, selectedAccountDetail.shippingPinCode, selectedAccountDetail.shippingCountry].filter(Boolean).join(', ') ||
+                      selectedAccountDetail.shippingAddress ||
+                      '—'}
                   </div>
                 </div>
               </div>

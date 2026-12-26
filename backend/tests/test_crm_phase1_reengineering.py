@@ -55,7 +55,7 @@ def test_create_lead_with_company_only(setup_reengineering_env):
     lead = res.json()["lead"]
     assert lead["leadName"] is None
     assert lead["companyName"] == f"Acme Bio Solutions {ts}"
-    assert lead["displayName"] == lead["leadId"]  # Fallback display is leadId
+    assert lead["displayName"] == lead["companyName"]  # Company name takes precedence over leadId fallback
 
 
 def test_reject_when_both_topic_and_company_omitted(setup_reengineering_env):
@@ -229,7 +229,7 @@ def test_lead_details_persistence_on_reload(setup_reengineering_env):
     assert fetched_lead["companyEmail"] == f"info_{ts}@greenfuture.test"
     assert fetched_lead["leadSource"] == "In-Person Meeting"
     assert fetched_lead["rating"] == "Hot"
-    assert fetched_lead["clientStatus"] == "New"
+    assert "clientStatus" not in fetched_lead
     assert fetched_lead["industry"] == "Renewable Energy"
     assert fetched_lead["numberOfEmployees"] == 250
     assert fetched_lead["currency"] == "INR"

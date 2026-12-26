@@ -14,7 +14,7 @@ def test_new_lead_defaults_to_enquiry(client: TestClient, auth_headers: dict):
     res = client.post("/api/v1/crm/leads", json=payload, headers=auth_headers)
     assert res.status_code in (200, 201), f"Create lead failed: {res.text}"
     data = res.json()["lead"]
-    assert data["lifecycleStatus"] == "Enquiry", f"Expected Enquiry, got {data['lifecycleStatus']}"
+    assert data["lifecycleStatus"] == "New", f"Expected New, got {data['lifecycleStatus']}"
 
 
 def test_six_approved_lead_statuses_accepted(client: TestClient, auth_headers: dict):
@@ -29,7 +29,7 @@ def test_six_approved_lead_statuses_accepted(client: TestClient, auth_headers: d
     assert create_res.status_code in (200, 201)
     lead_id = create_res.json()["lead"]["id"]
 
-    approved_statuses = ["Enquiry", "Offer", "Negotiation", "Supply", "Payment", "Dormant"]
+    approved_statuses = ["New", "Contacted", "In Discussion", "Qualified", "Disqualified", "Dormant"]
     for status in approved_statuses:
         status_payload = {
             "status": status,
@@ -52,7 +52,7 @@ def test_unapproved_lead_status_rejected(client: TestClient, auth_headers: dict)
     assert create_res.status_code in (200, 201)
     lead_id = create_res.json()["lead"]["id"]
 
-    unapproved_statuses = ["Qualified", "Disqualified", "Proposal", "Won", "Lost", "Closed", "RandomStatus"]
+    unapproved_statuses = ["Enquiry", "Proposal", "Won", "Lost", "Closed", "RandomStatus"]
     for unapproved in unapproved_statuses:
         res = client.post(
             f"/api/v1/crm/leads/{lead_id}/status",
@@ -82,14 +82,14 @@ def test_dormant_reactivation_and_audit_history(client: TestClient, auth_headers
     assert res_dormant.status_code == 200
     assert res_dormant.json()["lead"]["lifecycleStatus"] == "Dormant"
 
-    # Reactivate to Negotiation
+    # Reactivate to In Discussion
     res_reactivate = client.post(
         f"/api/v1/crm/leads/{lead_id}/status",
-        json={"status": "Negotiation", "remarks": "Customer requested active follow-up"},
+        json={"status": "In Discussion", "remarks": "Customer requested active follow-up"},
         headers=auth_headers
     )
     assert res_reactivate.status_code == 200
-    assert res_reactivate.json()["lead"]["lifecycleStatus"] == "Negotiation"
+    assert res_reactivate.json()["lead"]["lifecycleStatus"] == "In Discussion"
 
 
 def test_lead_qualification_decoupled_status(client: TestClient, auth_headers: dict):
@@ -130,9 +130,8 @@ def test_lead_qualification_decoupled_status(client: TestClient, auth_headers: d
     assert lead_res.status_code == 200
     lead_data = lead_res.json()["lead"]
 
-    # Must NOT be "Qualified"; should be "Negotiation" (or an approved status)
-    assert lead_data["lifecycleStatus"] in ("Negotiation", "Offer", "Supply", "Payment", "Enquiry")
-    assert lead_data["lifecycleStatus"] != "Qualified"
+    # Qualification sets lifecycleStatus to Qualified (approved lead status)
+    assert lead_data["lifecycleStatus"] == "Qualified"
     assert lead_data.get("isQualified") is True
     assert lead_data.get("qualifiedAt") is not None
     assert len(lead_data.get("opportunities", [])) >= 1
@@ -155,7 +154,7 @@ def test_multiple_opportunities_per_lead(client: TestClient, auth_headers: dict)
     opp1_payload = {
         "name": "Consultancy Assessment 2026",
         "estimatedValue": 150000.0,
-        "stage": "Qualify",
+        "stage": "Enquiry",
         "subStatus": "Waiting for revised quotation",
         "description": "Initial plant feasibility"
     }
@@ -167,7 +166,7 @@ def test_multiple_opportunities_per_lead(client: TestClient, auth_headers: dict)
     opp2_payload = {
         "name": "Sample Testing Batch A",
         "estimatedValue": 45000.0,
-        "stage": "Develop",
+        "stage": "Offer",
         "subStatus": "Sample collection to be scheduled",
         "description": "Lab testing for 5 digester samples"
     }
@@ -260,16 +259,16 @@ def test_opportunity_closure_records_actor_and_reason(client: TestClient, auth_h
     )
     opp_id = opp_res.json()["opportunity"]["id"]
 
-    # Close as Lost with reason
+    # Close as Lost with reason at current stage (Enquiry)
     loss_reason = "Budget reallocated to internal manufacturing expansion."
     stage_res = client.post(
         f"/api/v1/crm/opportunities/{opp_id}/stage",
-        json={"newStage": "Close", "status": "Lost", "lossReason": loss_reason},
+        json={"newStage": "Enquiry", "status": "Lost", "lossReason": loss_reason},
         headers=auth_headers
     )
     assert stage_res.status_code == 200, f"Stage change failed: {stage_res.text}"
     closed_opp = stage_res.json()["opportunity"]
-    assert closed_opp["stage"] == "Close"
+    assert closed_opp["stage"] == "Enquiry"
     assert closed_opp["status"] == "Lost"
     assert closed_opp["lossReason"] == loss_reason
 

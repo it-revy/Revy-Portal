@@ -1,7 +1,7 @@
 """Add status_remarks_submitted_at to mis_records
 
 Revision ID: b5c6d7e8f9a0
-Revises: a4b5c6d7e8f9
+Revises: a4b5c6d7e8f0
 Create Date: 2026-12-21 15:50:00.000000
 
 """
@@ -12,7 +12,7 @@ from sqlalchemy.engine.reflection import Inspector
 
 
 revision: str = 'b5c6d7e8f9a0'
-down_revision: Union[str, None] = 'a4b5c6d7e8f9'
+down_revision: Union[str, None] = 'a4b5c6d7e8f0'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

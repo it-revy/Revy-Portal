@@ -99,6 +99,23 @@ export const crmService = {
     return API.post(`/crm/opportunities/${id}/stage`, data);
   },
 
+  // Independent Opportunity Items (strictly separate from Quotation Items)
+  getOpportunityItems: async (oppId) => {
+    return API.get(`/crm/opportunities/${oppId}/items`);
+  },
+
+  addOpportunityItem: async (oppId, data) => {
+    return API.post(`/crm/opportunities/${oppId}/items`, data);
+  },
+
+  updateOpportunityItem: async (oppId, itemId, data) => {
+    return API.put(`/crm/opportunities/${oppId}/items/${itemId}`, data);
+  },
+
+  deleteOpportunityItem: async (oppId, itemId) => {
+    return API.delete(`/crm/opportunities/${oppId}/items/${itemId}`);
+  },
+
   reopenOpportunity: async (id, data) => {
     return API.post(`/crm/opportunities/${id}/reopen`, data);
   },

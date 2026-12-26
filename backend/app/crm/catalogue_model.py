@@ -120,11 +120,15 @@ class TestingMethod(Base):
 
 class Currency(Base):
     __tablename__ = "crm_currencies"
+    __table_args__ = (
+        CheckConstraint("exchange_rate > 0", name="ck_crm_currency_exchange_rate_pos"),
+    )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     code = Column(String(10), unique=True, nullable=False, index=True)  # INR, USD, EUR
     name = Column(String(100), nullable=False)
     symbol = Column(String(10), nullable=False)  # ₹, $, €
+    exchange_rate = Column(Numeric(18, 6), nullable=False, default=1.0)  # Conversion multiplier to base currency (INR)
     is_default = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False, index=True)
 
@@ -414,11 +418,13 @@ class OpportunityQuotationItem(Base):
     parent_item_id = Column(String(36), ForeignKey("crm_opportunity_quotation_items.id", ondelete="CASCADE"), nullable=True, index=True)
 
     # Immutable historical snapshots:
+    sr_no = Column(Integer, nullable=False, default=1)
     item_code = Column(String(50), nullable=False)
     item_name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     billing_unit = Column(String(50), nullable=True)
-    quantity = Column(Integer, nullable=False, default=1)
+    quantity = Column(Numeric(18, 4), nullable=False, default=1)
+    notes = Column(Text, nullable=True)
 
     standard_price = Column(Numeric(18, 4), nullable=False, default=0.0)
     unit_price = Column(Numeric(18, 4), nullable=False, default=0.0)  # Negotiated / agreed line price

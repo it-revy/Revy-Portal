@@ -436,7 +436,7 @@ def test_qualification_transaction_rollback_on_failure(auth_headers):
     # Verify rollback in database
     with SessionLocal() as db:
         reloaded_lead = db.query(Lead).filter(Lead.id == lead["id"]).first()
-        assert reloaded_lead.lifecycle_status in ("Enquiry", "Open")
+        assert reloaded_lead.lifecycle_status in ("New", "Enquiry", "Open")
         assert reloaded_lead.opportunity_id is None
         opp_count = db.query(Opportunity).filter(Opportunity.originating_lead_id == lead["id"]).count()
         assert opp_count == 0
@@ -453,9 +453,11 @@ def test_postgresql_qualification_without_outer_join_error():
     3. Account, Contact, and Opportunity are created atomically.
     4. Idempotency on repeated qualification returns existing opportunity.
     """
+    if os.getenv("RUN_PG_INTEGRATION_TESTS") != "1":
+        pytest.skip("RUN_PG_INTEGRATION_TESTS=1 not set; skipping live PostgreSQL integration test.")
+
     db_url = os.getenv("DATABASE_URL")
     if not db_url or "sqlite" in db_url.lower():
-        # Fall back to testing .env DATABASE_URL if in test mode
         from dotenv import dotenv_values
         env_dict = dotenv_values(os.path.join(os.path.dirname(__file__), "..", ".env"))
         db_url = env_dict.get("DATABASE_URL")

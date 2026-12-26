@@ -88,6 +88,7 @@ def test_1_and_6_qualification_existing_account_and_existing_contact(setup_phase
     assert opp["contactId"] == contact["id"]  # Designated Primary Contact
     assert opp["originatingLeadId"] == lead["id"]
     assert opp["estimatedValue"] == 1250000.0
+    assert opp["clientStatus"] == "Existing"
 
     # Validate Lead lifecycle update
     q_lead = data["lead"]
@@ -95,7 +96,7 @@ def test_1_and_6_qualification_existing_account_and_existing_contact(setup_phase
     assert q_lead["opportunityId"] == opp["id"]
     assert q_lead["accountId"] == account["id"]
     assert q_lead["contactId"] == contact["id"]
-    assert q_lead["clientStatus"] == "Existing"
+    assert "clientStatus" not in q_lead
 
 
 def test_2_and_7_qualification_new_account_and_new_contact(setup_phase3_env):

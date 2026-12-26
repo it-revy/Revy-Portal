@@ -1,4 +1,5 @@
 import logging
+import threading
 from app.core.database import SessionLocal, engine, Base
 import app.models  # Ensures all models and tables are registered
 from app.users.model import User
@@ -7,6 +8,7 @@ from app.roles.model import Role, Permission
 from app.modules.model import Module, ModuleRole, UserModuleMembership
 
 logger = logging.getLogger("revy.modules")
+_INIT_MODULES_LOCK = threading.Lock()
 
 def ensure_modules_and_memberships():
     """
@@ -16,10 +18,14 @@ def ensure_modules_and_memberships():
     3. Seeds module-scoped roles with the standard naming convention (Module Prefix + Role Name).
     4. Maps module permissions directly to module roles.
     5. Migrates existing users and legacy global BMS roles into module-specific roles.
+    Performs ONLY idempotent DML (never Base.metadata.create_all() at runtime).
     Optimized with batch fetching for lightning-fast execution.
     """
-    Base.metadata.create_all(bind=engine)
+    with _INIT_MODULES_LOCK:
+        _ensure_modules_and_memberships_locked()
 
+
+def _ensure_modules_and_memberships_locked():
     db = SessionLocal()
     try:
         # 1. Batch load existing modules
@@ -243,7 +249,7 @@ def ensure_modules_and_memberships():
                 if c in all_perms
             ]
 
-        # CRM Module Roles Permissions
+        # CRM Module Roles Permissions (P3-DEC-06 & P3-DEC-07)
         crm_admin_role = roles_by_module_and_code.get(("CRM", "CRM_ADMIN"))
         if crm_admin_role:
             crm_admin_role.permissions = [p for p in all_perms.values() if p.module == "CRM"]
@@ -251,7 +257,8 @@ def ensure_modules_and_memberships():
         crm_sales_mgr_role = roles_by_module_and_code.get(("CRM", "CRM_SALES_MANAGER"))
         if crm_sales_mgr_role:
             crm_sales_mgr_role.permissions = [
-                p for p in all_perms.values() if p.module == "CRM" and p.code not in ("crm.user.manage", "crm.catalogue.manage")
+                p for p in all_perms.values()
+                if p.module == "CRM" and p.code not in ("crm.user.manage", "crm.catalogue.manage", "crm.audit.view")
             ]
 
         crm_sales_exec_role = roles_by_module_and_code.get(("CRM", "CRM_SALES_EXECUTIVE"))
@@ -261,8 +268,9 @@ def ensure_modules_and_memberships():
                     "crm.dashboard.view", "crm.lead.view", "crm.lead.create", "crm.lead.edit",
                     "crm.lead.status.update", "crm.account.view", "crm.account.create", "crm.account.edit",
                     "crm.contact.view", "crm.contact.create", "crm.contact.edit", "crm.communication.view",
-                    "crm.communication.create",
-                    "crm.catalogue.view"
+                    "crm.communication.create", "crm.catalogue.view",
+                    "crm.opportunity.view", "crm.opportunity.edit",
+                    "crm.quotation.view", "crm.quotation.write", "crm.quotation.activate", "crm.pi.view",
                 ] if c in all_perms
             ]
 
@@ -271,16 +279,20 @@ def ensure_modules_and_memberships():
             crm_sales_coord_role.permissions = [
                 all_perms[c] for c in [
                     "crm.dashboard.view", "crm.lead.view", "crm.lead.create", "crm.lead.edit",
-                    "crm.account.view", "crm.account.edit", "crm.contact.view", "crm.contact.edit",
-                    "crm.communication.view", "crm.communication.create", "crm.catalogue.view"
+                    "crm.account.view", "crm.account.create", "crm.account.edit", "crm.contact.view", "crm.contact.edit",
+                    "crm.communication.view", "crm.communication.create", "crm.catalogue.view",
+                    "crm.opportunity.view", "crm.opportunity.edit",
+                    "crm.quotation.view", "crm.quotation.write", "crm.quotation.activate", "crm.pi.view",
                 ] if c in all_perms
             ]
 
         crm_fin_mgr_role = roles_by_module_and_code.get(("CRM", "CRM_FINANCE_MANAGER"))
         if crm_fin_mgr_role:
             crm_fin_mgr_role.permissions = [
-                all_perms[c] for c in ["crm.dashboard.view", "crm.lead.view", "crm.account.view", "crm.contact.view"]
-                if c in all_perms
+                all_perms[c] for c in [
+                    "crm.dashboard.view", "crm.lead.view", "crm.account.view", "crm.contact.view",
+                    "crm.opportunity.view", "crm.quotation.view", "crm.pi.view",
+                ] if c in all_perms
             ]
 
         # MIS Module Roles Permissions
@@ -406,15 +418,18 @@ def ensure_modules_and_memberships():
             if has_director and dir_global_role and dir_global_role not in new_global_roles:
                 new_global_roles.append(dir_global_role)
 
-            u.roles = new_global_roles
+            if {r.id for r in u.roles} != {r.id for r in new_global_roles}:
+                u.roles = new_global_roles
 
         # 5. Cleanse obsolete global roles from user associations
         obsolete_global_role_codes = ["EMPLOYEE", "BREAKFAST_ADMIN", "FINANCE_MANAGER", "DIRECTOR_ANALYTICS", "CEO"]
         for obs_code in obsolete_global_role_codes:
             obs_role = all_roles.get(obs_code)
             if obs_role:
-                obs_role.users = []
-                obs_role.permissions = []
+                if obs_role.users:
+                    obs_role.users = []
+                if obs_role.permissions:
+                    obs_role.permissions = []
 
         # 6. Deactivate legacy un-prefixed module roles so dropdowns only show official module roles
         legacy_obsolete_module_roles = [

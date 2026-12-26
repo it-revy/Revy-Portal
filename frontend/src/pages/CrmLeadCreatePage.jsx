@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import crmService from '../services/crmService';
 import { PageHeader, Button } from '../components/ui';
+import CurrencySelect from '../components/crm/CurrencySelect';
 
 const CANONICAL_LEAD_SOURCES = [
   'Website',
@@ -42,8 +43,6 @@ const CANONICAL_LEAD_SOURCES = [
 const CANONICAL_CONTACT_METHODS = ['Email', 'Phone', 'WhatsApp', 'Meeting'];
 
 const CANONICAL_BUSINESS_AREAS = ['Biogas', 'Waste Water'];
-
-const CANONICAL_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 
 export default function CrmLeadCreatePage() {
   const { id } = useParams(); // If present, edit mode
@@ -65,34 +64,40 @@ export default function CrmLeadCreatePage() {
       : `req_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
   );
 
-  // Form State across 5 sections
+  // Form State across sections
   const [formData, setFormData] = useState({
-    // Section 1 - Contact
+    // Lead Information
     topic: '',
-    firstName: '',
-    lastName: '',
-    jobTitle: '',
-    mobilePhone: '',
-    contactEmail: '',
 
-    // Section 2 - Company
+    // Contact Information (Lead-owned)
+    contactPersonName: '',
+    jobTitle: '',
+    contactEmail: '',
+    mobilePhone: '',
+    alternateMobile: '',
+
+    // Company Information (Lead-owned)
     companyName: '',
-    siteName: '',
     websiteLink: '',
-    location: '',
-    businessPhone: '',
+    industry: '',
     companyEmail: '',
+    businessPhone: '',
+    location: '',
+    city: '',
+    state: '',
+    country: '',
+    postalCode: '',
+    siteName: '',
     communicationChannel: 'Email',
     connectedDate: new Date().toISOString().slice(0, 10),
 
-    // Section 3 - Additional Lead Information
+    // Additional Lead Information
     leadSource: 'Website',
-    clientStatus: 'New', // New or Existing
     assignedToUserId: '',
 
-    // Section 4 - Description & Business Information
+    // Description & Business Information
     description: '',
-    industry: '',
+    currencyId: '',
     currency: 'INR',
     businessArea: 'Biogas',
 
@@ -128,29 +133,34 @@ export default function CrmLeadCreatePage() {
         const res = await crmService.getLeadById(id);
         if (res.data?.success) {
           const l = res.data.lead;
+          const legacyName = [l.firstName, l.lastName].filter(Boolean).join(' ').trim();
           setFormData({
             topic: l.leadName || '',
-            firstName: l.firstName || (l.contact ? l.contact.name.split(' ')[0] : '') || '',
-            lastName: l.lastName || (l.contact ? l.contact.name.split(' ').slice(1).join(' ') : '') || '',
-            jobTitle: l.jobTitle || l.contact?.designation || '',
-            mobilePhone: l.mobilePhone || l.contact?.mobileNumber || '',
-            contactEmail: l.contactEmail || l.contact?.email || '',
+            contactPersonName: l.contactPersonName || legacyName || '',
+            jobTitle: l.designation || l.jobTitle || '',
+            contactEmail: l.contactEmail || '',
+            mobilePhone: l.mobilePhone || '',
+            alternateMobile: l.alternateMobile || '',
 
-            companyName: l.companyName || l.account?.name || '',
-            siteName: l.siteName || l.account?.siteName || '',
-            websiteLink: l.websiteLink || l.account?.website || '',
-            location: l.location || l.account?.address || '',
-            businessPhone: l.businessPhone || l.account?.phone || '',
-            companyEmail: l.companyEmail || l.account?.email || '',
+            companyName: l.companyName || '',
+            websiteLink: l.websiteLink || '',
+            industry: l.industry || '',
+            companyEmail: l.companyEmail || '',
+            businessPhone: l.companyPhone || l.businessPhone || '',
+            location: l.address || l.location || '',
+            city: l.city || '',
+            state: l.state || '',
+            country: l.country || '',
+            postalCode: l.postalCode || '',
+            siteName: l.siteName || '',
             communicationChannel: l.communicationChannel || 'Email',
             connectedDate: l.connectedDate ? l.connectedDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
 
             leadSource: l.leadSource || 'Website',
-            clientStatus: l.clientStatus || 'New',
             assignedToUserId: l.assignedToUserId || '',
 
             description: l.description || l.requirementSummary || '',
-            industry: l.industry || l.account?.industry || '',
+            currencyId: l.currencyId || '',
             currency: l.currency || 'INR',
             businessArea: (l.businessArea === 'WWT' || l.businessArea === 'Waste Water' || (l.businessArea && l.businessArea.toLowerCase().includes('waste'))) ? 'Waste Water' : (l.businessArea || 'Biogas'),
 
@@ -269,25 +279,32 @@ export default function CrmLeadCreatePage() {
       clientRequestId: !isEditMode ? clientRequestIdRef.current : undefined,
       topic: formData.topic.trim() || undefined,
       leadName: formData.topic.trim() || undefined,
-      firstName: formData.firstName.trim() || undefined,
-      lastName: formData.lastName.trim() || undefined,
+      contactPersonName: formData.contactPersonName.trim() || undefined,
       jobTitle: formData.jobTitle.trim() || undefined,
-      mobilePhone: formData.mobilePhone.trim() || undefined,
+      designation: formData.jobTitle.trim() || undefined,
       contactEmail: formData.contactEmail.trim() || undefined,
+      mobilePhone: formData.mobilePhone.trim() || undefined,
+      alternateMobile: formData.alternateMobile.trim() || undefined,
 
       companyName: formData.companyName.trim() || undefined,
-      siteName: formData.siteName.trim() || undefined,
       websiteLink: formData.websiteLink.trim() || undefined,
-      location: formData.location.trim() || undefined,
-      businessPhone: formData.businessPhone.trim() || undefined,
+      industry: formData.industry.trim() || undefined,
       companyEmail: formData.companyEmail.trim() || undefined,
+      businessPhone: formData.businessPhone.trim() || undefined,
+      companyPhone: formData.businessPhone.trim() || undefined,
+      location: formData.location.trim() || undefined,
+      address: formData.location.trim() || undefined,
+      city: formData.city.trim() || undefined,
+      state: formData.state.trim() || undefined,
+      country: formData.country.trim() || undefined,
+      postalCode: formData.postalCode.trim() || undefined,
+      siteName: formData.siteName.trim() || undefined,
 
       leadSource: formData.leadSource,
-      clientStatus: formData.clientStatus,
       assignedToUserId: formData.assignedToUserId || undefined,
 
       description: formData.description.trim() || undefined,
-      industry: formData.industry.trim() || undefined,
+      currencyId: formData.currencyId || undefined,
       currency: formData.currency,
       businessArea: formData.businessArea,
 
@@ -601,58 +618,29 @@ export default function CrmLeadCreatePage() {
                 </span>
               </div>
 
-              {/* First Name */}
+              {/* Contact Person Name */}
               <div>
-                <label className="form-label">First Name</label>
+                <label className="form-label">Contact Person Name</label>
                 <input
                   type="text"
-                  name="firstName"
-                  value={formData.firstName}
+                  name="contactPersonName"
+                  value={formData.contactPersonName}
                   onChange={handleChange}
-                  placeholder="e.g. Rajesh"
+                  placeholder="e.g. Rajesh Sharma"
                   className="form-input"
                   style={{ width: '100%' }}
                 />
               </div>
 
-              {/* Last Name */}
+              {/* Designation */}
               <div>
-                <label className="form-label">Last Name</label>
-                <input
-                  type="text"
-                  name="lastName"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  placeholder="e.g. Sharma"
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              {/* Job Title */}
-              {/* Job Title */}
-              <div>
-                <label className="form-label">Job Title / Designation</label>
+                <label className="form-label">Designation</label>
                 <input
                   type="text"
                   name="jobTitle"
                   value={formData.jobTitle}
                   onChange={handleChange}
                   placeholder="e.g. Technical Director"
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              {/* Mobile Phone */}
-              <div>
-                <label className="form-label">Mobile Phone</label>
-                <input
-                  type="tel"
-                  name="mobilePhone"
-                  value={formData.mobilePhone}
-                  onChange={handleChange}
-                  placeholder="e.g. +91 98765 43210"
                   className="form-input"
                   style={{ width: '100%' }}
                 />
@@ -675,6 +663,34 @@ export default function CrmLeadCreatePage() {
                     {fieldErrors.contactEmail}
                   </span>
                 )}
+              </div>
+
+              {/* Mobile */}
+              <div>
+                <label className="form-label">Mobile</label>
+                <input
+                  type="tel"
+                  name="mobilePhone"
+                  value={formData.mobilePhone}
+                  onChange={handleChange}
+                  placeholder="e.g. +91 98765 43210"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {/* Alternate Mobile */}
+              <div>
+                <label className="form-label">Alternate Mobile</label>
+                <input
+                  type="tel"
+                  name="alternateMobile"
+                  value={formData.alternateMobile}
+                  onChange={handleChange}
+                  placeholder="e.g. +91 98765 00000"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
               </div>
             </div>
           </div>
@@ -764,29 +780,15 @@ export default function CrmLeadCreatePage() {
                 />
               </div>
 
-              {/* Client Location */}
+              {/* Industry */}
               <div>
-                <label className="form-label">Client Location / Address</label>
+                <label className="form-label">Industry</label>
                 <input
                   type="text"
-                  name="location"
-                  value={formData.location}
+                  name="industry"
+                  value={formData.industry}
                   onChange={handleChange}
-                  placeholder="e.g. Pune, Maharashtra"
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              {/* Business Phone */}
-              <div>
-                <label className="form-label">Business Phone</label>
-                <input
-                  type="tel"
-                  name="businessPhone"
-                  value={formData.businessPhone}
-                  onChange={handleChange}
-                  placeholder="e.g. +91 22 2345 6789"
+                  placeholder="e.g. Distilleries, Sugar, Dairy"
                   className="form-input"
                   style={{ width: '100%' }}
                 />
@@ -809,6 +811,90 @@ export default function CrmLeadCreatePage() {
                     {fieldErrors.companyEmail}
                   </span>
                 )}
+              </div>
+
+              {/* Company Phone */}
+              <div>
+                <label className="form-label">Company Phone</label>
+                <input
+                  type="tel"
+                  name="businessPhone"
+                  value={formData.businessPhone}
+                  onChange={handleChange}
+                  placeholder="e.g. +91 22 2345 6789"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {/* Address */}
+              <div>
+                <label className="form-label">Address</label>
+                <input
+                  type="text"
+                  name="location"
+                  value={formData.location}
+                  onChange={handleChange}
+                  placeholder="e.g. Plot 42, MIDC Industrial Area"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {/* City */}
+              <div>
+                <label className="form-label">City</label>
+                <input
+                  type="text"
+                  name="city"
+                  value={formData.city}
+                  onChange={handleChange}
+                  placeholder="e.g. Pune"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {/* State */}
+              <div>
+                <label className="form-label">State</label>
+                <input
+                  type="text"
+                  name="state"
+                  value={formData.state}
+                  onChange={handleChange}
+                  placeholder="e.g. Maharashtra"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {/* Country */}
+              <div>
+                <label className="form-label">Country</label>
+                <input
+                  type="text"
+                  name="country"
+                  value={formData.country}
+                  onChange={handleChange}
+                  placeholder="e.g. India"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              {/* Postal Code */}
+              <div>
+                <label className="form-label">Postal Code</label>
+                <input
+                  type="text"
+                  name="postalCode"
+                  value={formData.postalCode}
+                  onChange={handleChange}
+                  placeholder="e.g. 411001"
+                  className="form-input"
+                  style={{ width: '100%' }}
+                />
               </div>
 
               {/* Initial Communication Channel */}
@@ -877,7 +963,7 @@ export default function CrmLeadCreatePage() {
                     Additional Lead Information
                   </h2>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                    Lead Source, Relationship Status, and Owner assignment
+                    Lead Source and Owner assignment
                   </span>
                 </div>
               </div>
@@ -907,26 +993,6 @@ export default function CrmLeadCreatePage() {
                         <option key={source} value={source}>{source}</option>
                       ))}
                     </select>
-                  </div>
-
-                  {/* Relationship Status: New or Existing */}
-                  <div>
-                    <label className="form-label">
-                      Client Relationship Status
-                    </label>
-                    <select
-                      name="clientStatus"
-                      value={formData.clientStatus}
-                      onChange={handleChange}
-                      className="form-select"
-                      style={{ width: '100%' }}
-                    >
-                      <option value="New">New — First time enquiry</option>
-                      <option value="Existing">Existing — Existing client relationship</option>
-                    </select>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>
-                      Reflects customer history with REVY (independent of lifecycle status).
-                    </span>
                   </div>
 
                   {/* Lead Owner */}
@@ -1019,34 +1085,17 @@ export default function CrmLeadCreatePage() {
                 </select>
               </div>
 
-              {/* Industry */}
-              <div>
-                <label className="form-label">Industry</label>
-                <input
-                  type="text"
-                  name="industry"
-                  value={formData.industry}
-                  onChange={handleChange}
-                  placeholder="e.g. Distilleries, Sugar, Dairy"
-                  className="form-input"
-                  style={{ width: '100%' }}
-                />
-              </div>
-
               {/* Currency */}
               <div>
                 <label className="form-label">Currency</label>
-                <select
-                  name="currency"
-                  value={formData.currency}
-                  onChange={handleChange}
-                  className="form-select"
-                  style={{ width: '100%' }}
-                >
-                  {CANONICAL_CURRENCIES.map(curr => (
-                    <option key={curr} value={curr}>{curr}</option>
-                  ))}
-                </select>
+                <CurrencySelect
+                  currencyId={formData.currencyId}
+                  currency={formData.currency}
+                  onChange={({ currencyId, currency }) => {
+                    setFormData(prev => ({ ...prev, currencyId, currency }));
+                    setIsDirty(true);
+                  }}
+                />
               </div>
             </div>
           </div>

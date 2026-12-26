@@ -32,10 +32,12 @@ import PackageFormPage from './pages/crm/catalogue/PackageFormPage';
 import CategoriesPage from './pages/crm/catalogue/CategoriesPage';
 import MastersPage from './pages/crm/catalogue/MastersPage';
 
-// CRM Collateral & Proforma Invoicing Pages
-import CollateralPage from './pages/crm/collateral/CollateralPage';
-import InvoiceDetailPage from './pages/crm/collateral/InvoiceDetailPage';
+// CRM Quotation Management & Price Lists
+import QuotationsListPage from './pages/crm/quotations/QuotationsListPage';
+import QuotationDetailPage from './pages/crm/quotations/QuotationDetailPage';
+import PriceListsPage from './pages/crm/catalogue/PriceListsPage';
 import CompanyInvoiceConfigPage from './pages/crm/settings/CompanyInvoiceConfigPage';
+import CrmAuditLogsPage from './pages/crm/CrmAuditLogsPage';
 
 // MIS Module Pages
 import MisLayout from './layouts/MisLayout';
@@ -46,7 +48,7 @@ import MisConsolidatedReportPage from './pages/mis/MisConsolidatedReportPage';
 import MisAuditHistoryPage from './pages/mis/MisAuditHistoryPage';
 import MisTeamPage from './pages/mis/MisTeamPage';
 
-function AppRoutes() {
+export function AppRoutes() {
   const { user, hasPermission, hasRole, hasModuleAccess, loading } = useAuth();
 
   if (loading) {
@@ -239,36 +241,36 @@ function AppRoutes() {
         }
       />
 
-      {/* CRM Collateral & Proforma Invoicing Routes */}
+      {/* CRM Quotation Management & Audit Routes */}
       <Route
-        path="/crm/collateral"
+        path="/crm/quotations"
         element={
           <CrmLayout>
-            <CollateralPage />
+            <QuotationsListPage />
           </CrmLayout>
         }
       />
       <Route
-        path="/crm/collateral/quotations"
+        path="/crm/quotations/new"
         element={
           <CrmLayout>
-            <CollateralPage />
+            <QuotationDetailPage />
           </CrmLayout>
         }
       />
       <Route
-        path="/crm/collateral/invoices"
+        path="/crm/quotations/:id"
         element={
           <CrmLayout>
-            <CollateralPage />
+            <QuotationDetailPage />
           </CrmLayout>
         }
       />
       <Route
-        path="/crm/proforma-invoices/:id"
+        path="/crm/audit-logs"
         element={
           <CrmLayout>
-            <InvoiceDetailPage />
+            <CrmAuditLogsPage />
           </CrmLayout>
         }
       />
@@ -355,6 +357,14 @@ function AppRoutes() {
         element={
           <CrmLayout>
             <PackageDetailPage />
+          </CrmLayout>
+        }
+      />
+      <Route
+        path="/crm/catalogue/price-lists"
+        element={
+          <CrmLayout>
+            <PriceListsPage />
           </CrmLayout>
         }
       />

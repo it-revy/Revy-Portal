@@ -78,9 +78,6 @@ export default function LeadQualifyWizard({ lead, isOpen, onClose, onQualifiedSu
     assignedToUserId: ''
   });
 
-  // Client Relationship Classification State (New vs Existing)
-  const [clientRelationship, setClientRelationship] = useState('New');
-
   // Submission State
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -167,12 +164,6 @@ export default function LeadQualifyWizard({ lead, isOpen, onClose, onQualifiedSu
             setSelectedContactObj(matchData.suggestedContact);
           } else {
             setContactAction('create');
-          }
-          // Set suggested client classification
-          if (matchData.suggestedClientStatus) {
-            setClientRelationship(matchData.suggestedClientStatus);
-          } else if (lead.clientStatus) {
-            setClientRelationship(lead.clientStatus);
           }
         }
       } catch (err) {
@@ -325,8 +316,7 @@ export default function LeadQualifyWizard({ lead, isOpen, onClose, onQualifiedSu
       opportunityName: opportunityData.name.trim(),
       opportunityDescription: opportunityData.description.trim() || undefined,
       estimatedValue: opportunityData.estimatedValue ? parseFloat(opportunityData.estimatedValue) : undefined,
-      assignedToUserId: opportunityData.assignedToUserId || undefined,
-      clientStatus: clientRelationship
+      assignedToUserId: opportunityData.assignedToUserId || undefined
     };
 
     try {
@@ -726,7 +716,7 @@ export default function LeadQualifyWizard({ lead, isOpen, onClose, onQualifiedSu
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                         <div><strong>Business Area:</strong> {lead.businessArea || 'Biogas'}</div>
                         <div><strong>Lead Source:</strong> {lead.leadSource || 'Website'}</div>
-                        <div><strong>Relationship:</strong> {lead.clientStatus || 'New'}</div>
+                        <div><strong>Currency:</strong> {lead.currency || 'INR'}{lead.currencyName ? ` (${lead.currencyName})` : ''}</div>
                         <div><strong>Owner:</strong> {lead.assignedToName || 'Unassigned'}</div>
                       </div>
                       {lead.description && (
@@ -736,44 +726,27 @@ export default function LeadQualifyWizard({ lead, isOpen, onClose, onQualifiedSu
                       )}
                     </div>
 
-                    {/* Client Relationship Classification */}
+                    {/* Auto-determined Client Relationship Classification (Read-only) */}
                     <div style={{ gridColumn: '1 / -1', padding: '1rem', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', background: 'var(--bg-secondary)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
                         <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                           <ShieldCheck size={16} color="var(--accent-primary)" />
-                          <span>Client Relationship Classification</span>
+                          <span>Opportunity Client Relationship Status (Auto-determined)</span>
                         </div>
-                        {matches.suggestedClientStatus && (
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--accent-primary)', background: 'var(--accent-light)', padding: '2px 8px', borderRadius: '4px' }}>
-                            Suggested: {matches.suggestedClientStatus}
-                          </span>
-                        )}
+                        <span style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          color: accountAction === 'create' ? '#15803d' : '#0369a1',
+                          background: accountAction === 'create' ? '#dcfce7' : '#e0f2fe',
+                          padding: '2px 10px',
+                          borderRadius: '999px'
+                        }}>
+                          {accountAction === 'create' ? 'New – First time enquiry' : 'Existing'}
+                        </span>
                       </div>
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-                        Dynamics 365 Sales classification: Specify whether this organization represents a New Client or an Existing Client relationship.
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: 0 }}>
+                        Automatically determined by the system on the Opportunity based on whether a new Account is created or an existing Account is selected.
                       </p>
-                      <div style={{ display: 'flex', gap: '1.5rem' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)' }}>
-                          <input
-                            type="radio"
-                            name="clientRelationship"
-                            value="New"
-                            checked={clientRelationship === 'New'}
-                            onChange={() => setClientRelationship('New')}
-                          />
-                          <span>New Client</span>
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)' }}>
-                          <input
-                            type="radio"
-                            name="clientRelationship"
-                            value="Existing"
-                            checked={clientRelationship === 'Existing'}
-                            onChange={() => setClientRelationship('Existing')}
-                          />
-                          <span>Existing Client</span>
-                        </label>
-                      </div>
                     </div>
 
                     {/* Additional Contacts (if any attached to lead) */}

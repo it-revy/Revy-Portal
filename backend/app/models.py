@@ -68,7 +68,17 @@ from app.crm.model import (
     ProformaInvoiceRevision,
     ProformaInvoiceItem
 )
+from app.crm.orm_guards import register_crm_orm_guards
 
+register_crm_orm_guards()
+
+from app.crm.quotation_model import (
+    PriceList,
+    PriceListItem,
+    Quotation,
+    QuotationItem,
+)
+from app.crm.opportunity_item_model import OpportunityItem
 from app.mis.model import (
     MisUserProfile,
     MisRecord,
@@ -76,7 +86,6 @@ from app.mis.model import (
     MisHistory,
     MisAbsence
 )
-
 __all__ = [
     "Base",
     "Role",
@@ -142,6 +151,11 @@ __all__ = [
     "PackageComponent",
     "PackageAddOnConfiguration",
     "OpportunityQuotationItem",
+    "PriceList",
+    "PriceListItem",
+    "Quotation",
+    "QuotationItem",
+    "OpportunityItem",
     "MisUserProfile",
     "MisRecord",
     "MisActivity",

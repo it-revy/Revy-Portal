@@ -1,6 +1,6 @@
 """Add MIS (Management Information System) module tables
 
-Revision ID: a4b5c6d7e8f9
+Revision ID: a4b5c6d7e8f0
 Revises: z3a4b5c6d7e8
 Create Date: 2026-12-18 12:00:00.000000
 
@@ -12,7 +12,7 @@ from sqlalchemy.engine.reflection import Inspector
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'a4b5c6d7e8f9'
+revision: str = 'a4b5c6d7e8f0'
 down_revision: Union[str, None] = 'z3a4b5c6d7e8'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

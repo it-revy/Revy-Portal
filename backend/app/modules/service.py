@@ -191,6 +191,11 @@ class ModuleService:
                         user.employee.status = "inactive"
 
         self.db.commit()
+        # SessionLocal uses expire_on_commit=False; expire user & membership caches so
+        # subsequent reads immediately reflect updated module/role memberships.
+        for mem in list(user.module_memberships):
+            self.db.expire(mem, ["role", "module"])
+        self.db.expire(user, ["module_memberships", "employee"])
 
         # Audit log if request is provided
         if changes_logged:

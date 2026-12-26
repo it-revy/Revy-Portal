@@ -87,7 +87,7 @@ def test_create_lead_without_account_or_contact_fk(setup_crm_stage4_environment)
 
     assert created_lead["leadSource"] == "Inbound Call"
     assert created_lead["rating"] == "Hot"
-    assert created_lead["clientStatus"] == "New"
+    assert "clientStatus" not in created_lead
 
     assert created_lead["description"] == "Client wants to install a 50 TPD CBG plant."
     assert created_lead["industry"] == "Distilleries"
@@ -459,9 +459,9 @@ def test_qualification_rejects_incompatible_account_contact(setup_crm_stage4_env
     assert res.status_code == 400
     assert "belongs to a different Account" in res.text
 
-    # Verify transaction rollback: Lead remains Open and not qualified
+    # Verify transaction rollback: Lead remains un-qualified and not converted
     lead_check = client.get(f"/api/v1/crm/leads/{lead['id']}", headers=headers).json()["lead"]
-    assert lead_check["lifecycleStatus"] == "Open"
+    assert lead_check["lifecycleStatus"] in ("New", "Enquiry", "Open")
     assert lead_check["opportunityId"] is None
 
 

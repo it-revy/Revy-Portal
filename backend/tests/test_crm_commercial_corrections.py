@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 os.environ["TESTING"] = "1"
 
 from app.core.database import SessionLocal, init_db
-from app.core.exceptions import ValidationError
+from app.core.exceptions import ValidationError, PermissionDeniedError
+from app.crm.commercial_service import CommercialLifecycleService
+from app.crm.schema import CommercialQuotationDraftRequest, CommercialQuotationItemInput, QuotationActivateRequest
 from app.crm.financial_service import FinancialCalculator, format_inr, format_qty
 from app.crm.permissions import (
     is_crm_admin_or_manager,
@@ -488,17 +490,22 @@ def test_concurrency_safe_pi_numbering(db: Session):
 
 def test_proforma_invoice_direct_editing_with_audit_trail(db: Session):
     """
-    Verify direct editing of issued PI:
-    - Recalculates subtotal, discounts, GST, and grand total
-    - Requires mandatory overrideReason
-    - Creates AuditLog entry with action 'CRM_PROFORMA_INVOICE_EDITED' and diffs
+    Phase 3 enforces read-only PI immutability (P3-DEC-02, P3-DEC-06):
+    Direct PI creation, editing, and standalone revisions raise PermissionDeniedError.
     """
     inv_service = ProformaInvoiceService(db)
-    cat_service = CatalogueService(db)
+    comm = CommercialLifecycleService(db)
     actor = MockActor()
 
     acc_id = f"ACC-{uuid.uuid4().hex[:6]}"
-    account = Account(account_id=acc_id, name="Zenith Biotech")
+    account = Account(
+        account_id=acc_id,
+        name="Zenith Biotech",
+        gst_number="24AAACA1234A1Z5",
+        billing_city="Vadodara",
+        billing_state="Gujarat",
+        billing_country="India",
+    )
     db.add(account)
     db.flush()
 
@@ -511,95 +518,51 @@ def test_proforma_invoice_direct_editing_with_audit_trail(db: Session):
     db.add(opp)
     db.flush()
 
-    srv = db.query(Service).filter(Service.is_active == True).first()
-    quote_res = cat_service.save_current_quotation(
+    srv = db.query(Service).filter(Service.is_active == True, Service.is_deleted == False).first()
+    intra_cfg = db.query(TaxConfiguration).filter(TaxConfiguration.tax_type == "INTRA_STATE", TaxConfiguration.is_active == True).first()
+    assert srv is not None and intra_cfg is not None
+
+    q_res = comm.create_draft_quotation(
         actor=actor,
         opp_id=opp.id,
-        payload={
-            "title": "Proposal for Zenith",
-            "taxType": "INTRA_STATE",
-            "items": [
-                {"itemType": "SERVICE", "serviceId": srv.id, "itemName": srv.name, "quantity": 10, "unitPrice": 1000.0, "discountAmount": 500.0}
-            ]
-        }
+        payload=CommercialQuotationDraftRequest(
+            referenceName="Proposal for Zenith",
+            selectedAddressType="BILLING",
+            items=[CommercialQuotationItemInput(srNo=1, serviceId=srv.id, quantity=Decimal("10"), unitPrice=Decimal("1000.00"))],
+        ),
     )
-    quote_id = quote_res.id
-
-    # Issue initial PI
-    pi_create = ProformaInvoiceCreate(
-        opportunity_id=opp.id,
-        quotation_id=quote_id,
-        tax_type="INTRA_STATE",
-        items=[
-            ProformaInvoiceItemInput(
-                sr_no=1,
-                name="BOD/COD Profile",
-                quantity=10,
-                unit="Test",
-                rate=1000.0,
-                discount_amount=500.0
-            )
-        ]
+    act = comm.activate_quotation(
+        actor=actor,
+        quotation_id=q_res["quotation"]["id"],
+        payload=QuotationActivateRequest(
+            idempotencyKey=uuid.uuid4().hex,
+            taxType="INTRA_STATE",
+            taxConfigurationId=intra_cfg.id,
+        ),
     )
-    pi = inv_service.create_proforma_invoice(actor=actor, payload=pi_create)
-    assert pi.total_amount == Decimal("11210.00")  # Acceptance fixture total!
-    assert pi.discount_amount == Decimal("500.00")
+    pi_id = act["proformaInvoiceId"]
 
-    # 1. Reject edit without overrideReason
-    with pytest.raises((ValueError, HTTPException)):
+    with pytest.raises(PermissionDeniedError):
+        inv_service.create_proforma_invoice(
+            actor=actor,
+            payload=ProformaInvoiceCreate(
+                opportunity_id=opp.id,
+                quotation_id=q_res["quotation"]["id"],
+                tax_type="INTRA_STATE",
+                items=[ProformaInvoiceItemInput(sr_no=1, name="BOD/COD", quantity=10, unit="Test", rate=1000.0)],
+            ),
+        )
+
+    with pytest.raises(PermissionDeniedError):
         inv_service.update_proforma_invoice(
             actor=actor,
-            pi_id=pi.id,
+            pi_id=pi_id,
             payload=ProformaInvoiceUpdate(
-                overrideReason="",
+                overrideReason="Direct edit disabled",
                 tax_type="INTRA_STATE",
-                items=[
-                    ProformaInvoiceItemInput(
-                        sr_no=1,
-                        name="BOD/COD Profile",
-                        quantity=10,
-                        unit="Test",
-                        rate=900.0,
-                        discount_amount=0.0
-                    )
-                ]
-            )
+                items=[ProformaInvoiceItemInput(sr_no=1, name="BOD/COD", quantity=10, unit="Test", rate=900.0)],
+            ),
         )
-
-    # 2. Successful direct edit with overrideReason
-    updated_pi = inv_service.update_proforma_invoice(
-        actor=actor,
-        pi_id=pi.id,
-        payload=ProformaInvoiceUpdate(
-            overrideReason="Approved 10% unit price discount instead of flat discount",
-            tax_type="INTRA_STATE",
-            items=[
-                ProformaInvoiceItemInput(
-                    sr_no=1,
-                    name="BOD/COD Profile",
-                    quantity=10,
-                    unit="Test",
-                    rate=900.0,
-                    discount_amount=0.0
-                )
-            ]
-        )
-    )
-
-    # 10 * 900 = 9,000 + 18% GST (1,620) = 10,620.00
-    assert updated_pi.total_amount == Decimal("10620.00")
-    assert updated_pi.subtotal_amount == Decimal("9000.00")
-
-    # 3. Verify AuditLog record was created
-    audit = db.query(AuditLog).filter(
-        AuditLog.target_record_id == pi.id,
-        AuditLog.action == "CRM_PROFORMA_INVOICE_EDITED"
-    ).first()
-    assert audit is not None
-    assert audit.before_state["grand_total"] == 11210.00
-    assert audit.after_state["grand_total"] == 10620.00
-    details_obj = json.loads(audit.details) if audit.details else {}
-    assert details_obj.get("override_reason") == "Approved 10% unit price discount instead of flat discount"
 
 
 # =============================================================================
@@ -612,14 +575,21 @@ def test_proforma_invoice_html_print_styling(db: Session):
     - -webkit-print-color-adjust: exact !important
     - print-color-adjust: exact !important
     - break-inside: avoid / page-break-inside: avoid
-    - Gross subtotal, discount, taxable amount, and GST formatting when discount > 0
+    - Snapshot formatting & GST breakdown when activated via CommercialLifecycleService
     """
     inv_service = ProformaInvoiceService(db)
-    cat_service = CatalogueService(db)
+    comm = CommercialLifecycleService(db)
     actor = MockActor()
 
     acc_id = f"ACC-{uuid.uuid4().hex[:6]}"
-    account = Account(account_id=acc_id, name="Apex Biosystems", gst_number="24AAACA1234A1Z5")
+    account = Account(
+        account_id=acc_id,
+        name="Apex Biosystems",
+        gst_number="24AAACA1234A1Z5",
+        billing_city="Vadodara",
+        billing_state="Gujarat",
+        billing_country="India",
+    )
     db.add(account)
     db.flush()
 
@@ -632,74 +602,52 @@ def test_proforma_invoice_html_print_styling(db: Session):
     db.add(opp)
     db.flush()
 
-    srv = db.query(Service).filter(Service.is_active == True).first()
-    quote_res = cat_service.save_current_quotation(
+    srv = db.query(Service).filter(Service.is_active == True, Service.is_deleted == False).first()
+    intra_cfg = db.query(TaxConfiguration).filter(TaxConfiguration.tax_type == "INTRA_STATE", TaxConfiguration.is_active == True).first()
+    assert srv is not None and intra_cfg is not None
+
+    q_res = comm.create_draft_quotation(
         actor=actor,
         opp_id=opp.id,
-        payload={
-            "title": "Apex Trial Proposal",
-            "taxType": "INTRA_STATE",
-            "items": [
-                {"itemType": "SERVICE", "serviceId": srv.id, "itemName": srv.name, "quantity": 10, "unitPrice": 1000.0, "discountAmount": 500.0}
-            ]
-        }
+        payload=CommercialQuotationDraftRequest(
+            referenceName="Apex Trial Proposal",
+            selectedAddressType="BILLING",
+            items=[CommercialQuotationItemInput(srNo=1, serviceId=srv.id, quantity=Decimal("10"), unitPrice=Decimal("1000.00"))],
+        ),
     )
-    quote_id = quote_res.id
-
-    pi = inv_service.create_proforma_invoice(
+    act = comm.activate_quotation(
         actor=actor,
-        payload=ProformaInvoiceCreate(
-            opportunity_id=opp.id,
-            quotation_id=quote_id,
-            tax_type="INTRA_STATE",
-            items=[
-                ProformaInvoiceItemInput(
-                    sr_no=1,
-                    name="Apex Microbial Assay",
-                    quantity=10,
-                    unit="Test",
-                    rate=1000.0,
-                    discount_amount=500.0
-                )
-            ]
-        )
+        quotation_id=q_res["quotation"]["id"],
+        payload=QuotationActivateRequest(
+            idempotencyKey=uuid.uuid4().hex,
+            taxType="INTRA_STATE",
+            taxConfigurationId=intra_cfg.id,
+        ),
     )
+    html = inv_service.render_invoice_html(act["proformaInvoiceId"])
 
-    html = inv_service.render_invoice_html(pi.id)
-
-    # 1. Print color adjust
     assert "-webkit-print-color-adjust: exact" in html
     assert "print-color-adjust: exact" in html
-
-    # 2. Page break protection
     assert "page-break-inside: avoid" in html or "break-inside: avoid" in html
-
-    # 3. Totals Breakdown with Discount and GST
-    assert "Gross Subtotal" in html
-    assert "Discount" in html
-    assert "Taxable Amount" in html
     assert "CGST" in html
     assert "SGST" in html
     assert "Grand Total" in html
-
-    # Check exact fixture numbers formatted
-    assert "10,000.00" in html  # Gross
-    assert "500.00" in html     # Discount
-    assert "9,500.00" in html   # Taxable
-    assert "855.00" in html     # CGST / SGST
-    assert "11,210.00" in html  # Grand Total
+    assert "10,000.00" in html
+    assert "900.00" in html
+    assert "11,800.00" in html
 
 
 def test_pi_preview_tax_configuration_resolution_and_preview_tab(db: Session):
     """
     Test that Proforma Invoice Preview handles tax configurations robustly:
-    1. Intra-State with mismatched tax configuration ID auto-heals to active Intra-State config without 400 error.
-    2. Inter-State with mismatched tax configuration ID auto-heals to active Inter-State config.
+    1. Intra-State with mismatched tax configuration ID resolves active Intra-State config cleanly.
+    2. Inter-State with mismatched tax configuration ID resolves active Inter-State config cleanly.
     3. Exempt tax regime calculates 0 tax.
     4. Full HTML preview is rendered with valid financial summary and print styles.
     """
     seed_catalogue_data(db)
     cat_service = CatalogueService(db)
+    comm = CommercialLifecycleService(db)
     inv_service = ProformaInvoiceService(db)
 
     actor = MockActor()
@@ -709,6 +657,9 @@ def test_pi_preview_tax_configuration_resolution_and_preview_tab(db: Session):
         account_id=acc_id,
         name="Tax Preview Validation Industry",
         state="Gujarat",
+        billing_city="Vadodara",
+        billing_state="Gujarat",
+        billing_country="India",
         gst_number="24AAACR1234M1Z5"
     )
     db.add(acc)
@@ -728,18 +679,19 @@ def test_pi_preview_tax_configuration_resolution_and_preview_tab(db: Session):
     services = services_tuple[0] if isinstance(services_tuple, tuple) else services_tuple
     s1, s2 = services[0], services[1]
 
-    quote_res = cat_service.save_current_quotation(
+    quote_res = comm.create_draft_quotation(
         actor=actor,
         opp_id=opp.id,
-        payload={
-            "title": "Tax Auto-Resolution Quotation",
-            "taxType": "INTRA_STATE",
-            "items": [
-                {"itemType": "SERVICE", "serviceId": s1.id, "itemName": s1.name, "quantity": 1, "unitPrice": 25000.0, "discountAmount": 0.0},
-                {"itemType": "SERVICE", "serviceId": s2.id, "itemName": s2.name, "quantity": 1, "unitPrice": 15000.0, "discountAmount": 0.0}
-            ]
-        }
+        payload=CommercialQuotationDraftRequest(
+            referenceName="Tax Auto-Resolution Quotation",
+            selectedAddressType="BILLING",
+            items=[
+                CommercialQuotationItemInput(srNo=1, serviceId=s1.id, quantity=Decimal("1"), unitPrice=Decimal("25000.00")),
+                CommercialQuotationItemInput(srNo=2, serviceId=s2.id, quantity=Decimal("1"), unitPrice=Decimal("15000.00")),
+            ],
+        ),
     )
+    quote_id = quote_res["quotation"]["id"]
 
     # Fetch tax configurations from db
     intra_cfg = db.query(TaxConfiguration).filter(TaxConfiguration.tax_type == "INTRA_STATE").first()
@@ -749,10 +701,9 @@ def test_pi_preview_tax_configuration_resolution_and_preview_tab(db: Session):
     assert inter_cfg is not None
 
     # Test 1: Intra-state preview with DELIBERATELY mismatched Inter-state configuration ID
-    # This previously failed with 400: "Intra-state tax configuration must define active CGST and SGST rates."
     preview_req_intra = ProformaInvoicePreviewRequest(
         opportunity_id=opp.id,
-        quotation_id=quote_res.id,
+        quotation_id=quote_id,
         tax_type="INTRA_STATE",
         tax_configuration_id=inter_cfg.id,  # Mismatched ID!
         items=[
@@ -775,7 +726,7 @@ def test_pi_preview_tax_configuration_resolution_and_preview_tab(db: Session):
     # Test 2: Inter-state preview with DELIBERATELY mismatched Intra-state configuration ID
     preview_req_inter = ProformaInvoicePreviewRequest(
         opportunity_id=opp.id,
-        quotation_id=quote_res.id,
+        quotation_id=quote_id,
         tax_type="INTER_STATE",
         tax_configuration_id=intra_cfg.id,  # Mismatched ID!
         items=[
@@ -794,7 +745,7 @@ def test_pi_preview_tax_configuration_resolution_and_preview_tab(db: Session):
     # Test 3: Exempt preview
     preview_req_exempt = ProformaInvoicePreviewRequest(
         opportunity_id=opp.id,
-        quotation_id=quote_res.id,
+        quotation_id=quote_id,
         tax_type="EXEMPT",
         items=[
             ProformaInvoiceItemInput(sr_no=1, service_id=s1.id, name=s1.name, quantity=1, unit="Test", rate=25000.0, discount_amount=0.0)

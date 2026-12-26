@@ -55,7 +55,6 @@ export default function CrmLeadDetailPage() {
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
   const [isCommModalOpen, setIsCommModalOpen] = useState(false);
   const [isQualifyWizardOpen, setIsQualifyWizardOpen] = useState(false);
-  const [viewContactModal, setViewContactModal] = useState(null);
   const [viewOpportunityModal, setViewOpportunityModal] = useState(null);
   const [selectedOppIdForDetail, setSelectedOppIdForDetail] = useState(null);
 
@@ -73,15 +72,22 @@ export default function CrmLeadDetailPage() {
   const canEdit = hasPermission('crm.lead.edit');
   const canUpdateStatus = hasPermission('crm.lead.status.update');
   const canLogComm = hasPermission('crm.communication.create') || hasPermission('crm.lead.edit');
-  const canUnqualify = (canEdit || canUpdateStatus) &&
-    lead &&
-    !lead.isQualified &&
-    !lead.qualifiedAt &&
-    !lead.convertedAt &&
-    !lead.opportunityId &&
+  const isQualifiedLead = Boolean(
+    lead && (
+      lead.isQualified ||
+      lead.qualifiedAt ||
+      lead.lifecycleStatus === 'Qualified' ||
+      lead.opportunityId
+    )
+  );
+  const canQualifyLead = !isQualifiedLead && (canEdit || canUpdateStatus);
+  const canUnqualify = Boolean(
+    isQualifiedLead &&
+    (canEdit || canUpdateStatus) &&
     lead.lifecycleStatus !== 'Dormant' &&
     lead.lifecycleStatus !== 'Disqualified' &&
-    !lead.disqualificationReason;
+    !lead.disqualificationReason
+  );
 
   const fetchLeadDetails = useCallback(async () => {
     const cleanId = (id || '').trim();
@@ -113,7 +119,10 @@ export default function CrmLeadDetailPage() {
         setTimelineItems(timelineRes.data.timeline || []);
       }
     } catch (err) {
-      if (err.response?.status === 404) {
+      const isTimeout = err.code === 'ECONNABORTED' || (err.message && err.message.toLowerCase().includes('timeout'));
+      if (isTimeout) {
+        setError('Request timed out while loading lead details. Please try again.');
+      } else if (err.response?.status === 404) {
         setError(`Lead with identifier "${cleanId}" not found.`);
       } else {
         setError(err.response?.data?.message || 'Failed to load lead details. Please try again.');
@@ -316,53 +325,74 @@ export default function CrmLeadDetailPage() {
 
       {/* Top Navigation & Action Bar */}
       <PageHeader
-        title={lead.leadName || lead.displayName || lead.leadId}
-        subtitle={`Created on ${formatDateTime(lead.createdAt)}`}
+        style={{
+          paddingBottom: '1rem',
+          marginBottom: '1.25rem',
+          borderBottom: '1px solid #e2e8f0',
+          alignItems: 'flex-start',
+          gap: '1rem'
+        }}
+        title={lead.topic || lead.leadName || lead.displayName || lead.leadId}
+        subtitle={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+            <span style={{ fontWeight: 600, color: 'var(--color-text-primary, #0f172a)' }}>
+              {lead.leadId}
+            </span>
+            <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+              <Clock size={13} />
+              <span>Created {formatDateTime(lead.createdAt)}</span>
+            </span>
+            <span style={{ color: 'var(--color-text-muted, #94a3b8)' }}>&bull;</span>
+            {getStatusBadge(lead.lifecycleStatus)}
+          </span>
+        }
         breadcrumbs={[
           { label: 'CRM', to: '/crm/dashboard' },
           { label: 'Leads', to: '/crm/leads' },
           { label: lead.leadId || 'Lead Details' }
         ]}
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-            {getStatusBadge(lead.lifecycleStatus)}
-
-            {(!lead.isQualified && !lead.qualifiedAt && lead.lifecycleStatus !== 'Qualified' && !lead.opportunityId) && (canEdit || canUpdateStatus) ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: '0.5rem',
+              flexWrap: 'wrap'
+            }}
+          >
+            {canQualifyLead && (
               <Button
-                variant="primary"
+                variant="success"
+                size="sm"
                 onClick={() => setIsQualifyWizardOpen(true)}
                 icon={ShieldCheck}
-                style={{ background: 'var(--color-success)', borderColor: 'var(--color-success)' }}
+                style={{
+                  background: '#16a34a',
+                  borderColor: '#16a34a',
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  borderRadius: '8px',
+                  boxShadow: '0 1px 2px rgba(22, 163, 74, 0.2)'
+                }}
               >
                 Qualify Lead
-              </Button>
-            ) : (lead.isQualified || lead.qualifiedAt || lead.lifecycleStatus === 'Qualified' || lead.opportunityId) ? (
-              <Button
-                variant="primary"
-                onClick={() => navigate(`/crm/opportunities/${lead.opportunityId || lead.opportunity?.id}`)}
-                icon={Briefcase}
-                style={{ background: 'var(--accent-primary)', borderColor: 'var(--accent-primary)' }}
-              >
-                View Opportunity
-              </Button>
-            ) : null}
-
-            {canUnqualify && (
-              <Button
-                variant="secondary"
-                onClick={() => setIsUnqualifyModalOpen(true)}
-                icon={XCircle}
-                style={{ color: 'var(--color-danger, #ef4444)', borderColor: 'var(--color-danger, #ef4444)' }}
-              >
-                Unqualify
               </Button>
             )}
 
             {canLogComm && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => setIsCommModalOpen(true)}
                 icon={Plus}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
               >
                 Log Interaction
               </Button>
@@ -371,8 +401,15 @@ export default function CrmLeadDetailPage() {
             {canUpdateStatus && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => setIsStatusModalOpen(true)}
                 icon={RefreshCw}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
               >
                 Change Status
               </Button>
@@ -381,10 +418,51 @@ export default function CrmLeadDetailPage() {
             {canEdit && (
               <Button
                 variant="secondary"
+                size="sm"
                 onClick={() => navigate(`/crm/leads/${lead.id}/edit`)}
                 icon={Edit}
+                style={{
+                  background: '#ffffff',
+                  borderColor: '#cbd5e1',
+                  color: '#0f172a',
+                  borderRadius: '8px'
+                }}
               >
                 Edit Details
+              </Button>
+            )}
+
+            {canUnqualify && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsUnqualifyModalOpen(true)}
+                icon={XCircle}
+                style={{
+                  background: '#fef2f2',
+                  borderColor: '#fecaca',
+                  color: '#dc2626',
+                  borderRadius: '8px'
+                }}
+              >
+                Unqualify
+              </Button>
+            )}
+
+            {isQualifiedLead && (lead.opportunityId || lead.opportunity?.id) && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate(`/crm/opportunities/${lead.opportunityId || lead.opportunity?.id}`)}
+                icon={Briefcase}
+                style={{
+                  background: '#eff6ff',
+                  borderColor: '#bfdbfe',
+                  color: '#1d4ed8',
+                  borderRadius: '8px'
+                }}
+              >
+                View Opportunity
               </Button>
             )}
           </div>
@@ -594,10 +672,14 @@ export default function CrmLeadDetailPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Requirement Overview Card */}
           <div className="glass-panel" style={{ padding: '1.5rem' }}>
-            <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Briefcase size={18} color="var(--accent-primary)" />
-              <span>Business Requirement & Specification</span>
-            </h3>
+            <div style={{ marginBottom: '1.25rem' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                Topic
+              </label>
+              <div style={{ marginTop: '0.25rem', fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {lead.topic || lead.leadName || '—'}
+              </div>
+            </div>
 
             <div style={{ marginBottom: '1.25rem' }}>
               <div>
@@ -616,28 +698,6 @@ export default function CrmLeadDetailPage() {
                     {lead.businessArea}
                   </span>
                 </div>
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '1.25rem' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Requested Product / Service Specification
-              </label>
-              <div style={{
-                marginTop: '0.35rem',
-                padding: '0.75rem 1rem',
-                background: '#f8fafc',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                fontSize: '0.95rem',
-                fontWeight: 600,
-                color: '#0f172a'
-              }}>
-                {lead.requestedProductService || (
-                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontWeight: 400 }}>
-                    Not specified yet (Early Enquiry)
-                  </span>
-                )}
               </div>
             </div>
 
@@ -699,17 +759,12 @@ export default function CrmLeadDetailPage() {
 
             {/* Description & Contact Preferences */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem', paddingTop: '1rem', borderTop: '1px solid #f1f5f9' }}>
-              <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Client Relationship</label>
-                <div style={{ fontSize: '0.875rem', fontWeight: 600, color: lead.clientStatus === 'Existing' ? '#0369a1' : '#15803d' }}>
-                  {lead.clientStatus || 'New'}
-                </div>
-              </div>
-
               {lead.currency && (
                 <div>
                   <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Currency</label>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 500 }}>{lead.currency}</div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 500 }}>
+                    {lead.currency}{lead.currencyName ? ` — ${lead.currencyName}` : ''}{lead.currencySymbol ? ` (${lead.currencySymbol})` : ''}
+                  </div>
                 </div>
               )}
 
@@ -921,30 +976,29 @@ export default function CrmLeadDetailPage() {
             </div>
           )}
 
-          {/* Company / Account Card */}
+          {/* Company Information Card (Lead-owned) */}
           {(() => {
-            const accountData = lead.account || (lead.accountId ? {
-              id: lead.accountId,
-              accountId: lead.account?.accountId || lead.accountId,
-              name: lead.accountName || lead.account?.name || 'Associated Account',
-              siteName: lead.account?.siteName || lead.siteName,
-              industry: lead.account?.industry || lead.industry,
-              phone: lead.account?.phone || lead.businessPhone,
-              email: lead.account?.email || lead.companyEmail,
-              website: lead.account?.website || lead.websiteLink,
-              address: lead.account?.address || lead.location
-            } : (lead.companyName ? {
-              id: null,
-              accountId: null,
-              name: lead.companyName,
-              siteName: lead.siteName,
-              industry: lead.industry,
-              phone: lead.businessPhone,
-              email: lead.companyEmail,
-              website: lead.websiteLink,
-              address: lead.location,
-              isLeadOwned: true
-            } : null));
+            const hasLeadCompany = Boolean(
+              lead.companyName || lead.websiteLink || lead.industry ||
+              lead.companyEmail || lead.companyPhone || lead.businessPhone ||
+              lead.address || lead.location || lead.city || lead.state || lead.country || lead.postalCode
+            );
+            const accountData = hasLeadCompany ? {
+              id: lead.accountId || null,
+              accountId: lead.account?.accountId || null,
+              name: lead.companyName || lead.account?.name || 'Company',
+              siteName: lead.siteName || lead.account?.siteName,
+              industry: lead.industry || lead.account?.industry,
+              phone: lead.companyPhone || lead.businessPhone || lead.account?.phone,
+              email: lead.companyEmail || lead.account?.email,
+              website: lead.websiteLink || lead.account?.website,
+              address: lead.address || lead.location || lead.account?.address,
+              city: lead.city || lead.account?.city,
+              state: lead.state || lead.account?.state,
+              country: lead.country || lead.account?.country,
+              postalCode: lead.postalCode || lead.account?.postalCode,
+              isLeadOwned: !lead.accountId
+            } : (lead.account || null);
 
             return (
               <div className="glass-panel" style={{ padding: '1.25rem' }}>
@@ -958,7 +1012,7 @@ export default function CrmLeadDetailPage() {
                   color: 'var(--text-primary)'
                 }}>
                   <Building size={16} color="var(--accent-primary)" />
-                  <span>Company / Account</span>
+                  <span>Company Information</span>
                 </h4>
 
                 {accountData ? (
@@ -1084,15 +1138,15 @@ export default function CrmLeadDetailPage() {
                         </div>
                       </div>
 
-                      {/* Location / Address */}
-                      {accountData.address && (
+                      {/* Address & Location Details */}
+                      {(accountData.address || accountData.city || accountData.state || accountData.country || accountData.postalCode) && (
                         <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
                           <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
                             <MapPin size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-                            Location:
+                            Address:
                           </span>
                           <span style={{ color: '#1e293b', fontWeight: 500, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                            {accountData.address}
+                            {[accountData.address, accountData.city, accountData.state, accountData.country, accountData.postalCode].filter(Boolean).join(', ')}
                           </span>
                         </div>
                       )}
@@ -1107,30 +1161,29 @@ export default function CrmLeadDetailPage() {
             );
           })()}
 
-          {/* Primary Contact Card */}
+          {/* Contact Information Card (Lead-owned) */}
           {(() => {
-            const leadPersonName = (lead.firstName || lead.lastName)
-              ? `${lead.firstName || ''} ${lead.lastName || ''}`.trim()
-              : (lead.contactName || null);
+            const leadPersonName = lead.contactPersonName ||
+              ((lead.firstName || lead.lastName)
+                ? `${lead.firstName || ''} ${lead.lastName || ''}`.trim()
+                : (lead.contact?.name || lead.contactName || null));
 
-            const contactData = lead.contact || (lead.contactId ? {
-              id: lead.contactId,
-              contactId: lead.contact?.contactId || lead.contactId,
-              name: lead.contactName || lead.contact?.name || 'Primary Contact',
-              designation: lead.contact?.designation || lead.jobTitle,
+            const hasLeadContact = Boolean(
+              leadPersonName || lead.designation || lead.jobTitle ||
+              lead.contactEmail || lead.mobilePhone || lead.alternateMobile
+            );
+
+            const contactData = hasLeadContact ? {
+              id: lead.contactId || null,
+              contactId: lead.contact?.contactId || null,
+              name: leadPersonName || 'Contact Person',
+              designation: lead.designation || lead.jobTitle || lead.contact?.designation,
               email: lead.contactEmail || lead.contact?.email,
-              mobileNumber: lead.contactPhone || lead.contact?.mobileNumber || lead.mobilePhone,
-              accountName: lead.contact?.accountName || lead.accountName
-            } : (leadPersonName || lead.contactEmail || lead.mobilePhone ? {
-              id: null,
-              contactId: null,
-              name: leadPersonName || 'Direct Contact',
-              designation: lead.jobTitle,
-              email: lead.contactEmail,
-              mobileNumber: lead.mobilePhone,
-              accountName: lead.companyName,
-              isLeadOwned: true
-            } : null));
+              mobileNumber: lead.mobilePhone || lead.contact?.mobileNumber,
+              alternateMobile: lead.alternateMobile,
+              accountName: lead.companyName || lead.accountName || lead.account?.name,
+              isLeadOwned: !lead.contactId
+            } : (lead.contact || null);
 
             return (
               <div className="glass-panel" style={{ padding: '1.25rem' }}>
@@ -1144,40 +1197,19 @@ export default function CrmLeadDetailPage() {
                   color: 'var(--text-primary)'
                 }}>
                   <User size={16} color="var(--accent-primary)" />
-                  <span>Primary Contact</span>
+                  <span>Contact Information</span>
                 </h4>
 
                 {contactData ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        <button
-                          type="button"
-                          onClick={() => setViewContactModal(contactData)}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            padding: 0,
-                            fontSize: '1.1rem',
-                            fontWeight: 700,
-                            color: '#0f172a',
-                            lineHeight: 1.3,
-                            cursor: 'pointer',
-                            textAlign: 'left',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem'
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.color = '#2563eb'}
-                          onMouseLeave={(e) => e.currentTarget.style.color = '#0f172a'}
-                          title="Click to view Contact details"
-                        >
-                          <span>{contactData.name}</span>
-                          <ExternalLink size={13} style={{ opacity: 0.6 }} />
-                        </button>
+                        <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.3 }}>
+                          {contactData.name}
+                        </div>
                         {contactData.isLeadOwned && (
                           <span style={{ fontSize: '0.72rem', background: '#dbeafe', color: '#1e40af', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
-                            Lead Contact (Unqualified)
+                            Lead Contact
                           </span>
                         )}
                       </div>
@@ -1223,6 +1255,26 @@ export default function CrmLeadDetailPage() {
                         </div>
                       </div>
 
+                      {/* Alternate Mobile */}
+                      {contactData.alternateMobile && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
+                          <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                            <Phone size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                            Alt. Mob:
+                          </span>
+                          <div style={{ minWidth: 0, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                            <a
+                              href={`tel:${contactData.alternateMobile}`}
+                              style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}
+                              onMouseEnter={(e) => e.currentTarget.style.textDecoration = 'underline'}
+                              onMouseLeave={(e) => e.currentTarget.style.textDecoration = 'none'}
+                            >
+                              {contactData.alternateMobile}
+                            </a>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Email */}
                       <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: '0.5rem', alignItems: 'baseline', fontSize: '0.85rem' }}>
                         <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
@@ -1267,101 +1319,6 @@ export default function CrmLeadDetailPage() {
               </div>
             );
           })()}
-
-          {/* Additional / Related Contacts Card */}
-          <div className="glass-panel" style={{ padding: '1.25rem' }}>
-            <h4 style={{
-              margin: '0 0 0.85rem 0',
-              fontSize: '0.95rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              color: 'var(--text-primary)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <User size={16} color="#0284c7" />
-                <span>Additional Contacts ({lead.additionalContacts ? lead.additionalContacts.length : 0})</span>
-              </div>
-            </h4>
-
-            {lead.additionalContacts && lead.additionalContacts.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {lead.additionalContacts.map((c, idx) => (
-                  <div
-                    key={c.id || idx}
-                    style={{
-                      padding: '0.75rem',
-                      background: '#f8fafc',
-                      borderRadius: '8px',
-                      border: '1px solid #e2e8f0',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.35rem'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <button
-                        type="button"
-                        onClick={() => setViewContactModal(c)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          color: '#2563eb',
-                          fontWeight: 600,
-                          fontSize: '0.92rem',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.3rem'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.textDecoration = 'underline'}
-                        onMouseLeave={(e) => e.currentTarget.style.textDecoration = 'none'}
-                        title="Click to view Contact details"
-                      >
-                        <span>{c.name}</span>
-                        <ExternalLink size={12} />
-                      </button>
-                      {c.contactId && (
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                          {c.contactId}
-                        </span>
-                      )}
-                    </div>
-                    {c.designation && (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                        {c.designation}
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                      {c.email && (
-                        <a
-                          href={`mailto:${c.email}`}
-                          style={{ color: 'var(--text-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                          <Mail size={11} /> {c.email}
-                        </a>
-                      )}
-                      {c.mobileNumber && (
-                        <a
-                          href={`tel:${c.mobileNumber}`}
-                          style={{ color: 'var(--text-secondary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                          <Phone size={11} /> {c.mobileNumber}
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>
-                No additional contacts attached to this lead.
-              </div>
-            )}
-          </div>
 
           {/* Ownership & Metadata Card */}
           <div className="glass-panel" style={{ padding: '1.25rem' }}>
@@ -1468,103 +1425,6 @@ export default function CrmLeadDetailPage() {
           lead={lead}
           onResponseRecorded={() => fetchLeadDetails()}
         />
-      )}
-
-      {/* Contact Details View Modal / Panel */}
-      {viewContactModal && (
-        <div className="modal-backdrop" style={{ zIndex: 1200 }} onClick={() => setViewContactModal(null)}>
-          <div
-            className="modal-content"
-            style={{ maxWidth: '480px', width: '92%', borderRadius: '12px', padding: '1.5rem', background: '#ffffff', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '10px',
-                  background: '#e0f2fe',
-                  color: '#0284c7',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <User size={20} />
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
-                    {viewContactModal.name}
-                  </h3>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {viewContactModal.contactId ? `Contact ID: ${viewContactModal.contactId}` : 'Contact Details'}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setViewContactModal(null)}
-                style={{ background: 'none', border: 'none', fontSize: '1.3rem', color: '#94a3b8', cursor: 'pointer', lineHeight: 1 }}
-                title="Close"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', fontSize: '0.875rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '0.5rem', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Designation</span>
-                <span style={{ fontWeight: 500, color: '#1e293b' }}>
-                  {viewContactModal.designation || 'Not specified'}
-                </span>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '0.5rem', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Email</span>
-                <div>
-                  {viewContactModal.email ? (
-                    <a href={`mailto:${viewContactModal.email}`} style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}>
-                      {viewContactModal.email}
-                    </a>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '0.5rem', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Mobile</span>
-                <div>
-                  {viewContactModal.mobileNumber ? (
-                    <a href={`tel:${viewContactModal.mobileNumber}`} style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 500 }}>
-                      {viewContactModal.mobileNumber}
-                    </a>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '0.5rem', alignItems: 'baseline' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Account</span>
-                <span style={{ fontWeight: 500, color: '#1e293b' }}>
-                  {viewContactModal.accountName || lead.accountName || lead.account?.name || 'Direct Contact / No Account'}
-                </span>
-              </div>
-            </div>
-
-            <div style={{ marginTop: '1.5rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setViewContactModal(null)}
-                style={{ padding: '0.45rem 1.1rem', fontSize: '0.85rem' }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* Opportunity Details View Modal */}

@@ -1,3 +1,4 @@
+import os
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
@@ -8,7 +9,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.core.database import engine, init_db
+from app.core.database import engine, init_db, verify_alembic_schema
 from app.core.exceptions import AppException
 import app.models  # Ensure Employee, User, and all core models are registered in SQLAlchemy registry
 
@@ -36,7 +37,13 @@ logger = setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing REVY Enterprise application...")
-    init_db()
+    if os.getenv("TESTING") != "1":
+        settings.validate_production_security()
+    if engine.dialect.name == "postgresql" and os.getenv("TESTING") != "1":
+        revs = verify_alembic_schema(engine, target_schema=settings.TARGET_SCHEMA)
+        logger.info(f"Verified PostgreSQL Alembic schema revision(s): {revs}")
+    elif engine.dialect.name == "sqlite":
+        init_db()
     ensure_roles_and_permissions()
     ensure_modules_and_memberships()
     yield
@@ -132,6 +139,7 @@ def health_check():
 from app.crm.router import router as crm_router
 from app.crm.catalogue_router import router as catalogue_router
 from app.crm.invoice_router import router as invoice_router
+from app.crm.quotation_router import router as quotation_router
 from app.mis.router import router as mis_router
 from app.modules.services_router import (
     lms_router,
@@ -160,6 +168,7 @@ for prefix in ["/api/v1", "/api"]:
     app.include_router(crm_router, prefix=prefix)
     app.include_router(catalogue_router, prefix=prefix)
     app.include_router(invoice_router, prefix=prefix)
+    app.include_router(quotation_router, prefix=prefix)
     app.include_router(lms_router, prefix=prefix)
     app.include_router(ims_router, prefix=prefix)
     app.include_router(leave_router, prefix=prefix)
