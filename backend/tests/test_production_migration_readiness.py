@@ -34,12 +34,12 @@ def test_alembic_single_merge_head_and_graph_integrity():
     cfg = _alembic_config("sqlite:///:memory:")
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["e6f7a8b9c0d1"], f"Expected single merge head e6f7a8b9c0d1, got {heads}"
+    assert heads == ["c0d1e2f3a4b5"], f"Expected single head c0d1e2f3a4b5, got {heads}"
 
     merge_rev = script.get_revision("e6f7a8b9c0d1")
     assert set(merge_rev.down_revision) == {"d5e6f7a8b9c0", "f5a6b7c8d9e0"}
 
-    ancestors = {rev.revision for rev in script.iterate_revisions("e6f7a8b9c0d1", "base")}
+    ancestors = {rev.revision for rev in script.iterate_revisions("c0d1e2f3a4b5", "base")}
     expected_pending = {
         "a2b3c4d5e6f7",
         "b3c4d5e6f7a8",
@@ -51,6 +51,10 @@ def test_alembic_single_merge_head_and_graph_integrity():
         "e4f5a6b7c8d9",
         "f5a6b7c8d9e0",
         "e6f7a8b9c0d1",
+        "f7a8b9c0d1e2",
+        "a8b9c0d1e2f3",
+        "b9c0d1e2f3a4",
+        "c0d1e2f3a4b5",
         "a4b5c6d7e8f9",
     }
     assert expected_pending.issubset(ancestors)

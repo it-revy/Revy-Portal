@@ -174,3 +174,113 @@ def test_9_startup_check_distinguishes_dns_network_auth_ssl_and_missing_table():
 
         with pytest.raises(RuntimeError, match=expected_match):
             verify_alembic_schema(target_engine=fake_eng, script_location=MIGRATIONS_DIR)
+
+
+def test_10_upgrade_from_a8b9c0d1e2f3_to_c0d1e2f3a4b5_preserves_data_and_is_idempotent():
+    """10. Upgrading from a8b9c0d1e2f3 -> b9c0d1e2f3a4 -> c0d1e2f3a4b5 preserves existing data and is idempotent."""
+    from alembic import command
+    from sqlalchemy import inspect, text
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        db_path = os.path.join(tmpdir, "test_upgrade_chain.db").replace("\\", "/")
+        eng = create_engine(f"sqlite:///{db_path}")
+        try:
+            cfg = Config(os.path.join(BACKEND_DIR, "alembic.ini"))
+            cfg.set_main_option("script_location", MIGRATIONS_DIR)
+            cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db_path}")
+
+            # 1. Create baseline schema at production's previous revision a8b9c0d1e2f3
+            with eng.begin() as conn:
+                conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)")
+                conn.exec_driver_sql("INSERT INTO alembic_version (version_num) VALUES ('a8b9c0d1e2f3')")
+                conn.exec_driver_sql("CREATE TABLE crm_currencies (id VARCHAR(36) PRIMARY KEY, code VARCHAR(10))")
+                conn.exec_driver_sql(
+                    "CREATE TABLE accounts ("
+                    "id VARCHAR(36) PRIMARY KEY, account_id VARCHAR(50), name VARCHAR(255), "
+                    "address_reconciliation_status VARCHAR(30) NOT NULL, is_active BOOLEAN NOT NULL)"
+                )
+                conn.exec_driver_sql(
+                    "CREATE TABLE crm_price_lists ("
+                    "id VARCHAR(36) PRIMARY KEY, name VARCHAR(255) NOT NULL, "
+                    "currency VARCHAR(10) NOT NULL, is_active BOOLEAN NOT NULL)"
+                )
+                conn.exec_driver_sql(
+                    "CREATE TABLE crm_price_list_items ("
+                    "id VARCHAR(36) PRIMARY KEY, price_list_id VARCHAR(36) NOT NULL, "
+                    "service_id VARCHAR(36) NOT NULL, rate NUMERIC(18,4) NOT NULL, is_active BOOLEAN NOT NULL)"
+                )
+                conn.exec_driver_sql(
+                    "CREATE TABLE crm_opportunities ("
+                    "id VARCHAR(36) PRIMARY KEY, opportunity_id VARCHAR(50) NOT NULL, name VARCHAR(255) NOT NULL, "
+                    "account_id VARCHAR(36), status VARCHAR(50) NOT NULL, stage VARCHAR(50) NOT NULL, "
+                    "currency VARCHAR(10) NOT NULL)"
+                )
+                conn.exec_driver_sql(
+                    "CREATE TABLE crm_opportunity_items ("
+                    "id VARCHAR(36) PRIMARY KEY, opportunity_id VARCHAR(36) NOT NULL, "
+                    "service_id VARCHAR(36) NOT NULL, quantity INTEGER NOT NULL)"
+                )
+
+                # Seed representative existing customer & pricing records at a8b9c0d1e2f3
+                conn.execute(text(
+                    "INSERT INTO accounts (id, account_id, name, address_reconciliation_status, is_active) "
+                    "VALUES ('acc-test-1', 'ACC-0001', 'Legacy Customer Pvt Ltd', 'NOT_REVIEWED', 1)"
+                ))
+                conn.execute(text(
+                    "INSERT INTO crm_price_lists (id, name, currency, is_active) "
+                    "VALUES ('pl-test-1', 'Standard Price List 2026', 'INR', 1)"
+                ))
+                conn.execute(text(
+                    "INSERT INTO crm_opportunities (id, opportunity_id, name, account_id, status, stage, currency) "
+                    "VALUES ('opp-test-1', 'OPP-0001', 'Legacy Deal', 'acc-test-1', 'Open', 'Enquiry', 'INR')"
+                ))
+                conn.execute(text(
+                    "INSERT INTO crm_opportunity_items (id, opportunity_id, service_id, quantity) "
+                    "VALUES ('oi-test-1', 'opp-test-1', 'svc-1', 2)"
+                ))
+
+            # Verify startup check fails at a8b9c0d1e2f3 (reproducing the Render deployment error)
+            with pytest.raises(RuntimeError, match="missing head\\(s\\): \\['c0d1e2f3a4b5'\\]"):
+                verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR)
+
+            # 2. Upgrade through b9c0d1e2f3a4 to head c0d1e2f3a4b5
+            with eng.connect() as conn:
+                cfg.attributes["connection"] = conn
+                cfg.attributes["target_schema"] = "public"
+                command.upgrade(cfg, "head")
+
+            # 3. Run upgrade head a second time (idempotency check)
+            with eng.connect() as conn:
+                cfg.attributes["connection"] = conn
+                cfg.attributes["target_schema"] = "public"
+                command.upgrade(cfg, "head")
+
+            # 4. Verify schema check passes and existing records remain intact
+            assert verify_alembic_schema(target_engine=eng, script_location=MIGRATIONS_DIR) == ["c0d1e2f3a4b5"]
+
+            insp = inspect(eng)
+            assert {"currency_id", "currency"}.issubset({c["name"] for c in insp.get_columns("accounts")})
+            assert {"price_list_id", "start_date", "end_date", "currency_id"}.issubset(
+                {c["name"] for c in insp.get_columns("crm_price_lists")}
+            )
+            assert "price_list_id" in {c["name"] for c in insp.get_columns("crm_opportunities")}
+            assert {"unit_price", "total_price", "currency"}.issubset(
+                {c["name"] for c in insp.get_columns("crm_opportunity_items")}
+            )
+
+            with eng.connect() as conn:
+                acc_name = conn.execute(text("SELECT name FROM accounts WHERE id = 'acc-test-1'")).scalar_one()
+                pl_name = conn.execute(text("SELECT name FROM crm_price_lists WHERE id = 'pl-test-1'")).scalar_one()
+                opp_name = conn.execute(text("SELECT name FROM crm_opportunities WHERE id = 'opp-test-1'")).scalar_one()
+                oi_row = conn.execute(text(
+                    "SELECT quantity, unit_price, total_price, currency FROM crm_opportunity_items WHERE id = 'oi-test-1'"
+                )).fetchone()
+                assert acc_name == "Legacy Customer Pvt Ltd"
+                assert pl_name == "Standard Price List 2026"
+                assert opp_name == "Legacy Deal"
+                assert oi_row[0] == 2
+                assert float(oi_row[1]) == 0.0
+                assert float(oi_row[2]) == 0.0
+                assert oi_row[3] == "INR"
+        finally:
+            eng.dispose()
