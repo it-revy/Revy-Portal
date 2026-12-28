@@ -38,5 +38,5 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:5000/api/health || exit 1
 
-# Start runtime server (runs migrate.sh automatically if MIGRATION_DATABASE_URL is configured)
+# Start runtime server (runs migrate.sh using DATABASE_URL before starting Uvicorn)
 CMD ["./start.sh"]

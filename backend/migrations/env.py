@@ -269,12 +269,7 @@ def get_url() -> str:
                 "but STAGING_DATABASE_URL is not configured."
             )
     else:
-        raw_url = (
-            os.environ.get("MIGRATION_DATABASE_URL")
-            or getattr(settings, "MIGRATION_DATABASE_URL", None)
-            or os.environ.get("DATABASE_URL")
-            or settings.DATABASE_URL
-        )
+        raw_url = os.environ.get("DATABASE_URL") or settings.DATABASE_URL
 
     normalized_url, _ = validate_target_url(
         raw_url,

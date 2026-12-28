@@ -19,8 +19,8 @@ fi
 
 echo "=== Initializing Alembic migration runner ==="
 
-if [ -z "${MIGRATION_DATABASE_URL:-}" ]; then
-  echo "ERROR: MIGRATION_DATABASE_URL is not set. Dedicated migration-owner credentials are required (never falls back to DATABASE_URL)." >&2
+if [ -z "${DATABASE_URL:-}" ]; then
+  echo "ERROR: DATABASE_URL is not set. A valid PostgreSQL DATABASE_URL is required to run migrations." >&2
   exit 3
 fi
 
@@ -39,13 +39,13 @@ export ALLOW_PUBLIC_SCHEMA_MIGRATION="${ALLOW_PUBLIC_SCHEMA_MIGRATION:-true}"
 REDACTED_TARGET="$("$PYTHON_BIN" -c "
 import os
 from urllib.parse import urlparse
-url = (os.environ.get('MIGRATION_DATABASE_URL') or '').strip()
+url = (os.environ.get('DATABASE_URL') or '').strip()
 if url.startswith('postgres://'):
     url = url.replace('postgres://', 'postgresql://', 1)
 p = urlparse(url)
 print(f'{p.scheme or \"unknown\"}://{p.hostname or \"unknown\"}/{p.path.lstrip(\"/\") or \"unknown\"}')
 ")"
-echo "=== Selected migration target: ${REDACTED_TARGET} (environment=${ENVIRONMENT:-unset}, target_schema=${TARGET_SCHEMA}) ==="
+echo "=== Selected migration target (DATABASE_URL): ${REDACTED_TARGET} (environment=${ENVIRONMENT:-unset}, target_schema=${TARGET_SCHEMA}) ==="
 
 # Verify single Alembic head and capture expected head revision
 EXPECTED_HEAD="$("$PYTHON_BIN" -c "
@@ -58,7 +58,7 @@ if len(heads) != 1:
 print(heads[0])
 ")"
 
-echo "=== Running dedicated Alembic release migrations (expected_head=${EXPECTED_HEAD}) ==="
+echo "=== Running Alembic migrations (expected_head=${EXPECTED_HEAD}) ==="
 if ! "$PYTHON_BIN" -m alembic upgrade head; then
   echo "ERROR: Alembic upgrade head failed against ${REDACTED_TARGET}. Aborting startup." >&2
   exit 6

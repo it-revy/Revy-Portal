@@ -292,3 +292,32 @@ def test_10_upgrade_from_a8b9c0d1e2f3_to_c0d1e2f3a4b5_preserves_data_and_is_idem
                 assert oi_row[3] == "INR"
         finally:
             eng.dispose()
+
+
+def test_11_alembic_get_url_uses_database_url_only_and_preserves_guards(monkeypatch):
+    """11. Alembic get_url() uses DATABASE_URL (without MIGRATION_DATABASE_URL) while keeping fail-closed guards."""
+    from unittest.mock import patch
+    from migrations import env as alembic_env
+
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ALLOW_PRODUCTION_MIGRATIONS", raising=False)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgres://dev_user:dev_pass@ep-bold-mud-b5210bnt.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require",
+    )
+    monkeypatch.setenv("ENVIRONMENT", "development")
+
+    with patch.object(alembic_env.context, "get_x_argument", return_value={}):
+        resolved = alembic_env.get_url()
+        assert resolved.startswith("postgresql://")
+        assert "ep-bold-mud-b5210bnt.c-7.us-east-2.aws.neon.tech/neondb" in resolved
+
+        # Production guard still blocks without ALLOW_PRODUCTION_MIGRATIONS=true
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        with pytest.raises(RuntimeError, match="PRODUCTION SAFETY GUARD TRIGGERED"):
+            alembic_env.get_url()
+
+        # Production guard passes when ALLOW_PRODUCTION_MIGRATIONS=true
+        monkeypatch.setenv("ALLOW_PRODUCTION_MIGRATIONS", "true")
+        resolved_prod = alembic_env.get_url()
+        assert resolved_prod.startswith("postgresql://")

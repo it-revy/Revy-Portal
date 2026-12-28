@@ -1,0 +1,78 @@
+warning: in the working copy of 'backend/migrate.sh', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/backend/migrate.sh b/backend/migrate.sh[m
+[1mindex 2c94f4e..b6d0057 100644[m
+[1m--- a/backend/migrate.sh[m
+[1m+++ b/backend/migrate.sh[m
+[36m@@ -19,8 +19,8 @@[m [mfi[m
+ [m
+ echo "=== Initializing Alembic migration runner ==="[m
+ [m
+[31m-if [ -z "${MIGRATION_DATABASE_URL:-}" ]; then[m
+[31m-  echo "ERROR: MIGRATION_DATABASE_URL is not set. Dedicated migration-owner credentials are required (never falls back to DATABASE_URL)." >&2[m
+[32m+[m[32mif [ -z "${DATABASE_URL:-}" ]; then[m
+[32m+[m[32m  echo "ERROR: DATABASE_URL is not set. A valid PostgreSQL DATABASE_URL is required to run migrations." >&2[m
+   exit 3[m
+ fi[m
+ [m
+[36m@@ -39,13 +39,13 @@[m [mexport ALLOW_PUBLIC_SCHEMA_MIGRATION="${ALLOW_PUBLIC_SCHEMA_MIGRATION:-true}"[m
+ REDACTED_TARGET="$("$PYTHON_BIN" -c "[m
+ import os[m
+ from urllib.parse import urlparse[m
+[31m-url = (os.environ.get('MIGRATION_DATABASE_URL') or '').strip()[m
+[32m+[m[32murl = (os.environ.get('DATABASE_URL') or '').strip()[m
+ if url.startswith('postgres://'):[m
+     url = url.replace('postgres://', 'postgresql://', 1)[m
+ p = urlparse(url)[m
+ print(f'{p.scheme or \"unknown\"}://{p.hostname or \"unknown\"}/{p.path.lstrip(\"/\") or \"unknown\"}')[m
+ ")"[m
+[31m-echo "=== Selected migration target: ${REDACTED_TARGET} (environment=${ENVIRONMENT:-unset}, target_schema=${TARGET_SCHEMA}) ==="[m
+[32m+[m[32mecho "=== Selected migration target (DATABASE_URL): ${REDACTED_TARGET} (environment=${ENVIRONMENT:-unset}, target_schema=${TARGET_SCHEMA}) ==="[m
+ [m
+ # Verify single Alembic head and capture expected head revision[m
+ EXPECTED_HEAD="$("$PYTHON_BIN" -c "[m
+[36m@@ -58,7 +58,7 @@[m [mif len(heads) != 1:[m
+ print(heads[0])[m
+ ")"[m
+ [m
+[31m-echo "=== Running dedicated Alembic release migrations (expected_head=${EXPECTED_HEAD}) ==="[m
+[32m+[m[32mecho "=== Running Alembic migrations (expected_head=${EXPECTED_HEAD}) ==="[m
+ if ! "$PYTHON_BIN" -m alembic upgrade head; then[m
+   echo "ERROR: Alembic upgrade head failed against ${REDACTED_TARGET}. Aborting startup." >&2[m
+   exit 6[m
+[1mdiff --git a/backend/tests/test_alembic_schema_verification.py b/backend/tests/test_alembic_schema_verification.py[m
+[1mindex 0f98878..6ff8f50 100644[m
+[1m--- a/backend/tests/test_alembic_schema_verification.py[m
+[1m+++ b/backend/tests/test_alembic_schema_verification.py[m
+[36m@@ -292,3 +292,32 @@[m [mdef test_10_upgrade_from_a8b9c0d1e2f3_to_c0d1e2f3a4b5_preserves_data_and_is_idem[m
+                 assert oi_row[3] == "INR"[m
+         finally:[m
+             eng.dispose()[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_11_alembic_get_url_uses_database_url_only_and_preserves_guards(monkeypatch):[m
+[32m+[m[32m    """11. Alembic get_url() uses DATABASE_URL (without MIGRATION_DATABASE_URL) while keeping fail-closed guards."""[m
+[32m+[m[32m    from unittest.mock import patch[m
+[32m+[m[32m    from migrations import env as alembic_env[m
+[32m+[m
+[32m+[m[32m    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)[m
+[32m+[m[32m    monkeypatch.delenv("ALLOW_PRODUCTION_MIGRATIONS", raising=False)[m
+[32m+[m[32m    monkeypatch.setenv([m
+[32m+[m[32m        "DATABASE_URL",[m
+[32m+[m[32m        "postgres://dev_user:dev_pass@ep-bold-mud-b5210bnt.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require",[m
+[32m+[m[32m    )[m
+[32m+[m[32m    monkeypatch.setenv("ENVIRONMENT", "development")[m
+[32m+[m
+[32m+[m[32m    with patch.object(alembic_env.context, "get_x_argument", return_value={}):[m
+[32m+[m[32m        resolved = alembic_env.get_url()[m
+[32m+[m[32m        assert resolved.startswith("postgresql://")[m
+[32m+[m[32m        assert "ep-bold-mud-b5210bnt.c-7.us-east-2.aws.neon.tech/neondb" in resolved[m
+[32m+[m
+[32m+[m[32m        # Production guard still blocks without ALLOW_PRODUCTION_MIGRATIONS=true[m
+[32m+[m[32m        monkeypatch.setenv("ENVIRONMENT", "production")[m
+[32m+[m[32m        with pytest.raises(RuntimeError, match="PRODUCTION SAFETY GUARD TRIGGERED"):[m
+[32m+[m[32m            alembic_env.get_url()[m
+[32m+[m
+[32m+[m[32m        # Production guard passes when ALLOW_PRODUCTION_MIGRATIONS=true[m
+[32m+[m[32m        monkeypatch.setenv("ALLOW_PRODUCTION_MIGRATIONS", "true")[m
+[32m+[m[32m        resolved_prod = alembic_env.get_url()[m
+[32m+[m[32m        assert resolved_prod.startswith("postgresql://")[m
